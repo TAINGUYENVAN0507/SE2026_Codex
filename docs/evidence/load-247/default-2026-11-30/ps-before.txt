@@ -1,0 +1,10 @@
+== 12:40:58 trước khi đo
+load average: 1.22, 1.42, 1.93
+%CPU COMMAND
+20.0 zsh
+10.8 code
+ 6.5 code
+ 4.7 code
+ 4.5 gnome-shell
+ 2.6 code
+ 2.6 Xorg
