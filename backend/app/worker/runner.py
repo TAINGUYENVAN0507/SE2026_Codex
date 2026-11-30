@@ -255,6 +255,26 @@ def process_job(
         )
         return job
 
+    previous_status = meeting.status
+    had_transcript = (
+        db.execute(
+            select(Segment.id).where(Segment.meeting_id == meeting.id).limit(1)
+        ).scalar_one_or_none()
+        is not None
+    )
+    transcript_written = False
+
+    def mark_meeting_after_failure(failed_stage: Stage | None, at: datetime) -> None:
+        # Giữ transcript đã có khi lần chạy lại hỏng trước khi ghi transcript mới.
+        if had_transcript and not transcript_written and previous_status in {"ready", "partial"}:
+            meeting.status = previous_status
+        elif failed_stage == Stage.SUMMARIZE:
+            meeting.status = "partial"
+        else:
+            meeting.status = "failed"
+        meeting.updated_at = at
+        db.commit()
+
     pipeline_backend = backend if backend is not None else os.getenv("PIPELINE_BACKEND")
 
     # Xác định đường dẫn audio gốc
@@ -274,9 +294,7 @@ def process_job(
             error_message=error_message,
             now=current_time,
         )
-        meeting.status = "failed"
-        meeting.updated_at = current_time
-        db.commit()
+        mark_meeting_after_failure(None, current_time)
         return job
 
     settings = get_settings()
@@ -365,6 +383,7 @@ def process_job(
             last_db_update = now_ts
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
+        nonlocal transcript_written
         if stage == Stage.MERGE:
             persist_transcript(
                 db,
@@ -372,6 +391,7 @@ def process_job(
                 job_id=job.id,
                 artifact_path=artifact_file,
             )
+            transcript_written = True
         elif stage == Stage.SUMMARIZE:
             persist_summary(
                 db,
@@ -441,12 +461,7 @@ def process_job(
             },
         )
         fail_job(db, job, error_code=err.code.value, error_message=err.message, now=get_now())
-        if err.stage == Stage.SUMMARIZE:
-            meeting.status = "partial"
-        else:
-            meeting.status = "failed"
-        meeting.updated_at = get_now()
-        db.commit()
+        mark_meeting_after_failure(err.stage, get_now())
 
     except TransientPipelineError as err:
         current_time = get_now()
@@ -503,12 +518,7 @@ def process_job(
                 error_message=err.message,
                 now=current_time,
             )
-            if err.stage == Stage.SUMMARIZE:
-                meeting.status = "partial"
-            else:
-                meeting.status = "failed"
-            meeting.updated_at = current_time
-            db.commit()
+            mark_meeting_after_failure(err.stage, current_time)
 
     except LeaseLostError as err:
         logger.warning(
@@ -569,9 +579,7 @@ def process_job(
             },
         )
         fail_job(db, job, error_code=error_code_val, error_message=err.message, now=get_now())
-        meeting.status = "failed"
-        meeting.updated_at = get_now()
-        db.commit()
+        mark_meeting_after_failure(stage_val, get_now())
 
     return job
 
