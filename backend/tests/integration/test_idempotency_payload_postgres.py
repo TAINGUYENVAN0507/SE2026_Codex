@@ -1,0 +1,158 @@
+"""Cùng `Idempotency-Key` với nội dung khác phải bị từ chối, không phát lại response cũ (RT-10).
+
+Trên PostgreSQL ngày 2026-11-30: `IdempotencyService` tìm bản ghi chỉ theo (user, key, endpoint),
+không lưu dấu của nội dung request. Gửi lại cùng key với tiêu đề khác, file audio khác hoặc
+`from_stage` khác thì API trả lại đúng response cũ (201 hoặc 202, kèm `Idempotent-Replayed`).
+Client tưởng yêu cầu mới đã được nhận, trong khi không có gì được tạo; với `POST /jobs`, job
+chạy lại từ `asr` bị thay bằng job tóm tắt của lần trước.
+
+Giao diện đổi key khi nội dung đổi (`useIdempotencyKey`), nên lỗi này chỉ lộ với client API
+khác hoặc client giữ key quá lâu.
+"""
+
+import io
+import uuid
+import wave
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.db.models.job import Job
+from app.db.models.meeting import Meeting
+from app.db.models.user import User
+from app.db.session import get_db
+from app.main import create_app
+from app.services.storage import get_storage
+from app.services.storage.local import LocalStorage
+
+KEY_B_2026_11_30 = (
+    "cùng Idempotency-Key với nội dung khác vẫn phát lại response cũ; "
+    "giao B ngày 11-30, việc 1 (tasks/2026-11-30/member-b.md)"
+)
+
+
+def _wav(frames: int = 16000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\0" * (2 * frames))
+    return buf.getvalue()
+
+
+@pytest.fixture
+def user(db_session: Session) -> User:
+    u = User(
+        id=str(uuid.uuid4()),
+        email="idem-payload@example.com",
+        display_name="Idem",
+        password_hash="x",
+    )
+    db_session.add(u)
+    db_session.commit()
+    return u
+
+
+@pytest.fixture
+def storage(tmp_path: Path) -> LocalStorage:
+    return LocalStorage(base_dir=tmp_path)
+
+
+@pytest.fixture
+def client(
+    db_session: Session, user: User, storage: LocalStorage
+) -> Generator[TestClient, None, None]:
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_storage] = lambda: storage
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def _create(c: TestClient, key: str, title: str = "Họp A", audio: bytes | None = None):
+    return c.post(
+        "/api/v1/meetings",
+        data={"consent_confirmed": "true", "title": title},
+        files={"file": ("a.wav", audio or _wav(), "audio/wav")},
+        headers={"Idempotency-Key": key},
+    )
+
+
+def _meetings(db: Session) -> int:
+    return db.execute(select(func.count()).select_from(Meeting)).scalar_one()
+
+
+def test_same_key_and_same_upload_replays_the_first_meeting(
+    client: TestClient, db_session: Session
+) -> None:
+    """Ca bảo vệ: thử lại đúng nội dung thì nhận lại cuộc họp cũ, không tạo thêm."""
+    key = str(uuid.uuid4())
+    first = _create(client, key)
+    again = _create(client, key)
+    assert (first.status_code, again.status_code) == (201, 201), again.text[:300]
+    assert again.headers.get("Idempotent-Replayed") == "true"
+    assert again.json()["meeting"]["id"] == first.json()["meeting"]["id"]
+    assert _meetings(db_session) == 1
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=KEY_B_2026_11_30)
+@pytest.mark.parametrize(
+    "second",
+    [
+        pytest.param({"title": "Họp B"}, id="other-title"),
+        pytest.param({"audio": _wav(frames=32000)}, id="other-audio"),
+    ],
+)
+def test_same_key_with_another_upload_answers_422(
+    client: TestClient, db_session: Session, second: dict
+) -> None:
+    key = str(uuid.uuid4())
+    assert _create(client, key).status_code == 201
+    r = _create(client, key, **second)
+    assert r.status_code == 422, f"{r.status_code} replayed={r.headers.get('Idempotent-Replayed')}"
+    assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert _meetings(db_session) == 1
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=KEY_B_2026_11_30)
+def test_same_key_with_another_from_stage_answers_422(
+    client: TestClient, db_session: Session, user: User, storage: LocalStorage
+) -> None:
+    meeting_id = str(uuid.uuid4())
+    saved = storage.save_upload(meeting_id, "wav", _wav())
+    db_session.add(
+        Meeting(
+            id=meeting_id,
+            owner_id=user.id,
+            title="Họp đã xử lý",
+            source="upload",
+            status="ready",
+            audio_path=saved.path,
+            retention_until=datetime.now(UTC) + timedelta(days=14),
+            version=1,
+        )
+    )
+    db_session.commit()
+    key = str(uuid.uuid4())
+    url = f"/api/v1/meetings/{meeting_id}/jobs"
+    first = client.post(url, json={"from_stage": "summarize"}, headers={"Idempotency-Key": key})
+    assert first.status_code == 202, first.text[:300]
+    # Job trước kết thúc lỗi để lần gửi sau không vướng JOB_ALREADY_ACTIVE.
+    db_session.get(Job, first.json()["id"]).status = "failed"
+    db_session.commit()
+
+    r = client.post(url, json={"from_stage": "asr"}, headers={"Idempotency-Key": key})
+    assert r.status_code == 422, (
+        f"{r.status_code} replayed={r.headers.get('Idempotent-Replayed')} "
+        f"from_stage={r.json().get('from_stage')}"
+    )
+    assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"

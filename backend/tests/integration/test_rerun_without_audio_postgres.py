@@ -206,3 +206,48 @@ def test_summary_rerun_still_works_after_the_audio_expired(
     assert (job.status, job.error_code) == ("succeeded", None)
     transcript = client.get(f"/api/v1/meetings/{meeting.id}/transcript").json()
     assert len(transcript["segments"]) == 1
+
+
+# C, 2026-11-30: #86 chặn ở API khi audio không còn, nhưng worker vẫn đổi cuộc họp `ready` thành
+# `failed` mỗi khi lần chạy lại hỏng trước bước ghi transcript mới. Đoạn thoại cũ vẫn còn trong DB
+# mà `GET /transcript` chỉ trả đoạn thoại khi cuộc họp `ready` hoặc `partial`.
+FAILED_RERUN_B_2026_11_30 = (
+    "chạy lại hỏng trước khi ghi transcript mới làm cuộc họp ready thành failed và ẩn transcript; "
+    "giao B ngày 11-30, việc 3 (tasks/2026-11-30/member-b.md)"
+)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=FAILED_RERUN_B_2026_11_30)
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param("preprocess-fails", id="preprocess-fails"),
+        pytest.param("audio-gone-after-accept", id="audio-gone-after-accept"),
+    ],
+)
+def test_failed_rerun_keeps_the_previous_transcript_readable(
+    db_session: Session, storage: LocalStorage, make_client, failure: str
+) -> None:
+    user, meeting = _ready_meeting(db_session, datetime.now(UTC) + timedelta(days=30))
+    meeting.audio_path = storage.save_upload(
+        meeting.id, "wav", b"RIFF\x00\x00\x00\x00WAVEfmt "
+    ).path
+    db_session.commit()
+    client = make_client(user)
+
+    r = client.post(f"/api/v1/meetings/{meeting.id}/jobs", json={"from_stage": "preprocess"})
+    assert r.status_code == 202, r.text[:300]
+    env = {"FAKE_SCENARIO": "permanent"}
+    if failure == "audio-gone-after-accept":
+        # File mất sau khi API đã nhận job (ổ đĩa, thao tác tay), trước khi worker chạy.
+        storage.resolve_audio_file(meeting.id, meeting.audio_path).unlink()
+        env = {}
+    run_worker_once(db_session, storage=storage, worker_id="rerun-test", backend="fake", env=env)
+
+    job = db_session.get(Job, r.json()["id"])
+    db_session.refresh(job)
+    assert job.status == "failed", job.status
+    db_session.expire_all()
+    status = db_session.get(Meeting, meeting.id).status
+    segments = client.get(f"/api/v1/meetings/{meeting.id}/transcript").json()["segments"]
+    assert (status, len(segments)) == ("ready", 1)
