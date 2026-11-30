@@ -6,7 +6,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple'
 import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError } from '../api/errors'
+import { ApiError, isServiceBusy, serviceBusyMessage } from '../api/errors'
 import { getMeeting, patchMeeting, type MeetingDetail } from '../api/client'
 import { DeleteMeetingButton } from '../features/meetings/DeleteMeetingButton'
 import { RemoteAudioPlayer } from '../features/audio/RemoteAudioPlayer'
@@ -235,9 +235,11 @@ function Detail({
     } catch (cause) {
       onUpdate((m) => ({ ...m, title: previous }))
       setRenameError(
-        cause instanceof ApiError
-          ? cause.message
-          : 'Không thể lưu tên cuộc họp. Hãy thử lại.',
+        isServiceBusy(cause)
+          ? serviceBusyMessage(cause)
+          : cause instanceof ApiError
+            ? cause.message
+            : 'Không thể lưu tên cuộc họp. Hãy thử lại.',
       )
     } finally {
       titleRequest.current = false

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, isServiceBusy } from '../../api/errors'
+import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
 import {
   getSummary,
   putSummary,
@@ -95,9 +95,11 @@ export function RemoteSummary({
         setConflict(true)
       else
         setError(
-          cause instanceof ApiError
-            ? cause.message
-            : 'Không thể lưu tóm tắt. Hãy thử lại.',
+          isServiceBusy(cause)
+            ? serviceBusyMessage(cause)
+            : cause instanceof ApiError
+              ? cause.message
+              : 'Không thể lưu tóm tắt. Hãy thử lại.',
         )
     } finally {
       setSaving(false)
@@ -152,9 +154,11 @@ export function RemoteSummary({
               } catch (cause) {
                 setBusyAction(isServiceBusy(cause) ? 'retry' : null)
                 setError(
-                  cause instanceof ApiError
-                    ? cause.message
-                    : 'Không thể tạo lại tóm tắt.',
+                  isServiceBusy(cause)
+                    ? serviceBusyMessage(cause)
+                    : cause instanceof ApiError
+                      ? cause.message
+                      : 'Không thể tạo lại tóm tắt.',
                 )
               } finally {
                 setRetrying(false)
