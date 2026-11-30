@@ -415,3 +415,26 @@ Bắt đầu từ `main` `03f16fb`. Lỗi mới C tái hiện hoặc thấy khi 
 | A | Đăng xuất và xóa tài khoản khi máy chủ bận; xuất biên bản khi máy chủ bận; player chỉ nhận `AUDIO_NOT_FOUND`; kiểm storage của `upload.spec.ts` ra khỏi `afterAll` |
 | B | Từ chối chạy lại khi không còn audio; persister giữ 50 dẫn chứng mỗi ý; mã và câu lỗi của worker; `httpx2` để hết warning. Đúng 5 commit |
 | C | Hậu kiểm pipeline giữ 50 dẫn chứng mỗi ý; test PostgreSQL cho hai lỗi giao B; 247 client 2/4 process xen kẽ và 40 client; bản đồ bằng chứng, ROADMAP, thời gian phản hồi PR |
+
+**Kết quả (Đợt 18):**
+- #86 (B, `6bf1f6d`): từ chối chạy lại khi không còn audio (410/404, không tạo job), persister giữ 50 dẫn chứng mỗi ý, worker báo `AUDIO_NOT_FOUND` với câu đúng mã, `httpx2` cho TestClient. Đúng 5 commit; 3 `xfail` của C đã bỏ. A review sau 3,1 giờ, trong hạn.
+- #87 (A, `e9e8816`): đăng xuất, xóa tài khoản và xuất biên bản báo máy chủ bận kèm số giây; player chỉ nhận `AUDIO_NOT_FOUND`; kiểm storage của `upload.spec.ts` trong test. Đúng 5 commit. B không review; C review sau 39,5 giờ.
+- C gộp hai PR với `main` rồi chạy lại trước khi merge:
+  - Backend trên PostgreSQL 16: 593 passed, 0 skipped, 0 xfailed, **0 warning**.
+  - Frontend: 377 passed.
+  - E2E `missing-audio`, `upload`, `retention`, `summary-edit`, `export`, `delete-account`: đạt.
+- 247 client ngày 11-30: cả 16 lượt trượt mốc, kể cả bản trước #86; nguyên nhân chưa rõ.
+
+### Đợt 19 (giao ngày 2026-11-30: `tasks/2026-11-30/`, sau hạn nộp, mỗi người 5 commit)
+
+Bắt đầu từ `main` `e9e8816`. Lỗi mới C tái hiện khi review và soạn việc:
+- **Cùng `Idempotency-Key` với nội dung khác** (tiêu đề, file, `from_stage`) thì API phát lại response cũ. C bắt bằng `xfail` strict.
+- **Lần chạy lại hỏng trước khi ghi transcript mới làm cuộc họp `ready` thành `failed`** và ẩn transcript. C bắt bằng `xfail` strict.
+- `JWT_SECRET` trong `.env.example` dài 31 ký tự (210 warning của PyJWT, B ghi ngày 11-28).
+- Các màn sửa báo 503 không có số giây; chưa có E2E cho "Tạo lại tóm tắt" sau khi audio hết hạn.
+
+| Member | Việc |
+|---|---|
+| A | E2E tạo lại tóm tắt sau khi audio hết hạn; số giây chờ ở các màn sửa; cuộc họp `ready` có lần chạy lại thất bại; upload nhận `IDEMPOTENCY_KEY_REUSED` |
+| B | Dấu nội dung cho `Idempotency-Key` ở `POST /meetings` và `POST /jobs`; chạy lại hỏng giữ trạng thái cũ; `JWT_SECRET` mẫu ≥ 32 byte. Đúng 5 commit |
+| C | Test PostgreSQL cho hai lỗi giao B; 247 client 1/2 process và trước/sau #86 xen kẽ; 40 client; bản đồ bằng chứng, ROADMAP, thời gian phản hồi PR |
