@@ -1,0 +1,89 @@
+{
+  "runs": {
+    "red": {
+      "mode": "red",
+      "head": "72051ff9831c3351336c6c72fc422eb9d706acac",
+      "exit_code": 1,
+      "scenario": "summary_fail",
+      "appdata_unchanged": true,
+      "appdata_counts": {
+        "audio": 144,
+        "artifacts": 155
+      },
+      "temporary_storage_removed": true,
+      "manual_worker_env_set": false,
+      "timestamp_utc": "2026-11-30T07:34:09.773447+00:00",
+      "test": {
+        "scenario": "summary_fail",
+        "audioExpired": false,
+        "retryAccepted": 0,
+        "retryFromStage": "",
+        "distinctJob": false,
+        "rerunFailed": false,
+        "transcriptPreserved": false,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      },
+      "container_removed": true
+    },
+    "green": {
+      "mode": "green",
+      "head": "72051ff9831c3351336c6c72fc422eb9d706acac",
+      "exit_code": 0,
+      "scenario": "summary_fail",
+      "appdata_unchanged": true,
+      "appdata_counts": {
+        "audio": 144,
+        "artifacts": 155
+      },
+      "temporary_storage_removed": true,
+      "manual_worker_env_set": false,
+      "timestamp_utc": "2026-11-30T07:36:10.403496+00:00",
+      "test": {
+        "scenario": "summary_fail",
+        "audioExpired": true,
+        "retryAccepted": 202,
+        "retryFromStage": "summarize",
+        "distinctJob": true,
+        "rerunFailed": true,
+        "transcriptPreserved": true,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      },
+      "container_removed": true
+    },
+    "retention": {
+      "mode": "retention",
+      "head": "72051ff9831c3351336c6c72fc422eb9d706acac",
+      "exit_code": 0,
+      "scenario": "slow",
+      "appdata_unchanged": true,
+      "appdata_counts": {
+        "audio": 144,
+        "artifacts": 155
+      },
+      "temporary_storage_removed": true,
+      "manual_worker_env_set": false,
+      "timestamp_utc": "2026-11-30T07:36:58.622118+00:00",
+      "container_removed": true
+    }
+  },
+  "source_sha256": {
+    "frontend/e2e/flows/expired-summary-retry.spec.ts": "634bd91e8c95c468aff677ea843a3d64f1ccde97d7d3bbb133b15b86ee1f9dbd",
+    "frontend/e2e/expire_audio.py": "fb42755da8dd3d0b38663ef0a487508b7c91d27e3c2fc07be230856762033812",
+    "frontend/playwright.config.ts": "44a17e4eae153f755bd9f17b7692903748c49f76513cc44dc0e7abf9e9b8d339"
+  },
+  "hash_note": "Byte working tree Windows; Git có thể chuẩn hóa EOL.",
+  "limitations": [
+    "API thật/PostgreSQL 16/Chromium trên Windows, pipeline fake; không đo chất lượng AI.",
+    "Red là guard fixture chỉ nhận ready; không phải lỗi sản phẩm."
+  ]
+}

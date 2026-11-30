@@ -1,0 +1,4 @@
+$ node node_modules/@playwright/test/cli.js test e2e/flows/expired-summary-retry.spec.ts --retries=0
+    RuntimeError: Chỉ hết hạn cuộc họp E2E ready vừa tạo.
+  1 failed
+EXIT=1

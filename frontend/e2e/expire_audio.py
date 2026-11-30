@@ -10,19 +10,18 @@ from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID
 
+from sqlalchemy import select
+
 from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment
 from app.db.session import get_session_factory
 from app.services.storage import get_storage
-from sqlalchemy import select
 
 
 def main() -> None:
     """Chỉ tác động meeting tổng hợp trong database E2E và storage riêng của stack test."""
     database = os.environ.get("E2E_DATABASE_URL", "")
-    if "e2e" not in urlparse(database).path.lower() or database != os.environ.get(
-        "DATABASE_URL"
-    ):
+    if "e2e" not in urlparse(database).path.lower() or database != os.environ.get("DATABASE_URL"):
         raise RuntimeError("Fixture chỉ chạy với DATABASE_URL=E2E_DATABASE_URL riêng.")
     meeting_id = str(UUID(sys.argv[1]))
     backend = Path(__file__).resolve().parents[2] / "backend"
@@ -50,12 +49,12 @@ def main() -> None:
         if (
             not meeting
             or not meeting.title.startswith("E2E ")
-            or meeting.status != "ready"
+            or meeting.status not in {"ready", "partial"}
         ):
-            raise RuntimeError("Chỉ hết hạn cuộc họp E2E ready vừa tạo.")
-        if not meeting.audio_path or not (
-            root / meeting.audio_path
-        ).resolve().is_relative_to(audio_dir):
+            raise RuntimeError("Chỉ hết hạn cuộc họp E2E ready/partial vừa tạo có transcript.")
+        if not meeting.audio_path or not (root / meeting.audio_path).resolve().is_relative_to(
+            audio_dir
+        ):
             raise RuntimeError("Audio không thuộc meeting tổng hợp cần kiểm tra.")
         if not audio_dir.exists() or not artifacts_dir.exists():
             raise RuntimeError("Phải có file thật trước cleanup để kiểm tra việc xóa.")
@@ -74,9 +73,7 @@ def main() -> None:
             )
         ).all()
         if any(not item.title.startswith("E2E ") for item in expired):
-            raise RuntimeError(
-                "Không chạy cleanup khi có dữ liệu hết hạn ngoài fixture E2E."
-            )
+            raise RuntimeError("Không chạy cleanup khi có dữ liệu hết hạn ngoài fixture E2E.")
         for item in expired:
             key = str(UUID(item.id))
             targets = [storage.get_audio_dir(key), root / "artifacts" / key]
@@ -93,13 +90,8 @@ def main() -> None:
             (s.id, s.text)
             for s in db.scalars(select(Segment).where(Segment.meeting_id == meeting_id))
         ]
-        if (
-            sorted(before) != sorted(after)
-            or db.get(Meeting, meeting_id).audio_path is not None
-        ):
-            raise RuntimeError(
-                "Cleanup không giữ nguyên transcript hoặc chưa xóa metadata audio."
-            )
+        if sorted(before) != sorted(after) or db.get(Meeting, meeting_id).audio_path is not None:
+            raise RuntimeError("Cleanup không giữ nguyên transcript hoặc chưa xóa metadata audio.")
         if audio_dir.exists() or artifacts_dir.exists():
             raise RuntimeError("Cleanup chưa xóa file audio/artifacts thật.")
         print(
