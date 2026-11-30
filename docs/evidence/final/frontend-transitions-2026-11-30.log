@@ -1,0 +1,12 @@
+Các bước chuyển tiếp — 30/11/2026 (không cộng vào test xanh):
+- Git merge lần đầu bị sandbox chặn ORIG_HEAD ngoài writable root; gọi lại với quyền đúng và fast-forward thành công, không conflict.
+- Docker chưa chạy; mở nền. Port 55470 bị Windows từ chối bind, dọn đúng container QA có nhãn rồi dùng port cấp động.
+- Một lần createdb gặp server initdb tạm đang dừng; đổi readiness/createdb sang TCP 127.0.0.1. Container lỗi đã dọn; đây là lỗi chuẩn bị stack, không phải test sản phẩm.
+- Spec mới đỏ đúng guard expire_audio.py chỉ nhận ready. Mở thêm partial có transcript, giữ guard khác; green và retention mỗi spec 1 passed.
+- Ruff fixture phát hiện thứ tự import theo môi trường hiện tại; chuẩn hóa import/format và check đạt.
+- Nhóm edit-wait đỏ thật: 10 failed/6 passed vì thiếu số giây. Sau sửa 37 passed/6 file.
+- Nhóm ready/key lượt trước-final: ready test đọc status khi còn skeleton; test key đọc multipart trong adapter jsdom nên chưa ra alert kịp. Đổi cách chờ và handler MSW. Một lượt ghi Unicode qua shell sai encoding cũng đã sửa lại test.
+- Ready test còn option exact của Playwright không hợp lệ ở RTL; TypeScript báo TS2769. Đã bỏ option; typecheck và toàn suite đạt. Không tính những lỗi test này là lỗi sản phẩm ready/failed.
+- Test reused-key-red sau cấu hình đúng: 1 failed/3 passed, đúng lỗi UI hiện câu không xác định; sau sửa upload/key/error 31 passed/4 file.
+- edit-wait-green lượt đầu ghi tên Transcript.test.tsx không có; lượt green-final dùng đúng TranscriptApi.test.tsx, 37 passed/6 file. Không nhận lượt đầu là test cho TranscriptApi.
+Kết quả cuối: npm test và coverage mỗi lệnh 385 passed/60 file, 0 failed/skipped; E2E 2 test đạt, không retry. Xem frontend-gates-2026-11-30.json và log riêng.
