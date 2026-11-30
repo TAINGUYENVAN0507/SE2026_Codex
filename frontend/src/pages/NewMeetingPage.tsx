@@ -43,6 +43,7 @@ export function NewMeetingPage() {
   } | null>(null)
   const advancedOptions = useRef<HTMLDetailsElement>(null)
   const [retryUpload, setRetryUpload] = useState(false)
+  const [keyGeneration, setKeyGeneration] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -55,7 +56,7 @@ export function NewMeetingPage() {
   const url = useObjectUrl(file)
   const idempotencyKey = useIdempotencyKey(
     file ?? null,
-    JSON.stringify({ title: title.trim(), date, source: mode }),
+    JSON.stringify({ title: title.trim(), date, source: mode, keyGeneration }),
   )
   const record = useRecorder((recordedFile, seconds) => {
     choose(recordedFile)
@@ -161,10 +162,17 @@ export function NewMeetingPage() {
       navigate(`/meetings/${result.meeting.id}`)
     } catch (cause) {
       if (!alive.current) return
-      setRetryUpload(
+      const reusedKey =
         cause instanceof ApiError &&
-          cause.status === 503 &&
-          cause.code === 'SERVICE_UNAVAILABLE',
+        cause.status === 422 &&
+        cause.code === 'IDEMPOTENCY_KEY_REUSED'
+      // Chỉ cấp khóa mới cho payload bị từ chối, không tự gửi lại hoặc bỏ file đã chọn.
+      if (reusedKey) setKeyGeneration((generation) => generation + 1)
+      setRetryUpload(
+        reusedKey ||
+          (cause instanceof ApiError &&
+            cause.status === 503 &&
+            cause.code === 'SERVICE_UNAVAILABLE'),
       )
       setUploadStatus(
         cause instanceof ApiError && cause.code === 'UPLOAD_CANCELLED'

@@ -164,3 +164,41 @@ it('AD-018: hủy trong lúc chờ Retry-After không gửi tiếp và không ch
     screen.queryByRole('heading', { name: 'Chi tiết vừa tạo' }),
   ).not.toBeInTheDocument()
 })
+
+it('FE-05: reused key 422 keeps the selected file and sends a new key only on manual retry', async () => {
+  const keys: (string | null)[] = []
+  server.use(
+    http.post('*/api/v1/meetings', ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      return keys.length === 1
+        ? HttpResponse.json(
+            {
+              error: { code: 'IDEMPOTENCY_KEY_REUSED', message: 'CANARY_RAW' },
+            },
+            { status: 422 },
+          )
+        : HttpResponse.json(created, { status: 201 })
+    }),
+  )
+  setup()
+  const picker = screen.getByLabelText('Chọn file audio') as HTMLInputElement
+  const selected = picker.files![0]
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Yêu cầu tải lên bị trùng với nội dung khác. Hãy bấm gửi lại.',
+  )
+  expect(screen.getByRole('alert')).not.toHaveTextContent('CANARY_RAW')
+  expect(screen.getByText('busy.wav')).toBeVisible()
+  expect(picker.files![0]).toBe(selected)
+  expect(
+    screen.queryByRole('heading', { name: 'Chi tiết vừa tạo' }),
+  ).not.toBeInTheDocument()
+  expect(keys).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
+  expect(
+    await screen.findByRole('heading', { name: 'Chi tiết vừa tạo' }),
+  ).toBeVisible()
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBeTruthy()
+  expect(keys[1]).toBeTruthy()
+  expect(keys[1]).not.toBe(keys[0])
+})
