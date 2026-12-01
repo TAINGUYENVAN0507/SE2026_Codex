@@ -1,23 +1,23 @@
 # Thời gian phản hồi PR
 
-Sinh bằng `python3 scripts/pr_response_times.py` lúc 2026-11-30 05:42 UTC, từ GitHub API của `TAINGUYENVAN0507/SE2026_Codex`.
+Sinh bằng `python3 scripts/pr_response_times.py` lúc 2026-12-01 05:49 UTC, từ GitHub API của `TAINGUYENVAN0507/SE2026_Codex`.
 
 Phản hồi = review hoặc comment đầu tiên của tài khoản **không phải** tác giả. Tự review, tự merge không tính.
 Review ghi bằng file trong repo (`docs/*/reviews/`) không thấy được từ API: ghi ở cột cuối, không tính vào tóm tắt.
 
 ## Từ khi áp dụng quy định review trong 18 giờ (2026-11-06)
 
-- PR có phản hồi từ người khác: 23/56.
-- Trong số đó, phản hồi trong 18 giờ (AD-018): 16/23; trong 20 giờ (RE-018): 17/23.
+- PR có phản hồi từ người khác: 25/59.
+- Trong số đó, phản hồi trong 18 giờ (AD-018): 17/25; trong 20 giờ (RE-018): 18/25.
 - Trung vị thời gian tới phản hồi đầu tiên: 12.4 giờ; lâu nhất: 63.3 giờ.
-- Merge khi chưa có phản hồi của người khác: #32, #33, #34, #35, #36, #37, #38, #39, #40, #43, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #62, #63, #65, #68, #71, #73, #76, #79, #82, #85.
+- Merge khi chưa có phản hồi của người khác: #32, #33, #34, #35, #36, #37, #38, #39, #40, #43, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #62, #63, #65, #68, #71, #73, #76, #79, #82, #85, #88.
 
 ## Toàn bộ PR
 
-- PR có phản hồi từ người khác: 23/87.
-- Trong số đó, phản hồi trong 18 giờ (AD-018): 16/23; trong 20 giờ (RE-018): 17/23.
+- PR có phản hồi từ người khác: 25/90.
+- Trong số đó, phản hồi trong 18 giờ (AD-018): 17/25; trong 20 giờ (RE-018): 18/25.
 - Trung vị thời gian tới phản hồi đầu tiên: 12.4 giờ; lâu nhất: 63.3 giờ.
-- Merge khi chưa có phản hồi của người khác: #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22, #23, #24, #25, #26, #27, #28, #29, #30, #31, #32, #33, #34, #35, #36, #37, #38, #39, #40, #43, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #62, #63, #65, #68, #71, #73, #76, #79, #82, #85.
+- Merge khi chưa có phản hồi của người khác: #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22, #23, #24, #25, #26, #27, #28, #29, #30, #31, #32, #33, #34, #35, #36, #37, #38, #39, #40, #43, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #62, #63, #65, #68, #71, #73, #76, #79, #82, #85, #88.
 
 ## Từng PR (giờ UTC)
 
@@ -110,3 +110,6 @@ Review ghi bằng file trong repo (`docs/*/reviews/`) không thấy được t�
 | #85 | C (`TAINGUYENVAN0507`) | 2026-11-28 09:38 | không có | merge sau 0.1 giờ, bởi C (`TAINGUYENVAN0507`) **merge trước khi có phản hồi** |  |
 | #86 | B (`minhquangha`) | 2026-11-28 10:39 | 3.1 giờ, comment, A (`mactuongmvt`) | merge sau 43.0 giờ, bởi C (`TAINGUYENVAN0507`) | `docs/frontend/reviews/PR-86-2026-11-28.md` (commit 2026-11-28 13:49) |
 | #87 | A (`mactuongmvt`) | 2026-11-28 14:05 | 39.5 giờ, review approved, C (`TAINGUYENVAN0507`) | merge sau 39.5 giờ, bởi C (`TAINGUYENVAN0507`) |  |
+| #88 | C (`TAINGUYENVAN0507`) | 2026-11-30 06:12 | không có | merge sau 0.1 giờ, bởi C (`TAINGUYENVAN0507`) **merge trước khi có phản hồi** |  |
+| #89 | A (`mactuongmvt`) | 2026-11-30 08:55 | 20.3 giờ, review approved, C (`TAINGUYENVAN0507`) | merge sau 20.3 giờ, bởi C (`TAINGUYENVAN0507`) |  |
+| #90 | B (`minhquangha`) | 2026-12-01 02:15 | 3.0 giờ, review changes_requested, C (`TAINGUYENVAN0507`) | đang mở |  |
