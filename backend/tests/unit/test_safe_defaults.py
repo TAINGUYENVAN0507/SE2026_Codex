@@ -12,7 +12,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import jwt
 import pytest
+from jwt.warnings import InsecureKeyLengthWarning
 from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,6 +30,26 @@ from app.services.storage import Storage
 from app.services.storage.local import LocalStorage
 from app.worker.queue import claim_job, enqueue_job
 from app.worker.runner import process_job
+
+
+def test_example_jwt_secret_is_long_enough_for_jwt_encode() -> None:
+    """Khóa mẫu đủ dài để PyJWT không cảnh báo; triển khai thực tế vẫn phải thay khóa."""
+    example = Path(__file__).resolve().parents[3] / ".env.example"
+    secret = next(
+        line.split("=", 1)[1]
+        for line in example.read_text(encoding="utf-8").splitlines()
+        if line.startswith("JWT_SECRET=")
+    )
+    settings = Settings(_env_file=None, DEBUG=False, JWT_SECRET=secret)
+    assert len(settings.JWT_SECRET.encode("utf-8")) >= 32
+    token = jwt.encode({"sub": "example"}, settings.JWT_SECRET, algorithm="HS256")
+    assert jwt.decode(token, settings.JWT_SECRET, algorithms=["HS256"])["sub"] == "example"
+
+
+def test_short_jwt_key_warning_fails_tests() -> None:
+    """Cấu hình pytest biến cảnh báo khóa HS256 ngắn thành lỗi."""
+    with pytest.raises(InsecureKeyLengthWarning):
+        jwt.encode({"sub": "example"}, "too-short-secret", algorithm="HS256")
 
 
 @pytest.fixture
