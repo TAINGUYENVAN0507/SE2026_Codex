@@ -23,6 +23,7 @@ const cases: Record<string, string[]> = {
     'flows/missing-audio.spec.ts',
     'privacy/*.spec.ts',
   ],
+  summary_fail_once: ['flows/summary-retry-success.spec.ts'],
   permanent: ['flows/permanent.spec.ts'],
   transient_once: ['flows/retry.spec.ts'],
   summary_fail: [

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [slow, permanent, transient_once, summary_fail]
+        scenario: [slow, permanent, transient_once, summary_fail, summary_fail_once]
     services:
       postgres:
         image: postgres:16

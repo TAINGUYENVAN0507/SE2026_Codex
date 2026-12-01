@@ -1,0 +1,79 @@
+{
+  "mode": "success",
+  "head": "cb9795a22e977494c5ee09ab766ef5fc3739264c",
+  "exit_code": 0,
+  "scenario": "summary_fail_once",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-01T08:48:25.206813+00:00",
+  "summary-retry-success-result": {
+    "scenario": "summary_fail_once",
+    "retryAccepted": 202,
+    "retryFromStage": "summarize",
+    "retryPosts": 1,
+    "distinctJob": true,
+    "activeJobObserved": true,
+    "retryHiddenWhileActive": true,
+    "summaryReady": true,
+    "meetingReady": true,
+    "contentVisible": true,
+    "navigationsAfterRetry": 0,
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "retries": 0,
+    "apiInterception": false,
+    "syntheticOnly": true,
+    "pageErrors": []
+  },
+  "cleanup": {
+    "container_removed": true
+  },
+  "command": "FAKE_SCENARIO=summary_fail_once npx playwright test e2e/flows/summary-retry-success.spec.ts --retries=0",
+  "result": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "regression": {
+    "mode": "failed",
+    "head": "cb9795a22e977494c5ee09ab766ef5fc3739264c",
+    "exit_code": 0,
+    "scenario": "summary_fail",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-01T08:49:42.310215+00:00",
+    "expired-summary-retry-result": {
+      "scenario": "summary_fail",
+      "audioExpired": true,
+      "retryAccepted": 202,
+      "retryFromStage": "summarize",
+      "distinctJob": true,
+      "rerunFailed": true,
+      "transcriptPreserved": true,
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0,
+      "apiInterception": false,
+      "syntheticOnly": true,
+      "pageErrors": []
+    },
+    "result": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  }
+}
