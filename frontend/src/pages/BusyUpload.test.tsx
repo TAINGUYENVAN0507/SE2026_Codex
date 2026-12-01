@@ -184,7 +184,7 @@ it('FE-05: reused key 422 keeps the selected file and sends a new key only on ma
   const picker = screen.getByLabelText('Chọn file audio') as HTMLInputElement
   const selected = picker.files![0]
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Yêu cầu tải lên bị trùng với nội dung khác. Hãy bấm gửi lại.',
+    'Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.',
   )
   expect(screen.getByRole('alert')).not.toHaveTextContent('CANARY_RAW')
   expect(screen.getByText('busy.wav')).toBeVisible()
