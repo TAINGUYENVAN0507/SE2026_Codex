@@ -15,8 +15,8 @@
 | 1 | [x] Test bảo vệ trên PostgreSQL và unit: tạo lại tóm tắt trên cuộc họp `partial` phải báo `pending` tới khi job xong; production phải từ chối `JWT_SECRET` của `.env.example`. Cả hai xanh trên `main`, đỏ trên #90. Lỗi có từ trước: sửa đoạn thoại hoặc tên người nói khi job chạy lại từ `asr` đang chờ được 200 rồi bị ghi đè (2 ca `xfail` strict, giao B) | `test(backend): guards from the review of #90 (a summary retry on a partial meeting stays pending, production refuses the example JWT secret) and an edit while a transcript rerun is queued is overwritten on PostgreSQL, marked for B (BE-10, BE-16)` | `797c7c2` |
 | 2 | [x] Kịch bản fake `summary_fail_once`: job tóm tắt đầu của cuộc họp lỗi, job chạy lại thành công, để A viết E2E nhánh tạo lại thành công | `test(pipeline): fake scenario summary_fail_once fails the first summary of a meeting and lets a rerun succeed, so an E2E can check a successful summary retry (FE-12, BE-10)` | `f32437b` |
 | 3 | [x] 247 client lặp đúng kịch bản 11-30 (1 và 2 process xen kẽ, 8 lượt) trên cluster Postgres cũng vừa tạo lại, ghi thêm nguồn điện và tần số CPU; 40 client có tìm kiếm, 6 lượt | `test(backend): 247 clients repeat the 2026-11-30 run on a freshly created Postgres cluster, 2 processes pass 3/4 so the new cluster does not explain that day, and 40 clients with search after #89 (AD-018, VT-018)` | `5ebc8d1` |
-| 4 | [ ] Bản đồ bằng chứng, ROADMAP (kết quả Đợt 19, Đợt 20), thời gian phản hồi PR tới #90; giao việc 12-01 | `docs(evidence): evidence map, PR response times and roadmap after #89 and the review of #90; assign 2026-12-01 (RE-018, AD-018, VT-018)` | _chưa_ |
-| 5 | [ ] Tick, hash | `docs(tasks): record 2026-12-01 member C results (G0)` | _chưa_ |
+| 4 | [x] Bản đồ bằng chứng, ROADMAP (kết quả Đợt 19, Đợt 20), thời gian phản hồi PR tới #90; giao việc 12-01 | `docs(evidence): evidence map, PR response times and roadmap after #89 and the review of #90; assign 2026-12-01 (RE-018, AD-018, VT-018)` | `394501e` |
+| 5 | [x] Tick, hash | `docs(tasks): record 2026-12-01 member C results (G0)` | commit này |
 
 ## Kết quả và điều còn mở
 
@@ -45,6 +45,10 @@
   - Compose vẫn mặc định 1 process. Nhóm trưởng quyết định mặc định 4 process (`API_MAX_INFLIGHT=20`), giao B việc 4.
 - **40 client:** 6/6 đạt (0,37 đến 0,55 s). Gộp 15 ngày: 110/112.
 - **Phản hồi PR:** 25/59 PR có phản hồi của người khác; 17/25 trong 18 giờ, 18/25 trong 20 giờ.
+- **Backend (PostgreSQL 16, nhánh `tainguyen` sau 4 commit):**
+  - **597 passed, 0 skipped, 7 xfailed, 0 warning.** 7 xfailed: 5 ca giao B ngày 11-30 (#90 sửa, chưa merge) và 2 ca mới giao B hôm nay.
+  - Chạy với `backend/appdata` tạm cất đi rồi trả lại. Ruff check và format sạch.
+- **Pipeline:** 318 unit passed, ruff sạch. Nhánh `tainguyen` merge với #90 không có conflict (`git merge-tree`).
 - **Postgres riêng của máy đo:** thư mục tạm lại bị xóa, C tạo lại cluster lúc 12:04. Giữa buổi server tắt không có log shutdown (bị dừng cùng shell khởi động nó); C khởi động lại tách khỏi shell, dữ liệu còn nguyên.
 - **Còn mở:**
   - Hai lượt 40 client trên 1,5 s (11-12, 11-26) chưa rõ nguyên nhân.
