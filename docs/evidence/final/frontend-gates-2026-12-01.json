@@ -1,0 +1,289 @@
+{
+  "date": "2026-12-01",
+  "base_main": "5cd292a8c94f39ec9e053462a0a2228be31695f7",
+  "head_before_documentation": "0f1e37ea35b03f502089599ebd57faefef2591f5",
+  "implementation_commits": [
+    "cb9795a22e977494c5ee09ab766ef5fc3739264c",
+    "13064e69990efdbab99eaf2fcbcae19c7a4a4933",
+    "3ae861e2d9f5381cb13726433ae57550098afa80",
+    "0f1e37ea35b03f502089599ebd57faefef2591f5"
+  ],
+  "checks": [
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 4.4,
+      "finished_at_utc": "2026-12-01T08:52:42.483927+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 3.25,
+      "finished_at_utc": "2026-12-01T08:54:05.087246+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.3,
+      "finished_at_utc": "2026-12-01T08:52:52.787127+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 42.01,
+      "finished_at_utc": "2026-12-01T08:53:29.942030+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 45.47,
+      "finished_at_utc": "2026-12-01T08:54:15.518022+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.21,
+      "finished_at_utc": "2026-12-01T08:52:59.239163+00:00"
+    },
+    {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 7.97,
+      "finished_at_utc": "2026-12-01T08:53:07.565687+00:00"
+    },
+    {
+      "head": "0f1e37ea35b03f502089599ebd57faefef2591f5",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 2.18,
+      "finished_at_utc": "2026-12-01T08:56:31.541840+00:00"
+    }
+  ],
+  "checks_ran_before_committing_working_tree_changes": true,
+  "note": "Gate chạy trên code đã sửa trước commit 4. Prettier chỉ ngắt dòng errors.ts; lượt format đầu lỗi và đã kiểm lại đạt. Manifest là Git blob đã chuẩn hóa EOL ở bản cuối, không phải SHA của cây sạch trước mỗi lệnh.",
+  "tests": {
+    "passed": 391,
+    "files": 62,
+    "failed": 0,
+    "skipped": 0
+  },
+  "coverage": {
+    "lines": {
+      "total": 1487,
+      "covered": 1322,
+      "skipped": 0,
+      "pct": 88.9
+    },
+    "statements": {
+      "total": 1658,
+      "covered": 1438,
+      "skipped": 0,
+      "pct": 86.73
+    },
+    "functions": {
+      "total": 518,
+      "covered": 431,
+      "skipped": 0,
+      "pct": 83.2
+    },
+    "branches": {
+      "total": 1571,
+      "covered": 1324,
+      "skipped": 0,
+      "pct": 84.27
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "coverage_thresholds": {
+    "lines": 84.53,
+    "branches": 79.11
+  },
+  "api_schema_drift": false,
+  "git_blob_manifest": {
+    ".github/workflows/e2e.yml": "41351d070cc8170ecb6116e6a3262243e55cc7f9",
+    "frontend/e2e/flows/summary-retry-success.spec.ts": "5c08a738193db0bf63f2f47c88cdc81c2a513038",
+    "frontend/playwright.config.ts": "65089be726e06dece6b5b46f7a47ff9edc17ead5",
+    "frontend/src/api/errorCoverage.test.ts": "061feacccdea9bd93ef5f52276c0dcd7faec36db",
+    "frontend/src/api/errors.ts": "306bd91e93e72fe257cce7fd31293104930a63b0",
+    "frontend/src/features/meetings/ActiveJobEdits.test.tsx": "815e0398e4222b416beea05454b28003743434f4",
+    "frontend/src/features/meetings/PartialSummaryRetry.test.tsx": "1dd952adc2ea5620e887f12dbc849cb22c19dfcf",
+    "frontend/src/features/meetings/RemoteSummary.tsx": "5c7aff7d9daa358b0f89e9f780e22b5d10d8c0ad",
+    "frontend/src/features/meetings/RetryDoubleClick.test.tsx": "c3802489ff23a02b81a0ac96489e32bf93054a3f",
+    "frontend/src/features/meetings/SummaryRetryJob.test.tsx": "c00fc71e5dd8c045ff288d2ff25623ccb30ce644",
+    "frontend/src/pages/BusyUpload.test.tsx": "b024fd6e0d5e40bce928106f6c7ac662dc96342b",
+    "frontend/src/api/schema.d.ts": "54c7fec4f82daad9f3fa3284f9d020b5249bb222",
+    "contracts/openapi.json": "50c6c07abb3bd063e0ee2b4ba8efd571c957ba58",
+    "pipeline/meeting_pipeline/fake/stages.py": "bb80fd200c287a66b995973793bf615a025f2418"
+  },
+  "transitions": {
+    "retry_job": {
+      "red": {
+        "head": "5cd292a8c94f39ec9e053462a0a2228be31695f7",
+        "command": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "src/features/meetings/SummaryRetryJob.test.tsx"
+        ],
+        "cwd": "frontend",
+        "exit_code": 1,
+        "duration_sec": 36.0,
+        "finished_at_utc": "2026-12-01T08:40:53.195939+00:00"
+      },
+      "green": {
+        "head": "5cd292a8c94f39ec9e053462a0a2228be31695f7",
+        "command": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "src/features/meetings/SummaryRetryJob.test.tsx",
+          "src/features/meetings/PartialSummaryRetry.test.tsx",
+          "src/features/meetings/RetryDoubleClick.test.tsx",
+          "src/features/meetings/RemoteSummary.test.tsx",
+          "src/features/meetings/BusyEdits.test.tsx"
+        ],
+        "cwd": "frontend",
+        "exit_code": 0,
+        "duration_sec": 6.6,
+        "finished_at_utc": "2026-12-01T08:43:22.768882+00:00"
+      }
+    },
+    "active_job_edits": {
+      "first_run": {
+        "head": "13064e69990efdbab99eaf2fcbcae19c7a4a4933",
+        "command": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "src/features/meetings/ActiveJobEdits.test.tsx"
+        ],
+        "cwd": "frontend",
+        "exit_code": 0,
+        "duration_sec": 3.37,
+        "finished_at_utc": "2026-12-01T08:50:21.658587+00:00"
+      },
+      "product_code_changed": false,
+      "note": "3 ca xanh sẵn; lint phát hiện harness gán biến ngoài render, chuyển sang effect rồi lint/type/test đạt."
+    },
+    "reused_wording": {
+      "red": {
+        "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+        "command": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "src/api/errorCoverage.test.ts",
+          "src/pages/BusyUpload.test.tsx"
+        ],
+        "cwd": "frontend",
+        "exit_code": 1,
+        "duration_sec": 2.51,
+        "finished_at_utc": "2026-12-01T08:52:10.523455+00:00"
+      },
+      "green": {
+        "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+        "command": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "src/api/errorCoverage.test.ts",
+          "src/pages/BusyUpload.test.tsx"
+        ],
+        "cwd": "frontend",
+        "exit_code": 0,
+        "duration_sec": 2.44,
+        "finished_at_utc": "2026-12-01T08:52:37.944592+00:00"
+      }
+    },
+    "harness_lint_failure": {
+      "head": "13064e69990efdbab99eaf2fcbcae19c7a4a4933",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 1,
+      "duration_sec": 5.47,
+      "finished_at_utc": "2026-12-01T08:50:44.533937+00:00"
+    },
+    "format_failure": {
+      "head": "3ae861e2d9f5381cb13726433ae57550098afa80",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 1,
+      "duration_sec": 3.82,
+      "finished_at_utc": "2026-12-01T08:52:46.394116+00:00"
+    }
+  },
+  "e2e_evidence": "frontend-summary-retry-success-2026-12-01.json",
+  "cross_review": {
+    "pr": 90,
+    "status": "waiting_for_2026_12_01_fixes",
+    "checked_head": "6c6d6f7aa2c0710216c590018e67893eb7c177a1",
+    "github_updated_at": "2026-12-01T07:32:48Z",
+    "checked_at_utc": "2026-12-01T08:53:25.907350+00:00",
+    "posted_comment": false
+  },
+  "publication": {
+    "pushed": false,
+    "pr_opened": false,
+    "ci_verified": false
+  },
+  "recorded_at_utc": "2026-12-01T08:57:08.937148+00:00"
+}
