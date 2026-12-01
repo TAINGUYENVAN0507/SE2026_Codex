@@ -2182,7 +2182,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version do đã có chỉnh sửa khác */
+      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
       409: {
         headers: {
           [name: string]: unknown
@@ -2238,7 +2238,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version của người nói */
+      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
       409: {
         headers: {
           [name: string]: unknown

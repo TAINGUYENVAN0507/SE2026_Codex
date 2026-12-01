@@ -26,6 +26,7 @@ from app.schemas.transcript import (
     TranscriptSegmentOut,
 )
 from app.services.audit import record_edit
+from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
 
 router = APIRouter()
 
@@ -38,7 +39,7 @@ router = APIRouter()
         404: {"model": ErrorResponse, "description": "Không tìm thấy đoạn thoại"},
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản version do đã có chỉnh sửa khác",
+            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
         },
     },
     summary="Chỉnh sửa nội dung hoặc gán người nói cho đoạn transcript",
@@ -61,6 +62,8 @@ def patch_meeting_segment(
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    ensure_transcript_edit_is_safe(db, meeting.id)
 
     segment = db.execute(
         select(Segment).where(Segment.id == segment_id, Segment.meeting_id == meeting.id)
