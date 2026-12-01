@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
 import {
@@ -8,6 +8,7 @@ import {
   type SummaryData,
 } from '../../api/client'
 import type { Meeting } from './model'
+import { useJobQuery } from '../jobs/useJobQuery'
 import { EvidenceLinks } from './EvidenceLinks'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
@@ -35,12 +36,15 @@ export function RemoteSummary({
   onSeek: (seconds: number) => void
 }) {
   const queryClient = useQueryClient()
+  const [retryJobId, setRetryJobId] = useState<string | null>(null)
+  const retryJob = useJobQuery(retryJobId ?? '')
+  const refreshedJob = useRef<string | null>(null)
   const queryKey = ['summary', meeting.id]
   const query = useQuery({
     queryKey,
     queryFn: () => getSummary(meeting.id),
     refetchInterval: (current) =>
-      current.state.data?.status === 'pending' ? 5000 : false,
+      !retryJobId && current.state.data?.status === 'pending' ? 5000 : false,
   })
   const [draft, setDraft] = useState<Content | null>(null)
   const [error, setError] = useState('')
@@ -49,6 +53,26 @@ export function RemoteSummary({
   const [saving, setSaving] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
+
+  const refetchSummary = query.refetch
+  useEffect(() => {
+    if (
+      !retryJobId ||
+      !retryJob.data ||
+      !['succeeded', 'failed', 'cancelled'].includes(retryJob.data.status) ||
+      refreshedJob.current === retryJobId
+    )
+      return
+    refreshedJob.current = retryJobId
+    // Chỉ đọc kết quả một lần khi chính job vừa tạo kết thúc.
+    const release = () =>
+      setRetryJobId((current) => (current === retryJobId ? null : current))
+    void Promise.all([
+      refetchSummary(),
+      queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] }),
+      queryClient.invalidateQueries({ queryKey: ['meetings'] }),
+    ]).then(release, release)
+  }, [retryJobId, retryJob.data, refetchSummary, queryClient, meeting.id])
 
   async function save() {
     if (!draft || !query.data) return
@@ -106,6 +130,20 @@ export function RemoteSummary({
     }
   }
 
+  if (retryJobId)
+    return (
+      <>
+        <LoadingSkeleton kind="summary" label="Đang tạo tóm tắt…" />
+        {retryJob.isError && (
+          <p role="status">
+            Chưa đọc được tiến độ tạo tóm tắt.{' '}
+            <button onClick={() => void retryJob.refetch()}>
+              Đọc lại tiến độ
+            </button>
+          </p>
+        )}
+      </>
+    )
   if (query.isPending)
     return <LoadingSkeleton kind="summary" label="Đang tải tóm tắt…" />
   if (query.isError)
@@ -144,13 +182,14 @@ export function RemoteSummary({
               setError('')
               setRetrying(true)
               try {
-                await retrySummary(meeting.id)
+                const job = await retrySummary(meeting.id)
+                queryClient.setQueryData(['job', job.id], job)
+                setRetryJobId(job.id)
                 // Đọc latest_job_id mới để thanh tiến độ không giữ job failed cũ.
                 await queryClient.invalidateQueries({
                   queryKey: ['meeting', meeting.id],
                 })
                 await queryClient.invalidateQueries({ queryKey: ['meetings'] })
-                await query.refetch()
               } catch (cause) {
                 setBusyAction(isServiceBusy(cause) ? 'retry' : null)
                 setError(
