@@ -14,6 +14,26 @@ from pathlib import Path
 
 import yaml
 
+from app.core.config import Settings
+
+
+def test_compose_api_processes_fit_postgres_connection_limit() -> None:
+    """Cấu hình API mặc định đạt số process đã đo mà không vượt giới hạn Postgres."""
+    compose_path = Path(__file__).resolve().parents[3] / "docker-compose.yml"
+    compose_data = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
+    api_env = compose_data["services"]["api"]["environment"]
+    settings = Settings(
+        _env_file=None,
+        DEBUG=False,
+        API_WORKERS=int(api_env["API_WORKERS"]),
+        API_MAX_INFLIGHT=int(api_env["API_MAX_INFLIGHT"]),
+    )
+    assert (settings.API_WORKERS, settings.API_MAX_INFLIGHT) == (4, 20)
+    assert (
+        settings.API_WORKERS * settings.API_MAX_INFLIGHT + settings.DB_RESERVED_CONNECTIONS
+        <= settings.POSTGRES_MAX_CONNECTIONS
+    )
+
 
 def test_all_compose_services_have_bounded_json_logging() -> None:
     """Tất cả service trong docker-compose.yml phải có logging json-file giới hạn dung lượng."""
