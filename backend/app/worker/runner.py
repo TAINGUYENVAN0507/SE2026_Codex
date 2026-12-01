@@ -256,7 +256,7 @@ def process_job(
         return job
 
     previous_status = meeting.status
-    had_transcript = (
+    had_transcript = previous_status in {"ready", "partial"} and (
         db.execute(
             select(Segment.id).where(Segment.meeting_id == meeting.id).limit(1)
         ).scalar_one_or_none()

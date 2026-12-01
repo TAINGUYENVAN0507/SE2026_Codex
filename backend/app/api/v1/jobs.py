@@ -281,7 +281,8 @@ def retry_meeting_job(
         updated_at=now,
     )
     db.add(new_job)
-    meeting.status = "processing"
+    if meeting.status not in {"ready", "partial"}:
+        meeting.status = "processing"
     meeting.updated_at = now
 
     try:
