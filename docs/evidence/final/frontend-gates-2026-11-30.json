@@ -1,0 +1,197 @@
+{
+  "date": "2026-11-30",
+  "base_main": "72051ff9831c3351336c6c72fc422eb9d706acac",
+  "head_before_documentation": "15770ff91e84413676cfea476bcc18ba23eb8e45",
+  "checks": [
+    {
+      "head": "e98d1112290eeaf3dbb0806f908c1972d5da39f2",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.8,
+      "finished_at_utc": "2026-11-30T07:42:30.261964+00:00"
+    },
+    {
+      "head": "e98d1112290eeaf3dbb0806f908c1972d5da39f2",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.59,
+      "finished_at_utc": "2026-11-30T07:42:24.297867+00:00"
+    },
+    {
+      "head": "e98d1112290eeaf3dbb0806f908c1972d5da39f2",
+      "command": [
+        "npm.cmd",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 39.19,
+      "finished_at_utc": "2026-11-30T07:43:09.560642+00:00"
+    },
+    {
+      "head": "e98d1112290eeaf3dbb0806f908c1972d5da39f2",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 44.46,
+      "finished_at_utc": "2026-11-30T07:43:54.153669+00:00"
+    },
+    {
+      "head": "15770ff91e84413676cfea476bcc18ba23eb8e45",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 2.91,
+      "finished_at_utc": "2026-11-30T07:45:26.063364+00:00"
+    },
+    {
+      "head": "15770ff91e84413676cfea476bcc18ba23eb8e45",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.85,
+      "finished_at_utc": "2026-11-30T07:45:33.050583+00:00"
+    },
+    {
+      "head": "15770ff91e84413676cfea476bcc18ba23eb8e45",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.12,
+      "finished_at_utc": "2026-11-30T07:45:38.306844+00:00"
+    }
+  ],
+  "vitest": {
+    "passed": 385,
+    "failed": 0,
+    "skipped": 0,
+    "files": 60
+  },
+  "coverage": {
+    "lines": {
+      "total": 1472,
+      "covered": 1306,
+      "skipped": 0,
+      "pct": 88.72
+    },
+    "statements": {
+      "total": 1642,
+      "covered": 1421,
+      "skipped": 0,
+      "pct": 86.54
+    },
+    "functions": {
+      "total": 514,
+      "covered": 428,
+      "skipped": 0,
+      "pct": 83.26
+    },
+    "branches": {
+      "total": 1555,
+      "covered": 1304,
+      "skipped": 0,
+      "pct": 83.85
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "coverage_thresholds": {
+    "lines": 84.53,
+    "branches": 79.11
+  },
+  "generated_api_drift": false,
+  "e2e": {
+    "expired_summary_retry": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "scenario": "summary_fail",
+      "response_status": 202,
+      "from_stage": "summarize",
+      "transcript_preserved": true
+    },
+    "retention_regression": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "scenario": "slow"
+    }
+  },
+  "ready_with_failed_rerun": {
+    "tests": 2,
+    "already_correct": true,
+    "product_code_changed": false,
+    "verification": "MSW/frontend; không khẳng định worker của B đã sửa"
+  },
+  "reused_upload_key": {
+    "verification": "MSW + FetchXHR; mã IDEMPOTENCY_KEY_REUSED đúng phân công B/A",
+    "automatic_resubmit": false,
+    "selected_file_preserved": true,
+    "new_key_on_manual_retry": true
+  },
+  "cleanup": {
+    "listening_qa_ports": [],
+    "remaining_e2e_storage": [],
+    "remaining_qa_containers": []
+  },
+  "source_sha256": {
+    "frontend/e2e/expire_audio.py": "fb42755da8dd3d0b38663ef0a487508b7c91d27e3c2fc07be230856762033812",
+    "frontend/e2e/flows/expired-summary-retry.spec.ts": "634bd91e8c95c468aff677ea843a3d64f1ccde97d7d3bbb133b15b86ee1f9dbd",
+    "frontend/playwright.config.ts": "44a17e4eae153f755bd9f17b7692903748c49f76513cc44dc0e7abf9e9b8d339",
+    "frontend/src/api/errors.ts": "d81b8beca4200296194e752ee605af3cbca26394967aa46f36c04976921abe45",
+    "frontend/src/features/meetings/BusyEdits.test.tsx": "bde80f247e5af722d3da1234fab62013f6936b453dbc0d513172ff3ad83e8226",
+    "frontend/src/features/meetings/DeleteMeetingButton.tsx": "f419bb300691b9e44c931c3f389d93c82381428fe47e6c1414f37962d081bd0d",
+    "frontend/src/features/meetings/MeetingRename.test.tsx": "42b59ac16d78b41d0861d73701db813f44e545f790cb2489c289f77a900c366c",
+    "frontend/src/features/meetings/ReadyMeetingFailedRerun.test.tsx": "13a0949e687c901d132221d45e5d958999ffd7e7f89d43f0d83f2c0738672a20",
+    "frontend/src/features/meetings/RemoteSummary.tsx": "0f8466767c0ae04c4035f44d1d87ec22b6da27cd02d097235b253dc5c0d3dcf3",
+    "frontend/src/features/meetings/RemoteTasks.tsx": "655365ec6d28cfd65b5a7990d7f1b9f8821228f7457a7e1744c7d19638b866ad",
+    "frontend/src/features/meetings/Transcript.tsx": "18e1d888ae5f5440d714f55f75431004c02171f22d61de395849704ed22847af",
+    "frontend/src/pages/BusyUpload.test.tsx": "6b32cc9c558bcbeade8ea707aef33014d4a0613d013b43e112f9fd85e50d5742",
+    "frontend/src/pages/MeetingDetailPage.tsx": "7c19299eddfe2b72217be9c1aeede995e79df508554edb0f3e8ed99513246ecf",
+    "frontend/src/pages/NewMeetingPage.tsx": "74f9976fd180a538f61d4c0c80668ce6237511612ee59a6f07a86890a48171d1"
+  },
+  "source_hash_note": "SHA-256 byte working tree Windows của source đã kiểm; Git có thể chuẩn hóa EOL. Commit cuối chỉ tài liệu.",
+  "review_b": {
+    "state": "waiting_for_pr",
+    "open_prs_at_check": 0,
+    "checked_at_utc": "2026-11-30T07:47:40.116803+00:00"
+  },
+  "limitations": [
+    "E2E trên API/PostgreSQL 16/Chromium Windows, pipeline fake; không đo chất lượng AI thật.",
+    "Chưa push/mở PR đợt này, CI đợt này chưa chạy.",
+    "Các lượt chuẩn bị/test chưa hợp lệ được ghi riêng, không tính là lỗi sản phẩm hay test đạt."
+  ],
+  "recorded_at_utc": "2026-11-30T07:47:40.116803+00:00"
+}

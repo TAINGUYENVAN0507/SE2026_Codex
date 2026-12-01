@@ -216,7 +216,7 @@ Phần cá nhân của BT1/BT2/BT3 (phân tích, Bước 0 trước khi code, re
 ## Việc treo
 
 - Đã xong: #33–#39 vào `main`. Nhánh `tainguyen-vt018-tests` (Đợt 2 của C) vào `main` qua PR hôm 2026-11-08.
-- Đo tải 247: 1 process **không đạt** ở mọi ngày; 11-16 cho thấy process chạm trần khoảng 1 CPU. 2 process đạt 3/3 (chỉ đo 11-16). 4 process đạt 11-10 (10/12), 11-15 (9/9) và 11-16 (3/3), không đạt 11-11 (0/15); A/B 11-15 cho thấy không do code. Compose vẫn đặt `API_WORKERS: 1`: đổi mặc định là quyết định cấu hình, cần đo lại trên Compose. Chưa biết vì sao ngày 11-11 chậm hơn (khác biệt đã biết: cluster Postgres mới, TCP thay vì Unix socket). Xem mục Tải.
+- Đo tải 247: 1 process **không đạt** ở mọi ngày; 11-16 cho thấy process chạm trần khoảng 1 CPU. 2 process đạt 3/3 (chỉ đo 11-16). 4 process đạt 11-10 (10/12), 11-15 (9/9) và 11-16 (3/3), không đạt 11-11 (0/15); A/B 11-15 cho thấy không do code. Compose vẫn đặt `API_WORKERS: 1`: đổi mặc định là quyết định cấu hình, cần đo lại trên Compose. Ngày 12-01 nhóm trưởng quyết định mặc định 4 process (`API_MAX_INFLIGHT=20`), giao B việc 4; ngày 12-01 cluster Postgres vừa tạo lại vẫn cho 2 process đạt 3/4, nên cluster mới không phải lý do chậm. Chưa biết vì sao ngày 11-11 chậm hơn (khác biệt đã biết: cluster Postgres mới, TCP thay vì Unix socket). Xem mục Tải.
 - PR #40 vào `main` ngày 2026-11-08 không có review ghi lại trong PR; #41 và #42 có review (A review #41, C review #42).
 - PR #43 (VT-018) vào `main` ngày 2026-11-09 **trước** khi có review; B review sau khi merge, ở `docs/backend/reviews/PR-43-2026-11-09.md` (vào `main` qua #45). Ngày 2026-11-10 nhóm trưởng bỏ yêu cầu review của thành viên khác (xem mục Tham số).
 - #44 và #45: C review (approve có ghi chú) rồi merge ngày 2026-11-10. Các điểm làm tiếp của review #45 nằm trong `tasks/2026-11-10/member-b.md`.
@@ -438,3 +438,27 @@ Bắt đầu từ `main` `e9e8816`. Lỗi mới C tái hiện khi review và so�
 | A | E2E tạo lại tóm tắt sau khi audio hết hạn; số giây chờ ở các màn sửa; cuộc họp `ready` có lần chạy lại thất bại; upload nhận `IDEMPOTENCY_KEY_REUSED` |
 | B | Dấu nội dung cho `Idempotency-Key` ở `POST /meetings` và `POST /jobs`; chạy lại hỏng giữ trạng thái cũ; `JWT_SECRET` mẫu ≥ 32 byte. Đúng 5 commit |
 | C | Test PostgreSQL cho hai lỗi giao B; 247 client 1/2 process và trước/sau #86 xen kẽ; 40 client; bản đồ bằng chứng, ROADMAP, thời gian phản hồi PR |
+
+**Kết quả (Đợt 19):**
+- #89 (A, `176d1c0`): E2E tạo lại tóm tắt sau khi audio hết hạn, số giây chờ ở các màn sửa, test cuộc họp `ready` có lần chạy lại thất bại, upload nhận `IDEMPOTENCY_KEY_REUSED`. Đúng 5 commit. B không review; C review sau 20,3 giờ, **quá hạn**.
+  - C chạy trước khi merge: frontend 385 passed; E2E `summary_fail` (2), `upload` (2), `edit`, `summary-edit`, `delete`, `retention`, `missing-audio` đạt. `main` sau merge giống hệt cây đã chạy.
+- #90 (B): **chưa merge, C yêu cầu sửa** sau 3,0 giờ. Dấu nội dung cho `Idempotency-Key` đúng (3 `xfail` của C xanh). Hai điểm chặn C tái hiện trên PostgreSQL:
+  - giữ cuộc họp `partial` khi nhận job tóm tắt nên `GET /summary` trả `failed` thay vì `pending`; giao diện hiện lại nút "Tạo lại tóm tắt" và không tự hiện tóm tắt mới;
+  - khóa JWT mẫu mới (68 ký tự) được validator production nhận. Đề bài 11-30 của C chỉ ghi "≥ 32 byte", thiếu ý này.
+  - CI đỏ ở `frontend/test` vì cần bản dịch trong #89; hết khi B lấy `main`.
+- 247 client ngày 12-01, lặp kịch bản 11-30 trên cluster cũng vừa tạo lại: 2 process 3/4, 1 process 0/4. Giả thuyết "cluster mới" bị bác.
+
+### Đợt 20 (giao ngày 2026-12-01: `tasks/2026-12-01/`, sau hạn nộp, mỗi người 5 commit)
+
+Bắt đầu từ `main` `176d1c0`. Lỗi mới C tái hiện khi review và soạn việc:
+- **Tạo lại tóm tắt báo `failed` trong lúc job đang chờ** (chỉ trên #90). C thêm test bảo vệ trên `main`.
+- **Khóa JWT mẫu lọt production** (chỉ trên #90). C thêm test bảo vệ trên `main`.
+- **Sửa transcript trong lúc job chạy lại từ `asr` đang chờ** được 200 rồi bị worker ghi đè (có từ trước trên `main`). C bắt bằng `xfail` strict.
+- Chưa có E2E nào kiểm nhánh tạo lại tóm tắt **thành công**; C thêm kịch bản fake `summary_fail_once`.
+- Compose vẫn mặc định 1 process, cấu hình chưa đạt 247 client ngày nào từ 11-11. Nhóm trưởng quyết định mặc định 4 process (`API_MAX_INFLIGHT=20`).
+
+| Member | Việc |
+|---|---|
+| A | Tạo lại tóm tắt theo dõi chính job vừa tạo; E2E tạo lại tóm tắt thành công (`summary_fail_once`); sửa bị từ chối vì đang chạy lại giữ bản nháp; câu `IDEMPOTENCY_KEY_REUSED` trung tính |
+| B | Sửa hai điểm chặn của #90; sửa transcript khi đang chạy lại trả 409; Compose mặc định 4 process. Push thêm vào #90, đúng 5 commit |
+| C | Test bảo vệ cho hai điểm chặn và `xfail` sửa khi đang chạy lại; kịch bản fake `summary_fail_once`; 247 client lặp kịch bản 11-30 và 40 client; bản đồ bằng chứng, ROADMAP, thời gian phản hồi PR |

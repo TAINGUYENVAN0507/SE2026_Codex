@@ -149,6 +149,37 @@ def test_summary_flaky_succeeds_on_third_run(workdir, monkeypatch):
     assert read_artifact(workdir, Stage.SUMMARIZE).status == "ready"
 
 
+def _job_dir(meeting_dir: Path, job_spec, job_id: str) -> Path:
+    """Workdir theo bố cục của worker backend: artifacts/<meeting>/<job>."""
+    wd = meeting_dir / job_id
+    write_job(wd, job_spec.model_copy(update={"job_id": job_id}))
+    return wd
+
+
+def test_summary_fail_once_fails_the_first_job_and_lets_a_rerun_succeed(
+    tmp_path, job_spec, monkeypatch
+):
+    monkeypatch.setenv("FAKE_SCENARIO", "summary_fail_once")
+    meeting = tmp_path / "artifacts" / job_spec.meeting_id
+    first = _job_dir(meeting, job_spec, "33333333-3333-4333-8333-333333333333")
+    rerun = _job_dir(meeting, job_spec, "44444444-4444-4444-8444-444444444444")
+    other = _job_dir(tmp_path / "artifacts" / "other-meeting", job_spec, "job-of-another")
+
+    run_all_but_summary(first)
+    with pytest.raises(PermanentPipelineError) as exc:
+        run(first, Stage.SUMMARIZE)
+    assert exc.value.code is ErrorCode.LLM_REQUEST_INVALID
+
+    run_all_but_summary(rerun)
+    run(rerun, Stage.SUMMARIZE)
+    assert read_artifact(rerun, Stage.SUMMARIZE).status == "ready"
+
+    # Dấu lỗi chỉ thuộc cuộc họp đó: job đầu của cuộc họp khác vẫn lỗi.
+    run_all_but_summary(other)
+    with pytest.raises(PermanentPipelineError):
+        run(other, Stage.SUMMARIZE)
+
+
 def test_summary_disabled(workdir, monkeypatch):
     run_all_but_summary(workdir)
     monkeypatch.setenv("FAKE_SCENARIO", "summary_disabled")

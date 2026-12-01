@@ -1,0 +1,12 @@
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/ReadyMeetingFailedRerun.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  14:41:03
+   Duration  2.24s (environment 47%, tests 20%, import 18%, setup 9%, transform 6%)
+
+
+EXIT=0

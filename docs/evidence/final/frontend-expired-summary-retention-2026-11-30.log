@@ -1,0 +1,4 @@
+$ node node_modules/@playwright/test/cli.js test e2e/flows/retention.spec.ts --retries=0
+  ok 1 [chromium] › e2e\flows\retention.spec.ts:6:1 › FE-19: cleanup xóa audio/artifacts hết hạn thật, transcript vẫn đọc được (29.3s)
+  1 passed (44.2s)
+EXIT=0

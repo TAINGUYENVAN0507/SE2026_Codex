@@ -12,11 +12,13 @@ Chọn kịch bản bằng biến môi trường `FAKE_SCENARIO`:
 | `no_speech` | `vad` lỗi `NO_SPEECH_DETECTED` |
 | `diarize_fail` | `diarize` lỗi transient; runner fallback 1 speaker ở lượt cuối |
 | `summary_fail` | `summarize` lỗi permanent `LLM_REQUEST_INVALID` |
+| `summary_fail_once` | như `summary_fail` ở job đầu của cuộc họp; job chạy lại thành công |
 | `summary_flaky` | `summarize` lỗi transient 2 lần đầu, lần thứ 3 thành công |
 | `summary_disabled` | `summarize` trả `status=disabled` (không có key LLM) |
 
 Trạng thái giữa các lần chạy (ví dụ "đã lỗi một lần chưa") lưu bằng file ẩn trong
-workdir, vì retry dùng lại cùng workdir.
+workdir, vì retry dùng lại cùng workdir. Job chạy lại của backend có workdir mới cạnh workdir
+cũ (`artifacts/<meeting>/<job>`), nên `summary_fail_once` tìm dấu lỗi trong các thư mục anh em.
 """
 
 from __future__ import annotations
@@ -48,9 +50,12 @@ SCENARIOS = (
     "no_speech",
     "diarize_fail",
     "summary_fail",
+    "summary_fail_once",
     "summary_flaky",
     "summary_disabled",
 )
+
+_SUMMARY_FAILED_MARKER = ".fake_summary_failed"
 
 _MIME_BY_SUFFIX = {
     ".webm": "audio/webm",
@@ -77,6 +82,14 @@ def _count_runs(ctx: StageContext) -> int:
     runs = int(marker.read_text()) + 1 if marker.exists() else 1
     marker.write_text(str(runs))
     return runs
+
+
+def _summary_failed_in_an_earlier_job(ctx: StageContext) -> bool:
+    """Job khác của cùng cuộc họp (thư mục anh em của workdir) đã lỗi tóm tắt chưa."""
+    return any(
+        marker.parent != ctx.workdir
+        for marker in ctx.workdir.parent.glob(f"*/{_SUMMARY_FAILED_MARKER}")
+    )
 
 
 def _maybe_sleep(ctx: StageContext, scenario: str) -> None:
@@ -150,6 +163,11 @@ def _summarize(ctx: StageContext) -> Artifact:
     _maybe_sleep(ctx, scenario)
     if scenario == "summary_fail":
         raise PermanentPipelineError(ErrorCode.LLM_REQUEST_INVALID, ctx.stage, "fake: LLM trả 400")
+    if scenario == "summary_fail_once" and not _summary_failed_in_an_earlier_job(ctx):
+        (ctx.workdir / _SUMMARY_FAILED_MARKER).write_text("1")
+        raise PermanentPipelineError(
+            ErrorCode.LLM_REQUEST_INVALID, ctx.stage, "fake: LLM trả 400 ở job đầu của cuộc họp"
+        )
     if scenario == "summary_flaky" and _count_runs(ctx) <= 2:
         raise TransientPipelineError(ErrorCode.LLM_UNAVAILABLE, ctx.stage, "fake: LLM trả 503")
     if scenario == "summary_disabled":

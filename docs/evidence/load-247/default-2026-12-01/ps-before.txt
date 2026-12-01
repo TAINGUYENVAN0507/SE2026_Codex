@@ -1,0 +1,10 @@
+== 12:34:10 trước khi đo
+load average: 1.84, 5.89, 5.99
+%CPU COMMAND
+ 200 ps
+30.6 code
+19.3 code
+12.9 code
+ 9.4 code
+ 9.2 code
+ 6.4 gnome-shell
