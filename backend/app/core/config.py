@@ -8,6 +8,7 @@ from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DEV_JWT_SECRET = "dev-insecure-jwt-secret-key-change-in-prod"
+EXAMPLE_JWT_SECRET = "replace_this_example_jwt_secret_with_a_random_value_32_chars_minimum"
 DEFAULT_STORAGE_DIR = str(Path(__file__).resolve().parent.parent.parent / "appdata")
 
 
@@ -82,7 +83,8 @@ class Settings(BaseSettings):
                 "request đang xử lý sẽ tranh nhau kết nối DB."
             )
         if self.ENVIRONMENT == "production" and (
-            self.JWT_SECRET == DEFAULT_DEV_JWT_SECRET or len(self.JWT_SECRET) < 32
+            self.JWT_SECRET in {DEFAULT_DEV_JWT_SECRET, EXAMPLE_JWT_SECRET}
+            or len(self.JWT_SECRET) < 32
         ):
             raise ValueError(
                 "JWT_SECRET không an toàn cho môi trường production: "

@@ -44,6 +44,10 @@ Dự án sử dụng PostgreSQL 16. Để khởi chạy cơ sở dữ liệu cho
    ```bash
    docker compose up -d db
    ```
+   Trước khi dùng môi trường production, thay `JWT_SECRET` mẫu bằng khóa riêng. Có thể sinh khóa:
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
 3. Kiểm tra trạng thái healthcheck của container:
    ```bash
    docker compose ps
