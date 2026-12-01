@@ -7,7 +7,7 @@ import {
   patchActionItem,
   type ActionItemData,
 } from '../../api/client'
-import { ApiError } from '../../api/errors'
+import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
 import { formatDate, type Meeting } from './model'
 import { Dialog } from '../../components/Dialog'
 import {
@@ -68,9 +68,11 @@ export function RemoteTasks({
       setConflict(true)
     else
       setError(
-        cause instanceof ApiError
-          ? cause.message
-          : 'Không thể lưu công việc. Hãy thử lại.',
+        isServiceBusy(cause)
+          ? serviceBusyMessage(cause)
+          : cause instanceof ApiError
+            ? cause.message
+            : 'Không thể lưu công việc. Hãy thử lại.',
       )
   }
 

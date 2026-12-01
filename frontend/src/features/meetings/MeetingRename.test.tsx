@@ -212,3 +212,36 @@ it('FE-02: API mock giữ tên/version mới trong phiên và tìm theo tên m�
     (await listMeetings(1, undefined, '100%')).items.map((item) => item.id),
   ).toEqual([meeting.id])
 })
+
+it('FE-16: renaming on 503 shows three seconds, keeps title and sends a new request on retry', async () => {
+  const requests: unknown[] = []
+  server.use(
+    http.patch('*/api/v1/meetings/:id', async ({ request }) => {
+      const body = (await request.json()) as { title: string; version: number }
+      requests.push(body)
+      return requests.length === 1
+        ? HttpResponse.json(
+            { error: { code: 'SERVICE_UNAVAILABLE', message: 'CANARY_RAW' } },
+            { status: 503, headers: { 'Retry-After': '3' } },
+          )
+        : HttpResponse.json({ ...meeting, ...body, version: body.version + 1 })
+    }),
+  )
+  renderPage()
+  const field = await editTitle('Tên cần giữ khi bận')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'thử lại sau 3 giây',
+  )
+  expect(field).toHaveValue('Tên cần giữ khi bận')
+  expect(requests).toHaveLength(1)
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Lưu tên cuộc họp' }))
+  expect(
+    await screen.findByRole('heading', { name: 'Tên cần giữ khi bận' }),
+  ).toBeVisible()
+  expect(requests).toEqual([
+    { title: 'Tên cần giữ khi bận', version: 1 },
+    { title: 'Tên cần giữ khi bận', version: 1 },
+  ])
+})

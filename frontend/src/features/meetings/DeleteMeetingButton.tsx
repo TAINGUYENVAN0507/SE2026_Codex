@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash'
 import { deleteMeeting } from '../../api/client'
-import { ApiError, isServiceBusy } from '../../api/errors'
+import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
 import { Dialog } from '../../components/Dialog'
 import { useMeetings } from './DemoStore'
 
@@ -46,7 +46,7 @@ export function DeleteMeetingButton({
     } catch (cause) {
       setRetryDelete(isServiceBusy(cause))
       setError(
-        `Không xóa được cuộc họp. ${cause instanceof ApiError ? cause.message : 'Hãy thử lại.'}`,
+        `Không xóa được cuộc họp. ${isServiceBusy(cause) ? serviceBusyMessage(cause) : cause instanceof ApiError ? cause.message : 'Hãy thử lại.'}`,
       )
       setBusy(false)
     }

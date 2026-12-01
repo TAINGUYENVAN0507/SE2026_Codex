@@ -25,7 +25,10 @@ const cases: Record<string, string[]> = {
   ],
   permanent: ['flows/permanent.spec.ts'],
   transient_once: ['flows/retry.spec.ts'],
-  summary_fail: ['flows/partial.spec.ts'],
+  summary_fail: [
+    'flows/partial.spec.ts',
+    'flows/expired-summary-retry.spec.ts',
+  ],
 }
 if (!cases[scenario]) throw new Error(`Kịch bản E2E không hợp lệ: ${scenario}`)
 

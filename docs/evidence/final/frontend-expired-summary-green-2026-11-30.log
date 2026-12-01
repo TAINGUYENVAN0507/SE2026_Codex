@@ -1,0 +1,4 @@
+$ node node_modules/@playwright/test/cli.js test e2e/flows/expired-summary-retry.spec.ts --retries=0
+  ok 1 [chromium] › e2e\flows\expired-summary-retry.spec.ts:11:1 › FE-19/12: retry summary after audio expiry accepts 202 and preserves transcript (12.8s)
+  1 passed (28.0s)
+EXIT=0

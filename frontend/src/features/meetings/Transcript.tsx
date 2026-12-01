@@ -9,7 +9,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X'
 import { type Meeting, type Segment } from './model'
 import { useActiveSegment } from './useActiveSegment'
 import { patchSegment, patchSpeaker } from '../../api/client'
-import { ApiError, isServiceBusy } from '../../api/errors'
+import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
 import { initials } from './model'
 import {
   formatTranscriptTime,
@@ -158,9 +158,11 @@ export function Transcript({
         setSegmentConflict(true)
       else
         setError(
-          cause instanceof ApiError
-            ? cause.message
-            : 'Không thể lưu đoạn transcript. Hãy thử lại.',
+          isServiceBusy(cause)
+            ? serviceBusyMessage(cause)
+            : cause instanceof ApiError
+              ? cause.message
+              : 'Không thể lưu đoạn transcript. Hãy thử lại.',
         )
     } finally {
       setSavingSegment(false)
@@ -209,9 +211,11 @@ export function Transcript({
         setSegmentConflict(true)
       else
         setError(
-          cause instanceof ApiError
-            ? cause.message
-            : 'Không thể đổi người nói. Hãy thử lại.',
+          isServiceBusy(cause)
+            ? serviceBusyMessage(cause)
+            : cause instanceof ApiError
+              ? cause.message
+              : 'Không thể đổi người nói. Hãy thử lại.',
         )
     } finally {
       setSavingSegment(false)
@@ -262,9 +266,11 @@ export function Transcript({
         setSpeakerError('Tên người nói đã được sử dụng. Hãy chọn tên khác.')
       else
         setSpeakerError(
-          cause instanceof ApiError
-            ? cause.message
-            : 'Không thể đổi tên người nói. Hãy thử lại.',
+          isServiceBusy(cause)
+            ? serviceBusyMessage(cause)
+            : cause instanceof ApiError
+              ? cause.message
+              : 'Không thể đổi tên người nói. Hãy thử lại.',
         )
     } finally {
       setSavingSpeaker(false)

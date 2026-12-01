@@ -1,0 +1,149 @@
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/BusyEdits.test.tsx src/features/meetings/MeetingRename.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/BusyEdits.test.tsx (9 tests | 9 failed) 1440ms
+   × AD-018: transcript gặp 503 giữ draft/version và thử lưu lại thành công 467ms
+   × AD-018: đổi tên speaker gặp 503 giữ tên đã gõ và cho thử lại 198ms
+   × AD-018: summary gặp 503 giữ bản nháp và cho thử lưu lại 178ms
+   × AD-018: chạy lại job gặp 503 chỉ gửi lại khi người dùng bấm 77ms
+   × AD-018: xóa gặp 503 giữ hộp xác nhận, không tự gửi lại 114ms
+   × FE-16: action item create shows Retry-After, preserves input and retries on click 88ms
+   × FE-16: action item edit shows Retry-After, preserves input and retries on click 156ms
+   × FE-16: action item toggle shows Retry-After, preserves input and retries on click 62ms
+   × FE-16: action item delete shows Retry-After, preserves input and retries on click 94ms
+ ❯ src/features/meetings/MeetingRename.test.tsx (7 tests | 1 failed) 4831ms
+   × FE-16: renaming on 503 shows three seconds, keeps title and sends a new request on retry 757ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > AD-018: transcript gặp 503 giữ draft/version và thử lưu lại thành công
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:105:44
+    103|   })
+    104|   await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }…
+    105|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    106|     'thử lại sau 3 giây',
+    107|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > AD-018: đổi tên speaker gặp 503 giữ tên đã gõ và cho thử lại
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:149:44
+    147|   fireEvent.change(field, { target: { value: 'Tên mới cần giữ' } })
+    148|   await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    149|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    150|     'thử lại sau 3 giây',
+    151|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > AD-018: summary gặp 503 giữ bản nháp và cho thử lưu lại
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:182:44
+    180|   fireEvent.change(field, { target: { value: 'Tổng quan cần giữ' } })
+    181|   await user.click(screen.getByRole('button', { name: 'Lưu' }))
+    182|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    183|     'thử lại sau 3 giây',
+    184|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > AD-018: chạy lại job gặp 503 chỉ gửi lại khi người dùng bấm
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:210:44
+    208|     await screen.findByRole('button', { name: 'Tạo lại tóm tắt' }),
+    209|   )
+    210|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    211|     'thử lại sau 3 giây',
+    212|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > AD-018: xóa gặp 503 giữ hộp xác nhận, không tự gửi lại
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Không xóa được cuộc họp. Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:233:44
+    231|   await user.click(screen.getByRole('button', { name: 'Xóa cuộc họp' }…
+    232|   await user.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' …
+    233|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    234|     'thử lại sau 3 giây',
+    235|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  src/features/meetings/BusyEdits.test.tsx > FE-16: action item create shows Retry-After, preserves input and retries on click
+ FAIL  src/features/meetings/BusyEdits.test.tsx > FE-16: action item edit shows Retry-After, preserves input and retries on click
+ FAIL  src/features/meetings/BusyEdits.test.tsx > FE-16: action item toggle shows Retry-After, preserves input and retries on click
+ FAIL  src/features/meetings/BusyEdits.test.tsx > FE-16: action item delete shows Retry-After, preserves input and retries on click
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/BusyEdits.test.tsx:305:46
+    303|           : screen.getByRole('button', { name: `Xóa công việc ${first.…
+    304|     await user.click(trigger)
+    305|     expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                              ^
+    306|       'thử lại sau 3 giây',
+    307|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  src/features/meetings/MeetingRename.test.tsx > FE-16: renaming on 503 shows three seconds, keeps title and sends a new request on retry
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  thử lại sau 3 giây
+Received:
+  Máy chủ đang bận. Vui lòng thử lại sau.
+ ❯ src/features/meetings/MeetingRename.test.tsx:232:44
+    230|   renderPage()
+    231|   const field = await editTitle('Tên cần giữ khi bận')
+    232|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    233|     'thử lại sau 3 giây',
+    234|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  10 failed | 6 passed (16)
+   Start at  14:34:34
+   Duration  59.55s (environment 66%, setup 19%, import 9%, tests 5%, transform 1%)
+
+
+EXIT=1

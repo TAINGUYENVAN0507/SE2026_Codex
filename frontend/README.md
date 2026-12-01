@@ -266,3 +266,13 @@ Stack E2E tự tạo storage tạm riêng, xuất E2E_STORAGE_DIR cho spec và �
 Player chỉ nhận `AUDIO_NOT_FOUND` là mất file; `NOT_FOUND` giữ lỗi phát chung. E2E trên API/PostgreSQL riêng đạt 1 test, không manual worker. Kiểm storage upload chuyển vào cuối test đầu, vẫn ghi `upload-storage-result.json`; cả 2 test upload đạt. Cùng lỗi chủ động trước upload: trước sửa có 2 error, sau sửa còn đúng 1 error; assertion tạm đã gỡ. [Cách chạy và bằng chứng](../docs/frontend/FE-17.md).
 
 [Gate local ngày 28/11](../docs/evidence/final/frontend-gates-2026-11-28.json): 377 test/59 file, 0 skipped; coverage lines 88.35%, branches 83.75%; lint, format, typecheck qua build và production build đạt. Thư mục appdata phát triển không thay đổi, storage/container QA đã dọn. Đây là trạng thái kiểm tra local trước push, chưa có kết quả CI cho đợt này; pipeline fake không chứng minh chất lượng AI thật.
+
+## Tóm tắt sau hết hạn audio và thử lại thao tác — 30/11/2026
+
+Nút Tạo lại tóm tắt vẫn gửi `from_stage: summarize` sau khi audio đã hết hạn. E2E scenario summary_fail kiểm request 202, job mới lỗi theo kịch bản nhưng transcript vẫn đọc được cả sau reload. Spec mới và retention ready hồi quy đạt 2 test, không skipped/retry; helper expiry chỉ dùng DB/storage E2E riêng. [Cách chạy và bằng chứng FE-17](../docs/frontend/FE-17.md).
+
+Các màn sửa transcript/speaker/tóm tắt/công việc/tên cuộc họp và xóa cuộc họp hiện số giây Retry-After khi 503, giữ bản nháp và chỉ gửi lại khi bấm. [FE-16](../docs/frontend/FE-16.md). Upload nhận 422 IDEMPOTENCY_KEY_REUSED thì giữ file, cấp khóa mới và nhắc gửi lại; đây là mã backend được giao trong ngày, kiểm bằng MSW ở frontend. [FE-05](../docs/frontend/FE-05.md).
+
+Hai ca MSW cho meeting ready có latest_job failed/AUDIO_NOT_FOUND đã xanh sẵn: giữ transcript/summary/export và nhãn cuộc họp ở danh sách; không thay code sản phẩm cho tổ hợp này. [FE-20](../docs/frontend/FE-20.md). Test này không chứng minh bản sửa worker của B đã vào main.
+
+[Gate local 30/11](../docs/evidence/final/frontend-gates-2026-11-30.json): 385 test/60 file, 0 skipped; coverage lines 88.72%, branches 83.85%, không đổi ngưỡng. Dữ liệu/thư mục QA đã dọn, appdata phát triển giữ nguyên. Trạng thái ghi trước push/mở PR, CI đợt này chưa chạy. Pipeline fake dùng để kiểm luồng, không đo chất lượng AI.
