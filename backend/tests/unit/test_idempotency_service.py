@@ -187,3 +187,33 @@ def test_idempotency_fail_allows_retry(idem_db_session: Session) -> None:
         endpoint="/api/v1/meetings",
     )
     assert retry_result.is_replayed is False
+
+
+def test_completed_key_rejects_a_different_request_hash(idem_db_session: Session) -> None:
+    """Cùng key và endpoint không được phát lại response của nội dung khác."""
+    user = idem_db_session.query(User).first()
+    service = IdempotencyService()
+    first = service.check_or_start(
+        idem_db_session, user.id, "key-payload", "/api/v1/meetings", request_hash="a" * 64
+    )
+    service.complete(idem_db_session, first.record_id, 201, {"meeting": {"id": "one"}})
+    assert service.check_or_start(
+        idem_db_session, user.id, "key-payload", "/api/v1/meetings", request_hash="a" * 64
+    ).is_replayed
+    with pytest.raises(APIError) as exc_info:
+        service.check_or_start(
+            idem_db_session, user.id, "key-payload", "/api/v1/meetings", request_hash="b" * 64
+        )
+    assert (exc_info.value.status_code, exc_info.value.code) == (422, "IDEMPOTENCY_KEY_REUSED")
+
+
+def test_legacy_key_without_hash_still_replays(idem_db_session: Session) -> None:
+    """Bản ghi tạo trước migration không có dấu vẫn dùng được đến hết TTL."""
+    user = idem_db_session.query(User).first()
+    service = IdempotencyService()
+    first = service.check_or_start(idem_db_session, user.id, "legacy", "/api/v1/meetings")
+    service.complete(idem_db_session, first.record_id, 201, {"meeting": {"id": "old"}})
+    replay = service.check_or_start(
+        idem_db_session, user.id, "legacy", "/api/v1/meetings", request_hash="a" * 64
+    )
+    assert replay.is_replayed and replay.response_body == {"meeting": {"id": "old"}}

@@ -153,11 +153,8 @@ def test_rt07_sequential_repeated_upload_with_same_key(
 
     # Lần gửi 2: cùng Idempotency-Key
     fake_audio_2 = io.BytesIO(b"RIFF" + b"\x00" * 128)
-    files_2 = {"file": ("team_sync_duplicate.wav", fake_audio_2, "audio/wav")}
-    data_2 = {
-        "title": "Họp Đồng Bộ Kỹ Thuật (Gửi lại)",
-        "consent_confirmed": "true",
-    }
+    files_2 = {"file": ("team_sync.wav", fake_audio_2, "audio/wav")}
+    data_2 = data_1.copy()
     res_2 = client.post("/api/v1/meetings", data=data_2, files=files_2, headers=headers)
     assert res_2.status_code == 201
     assert res_2.headers.get("Idempotent-Replayed") == "true"
@@ -194,11 +191,11 @@ def test_rt07_concurrent_repeated_upload_with_same_key(
     """Kiểm tra upload lặp lại song song với cùng Idempotency-Key (2 luồng đồng thời)."""
     idem_key = f"idem-rt07-par-{uuid.uuid4()}"
 
-    def send_upload(thread_idx: int):
+    def send_upload(_thread_idx: int):
         fake_audio = io.BytesIO(b"RIFF" + b"\x00" * 128)
-        files = {"file": (f"concurrent_{thread_idx}.wav", fake_audio, "audio/wav")}
+        files = {"file": ("concurrent.wav", fake_audio, "audio/wav")}
         data = {
-            "title": f"Họp Song Song {thread_idx}",
+            "title": "Họp Song Song",
             "consent_confirmed": "true",
         }
         headers = {"Idempotency-Key": idem_key}

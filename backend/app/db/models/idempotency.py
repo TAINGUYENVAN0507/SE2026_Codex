@@ -1,10 +1,10 @@
 """Model SQLAlchemy cho bảng idempotency_keys."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, JSON, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -39,6 +39,9 @@ class IdempotencyKey(Base):
         nullable=False,
         comment="Đường dẫn endpoint API được gọi",
     )
+    request_hash: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="SHA-256 của nội dung yêu cầu; NULL cho bản ghi cũ"
+    )
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
@@ -57,7 +60,7 @@ class IdempotencyKey(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         nullable=False,
         comment="Thời điểm nhận request UTC",
     )

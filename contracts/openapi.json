@@ -363,7 +363,7 @@
             }
           },
           "422": {
-            "description": "Chưa xác nhận consent hoặc dữ liệu không hợp lệ",
+            "description": "Dữ liệu không hợp lệ hoặc Idempotency-Key đã dùng cho nội dung khác",
             "content": {
               "application/json": {
                 "schema": {
@@ -1375,11 +1375,11 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Idempotency-Key đã dùng cho nội dung khác",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

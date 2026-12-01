@@ -39,6 +39,7 @@ class IdempotencyService:
         user_id: str,
         key: str,
         endpoint: str,
+        request_hash: str | None = None,
     ) -> IdempotencyCheckResult:
         """Kiểm tra hoặc bắt đầu một yêu cầu idempotent.
 
@@ -69,6 +70,17 @@ class IdempotencyService:
                 session.execute(delete(IdempotencyKey).where(IdempotencyKey.id == record.id))
                 session.flush()
                 record = None
+            elif (
+                record.status != "failed"
+                and record.request_hash
+                and request_hash
+                and record.request_hash != request_hash
+            ):
+                raise APIError(
+                    code="IDEMPOTENCY_KEY_REUSED",
+                    message="Idempotency-Key đã được dùng cho nội dung yêu cầu khác.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
             elif record.status == "processing":
                 raise APIError(
                     code="REQUEST_IN_PROGRESS",
@@ -95,6 +107,7 @@ class IdempotencyService:
             key=key,
             endpoint=endpoint,
             status="processing",
+            request_hash=request_hash,
             created_at=now,
         )
         try:
@@ -111,6 +124,12 @@ class IdempotencyService:
                 )
             ).scalar_one_or_none()
             if existing and existing.status == "completed":
+                if existing.request_hash and request_hash and existing.request_hash != request_hash:
+                    raise APIError(
+                        code="IDEMPOTENCY_KEY_REUSED",
+                        message="Idempotency-Key đã được dùng cho nội dung yêu cầu khác.",
+                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    ) from exc
                 return IdempotencyCheckResult(
                     is_replayed=True,
                     response_code=existing.response_code or 200,

@@ -31,11 +31,6 @@ from app.main import create_app
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
 
-KEY_B_2026_11_30 = (
-    "cùng Idempotency-Key với nội dung khác vẫn phát lại response cũ; "
-    "giao B ngày 11-30, việc 1 (tasks/2026-11-30/member-b.md)"
-)
-
 
 def _wav(frames: int = 16000) -> bytes:
     buf = io.BytesIO()
@@ -104,7 +99,6 @@ def test_same_key_and_same_upload_replays_the_first_meeting(
     assert _meetings(db_session) == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=KEY_B_2026_11_30)
 @pytest.mark.parametrize(
     "second",
     [
@@ -123,7 +117,6 @@ def test_same_key_with_another_upload_answers_422(
     assert _meetings(db_session) == 1
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=KEY_B_2026_11_30)
 def test_same_key_with_another_from_stage_answers_422(
     client: TestClient, db_session: Session, user: User, storage: LocalStorage
 ) -> None:

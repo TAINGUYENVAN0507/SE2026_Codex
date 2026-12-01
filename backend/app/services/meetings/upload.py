@@ -1,5 +1,7 @@
 """Nghiệp vụ tải lên tệp âm thanh và khởi tạo cuộc họp (AD-018, BE-12)."""
 
+import hashlib
+import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -57,12 +59,33 @@ def handle_meeting_upload(
     """
     clean_ext = validate_extension_and_mime(file.filename or "", file.content_type)
 
+    # Đọc theo chunk để dấu nội dung không phụ thuộc kích thước file trong RAM.
+    request_digest = hashlib.sha256()
+    request_digest.update(
+        json.dumps(
+            {
+                "title": title,
+                "source": source,
+                "num_speakers": num_speakers,
+                "meeting_date": meeting_date,
+                "consent_confirmed": True,
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        ).encode("utf-8")
+    )
+    file.file.seek(0)
+    while chunk := file.file.read(1024 * 1024):
+        request_digest.update(chunk)
+    file.file.seek(0)
+
     idempotency_service = IdempotencyService()
     idem_res = idempotency_service.check_or_start(
         session=db,
         user_id=user_id,
         key=idempotency_key,
         endpoint="/api/v1/meetings",
+        request_hash=request_digest.hexdigest(),
     )
 
     if idem_res.is_replayed:
