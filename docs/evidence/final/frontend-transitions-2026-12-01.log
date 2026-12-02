@@ -1,0 +1,192 @@
+Các lượt tái hiện lỗi và lỗi kiểm tra đã xử lý; không tính là lượt gate đạt.
+
+## retry-job-red
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryRetryJob.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/SummaryRetryJob.test.tsx (2 tests | 2 failed) 266ms
+   × FE-12: retry follows its own job to succeeded even while summary still reports failed 240ms
+   × FE-12: retry follows its own job to failed even while summary still reports failed 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/SummaryRetryJob.test.tsx > FE-12: retry follows its own job to succeeded even while summary still reports failed
+ FAIL  src/features/meetings/SummaryRetryJob.test.tsx > FE-12: retry follows its own job to failed even while summary still reports failed
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <button>
+  Tạo lại tóm tắt
+</button> instead
+ ❯ src/features/meetings/SummaryRetryJob.test.tsx:112:13
+    110|       expect(
+    111|         screen.queryByRole('button', { name: 'Tạo lại tóm tắt' }),
+    112|       ).not.toBeInTheDocument()
+       |             ^
+    113|       expect(screen.getByLabelText('Đang tạo tóm tắt…')).toBeVisible()
+    114|       expect(posts).toBe(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  15:40:21
+   Duration  32.10s (environment 69%, setup 15%, import 14%, transform 2%, tests 1%)
+
+
+EXIT=1
+
+## active-job-edits-first
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/ActiveJobEdits.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:50:18
+   Duration  3.00s (environment 55%, tests 23%, import 10%, setup 8%, transform 2%)
+
+
+EXIT=0
+
+## task3-lint
+$ npm.cmd run lint
+
+> vietnamese-meeting-minutes-frontend@0.0.0 lint
+> eslint . && oxlint .
+
+
+D:\Project\CNPM\SE2026_Codex\frontend\src\features\meetings\ActiveJobEdits.test.tsx
+  32:3  error  Error: Cannot reassign variables declared outside of the component/hook
+
+Variable `latest` is declared outside of the component/hook. Reassigning this value during render is a form of side effect, which can cause unpredictable behavior depending on when the component happens to re-render. If this variable is used in rendering, use useState instead. Otherwise, consider updating it in an effect. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#side-effects-must-run-outside-of-render).
+
+D:\Project\CNPM\SE2026_Codex\frontend\src\features\meetings\ActiveJobEdits.test.tsx:32:3
+  30 |     apiMeetingToView(meeting as MeetingDetail, transcript as TranscriptData),
+  31 |   )
+> 32 |   latest = data
+     |   ^^^^^^ `latest` cannot be reassigned
+  33 |   return (
+  34 |     <Transcript
+  35 |       meeting={data}  react-hooks/globals
+
+✖ 1 problem (1 error, 0 warnings)
+
+
+EXIT=1
+
+## task3-lint-fixed
+$ npm.cmd run lint
+
+> vietnamese-meeting-minutes-frontend@0.0.0 lint
+> eslint . && oxlint .
+
+
+EXIT=0
+
+## task3-harness-fixed
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/ActiveJobEdits.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:51:38
+   Duration  2.20s (environment 44%, tests 35%, import 11%, setup 7%, transform 3%)
+
+
+EXIT=0
+
+## reused-wording-red
+$ node node_modules/vitest/vitest.mjs run src/api/errorCoverage.test.ts src/pages/BusyUpload.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/api/errorCoverage.test.ts (53 tests | 1 failed) 20ms
+   × FE-16/05: reused-key wording fits both uploads and job reruns 5ms
+ ❯ src/pages/BusyUpload.test.tsx (4 tests | 1 failed) 433ms
+   × FE-05: reused key 422 keeps the selected file and sends a new key only on manual retry 49ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/api/errorCoverage.test.ts > FE-16/05: reused-key wording fits both uploads and job reruns
+AssertionError: expected 'Yêu cầu tải lên bị trùng với nội dung…' to be 'Yêu cầu này bị trùng với một nội dung…' // Object.is equality
+
+Expected: "Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại."
+Received: "Yêu cầu tải lên bị trùng với nội dung khác. Hãy bấm gửi lại."
+
+ ❯ src/api/errorCoverage.test.ts:57:25
+     55|     ),
+     56|   )
+     57|   expect(error.message).toBe(
+       |                         ^
+     58|     'Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.',
+     59|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/pages/BusyUpload.test.tsx > FE-05: reused key 422 keeps the selected file and sends a new key only on manual retry
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.
+Received:
+  Yêu cầu tải lên bị trùng với nội dung khác. Hãy bấm gửi lại.
+ ❯ src/pages/BusyUpload.test.tsx:186:44
+    184|   const picker = screen.getByLabelText('Chọn file audio') as HTMLInput…
+    185|   const selected = picker.files![0]
+    186|   expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                            ^
+    187|     'Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.',
+    188|   )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 55 passed (57)
+   Start at  15:52:08
+   Duration  2.14s (environment 61%, tests 14%, setup 11%, import 10%, transform 4%)
+
+
+EXIT=1
+
+## reused-wording-green
+$ node node_modules/vitest/vitest.mjs run src/api/errorCoverage.test.ts src/pages/BusyUpload.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  2 passed (2)
+      Tests  57 passed (57)
+   Start at  15:52:35
+   Duration  2.09s (environment 60%, tests 15%, setup 12%, import 9%, transform 4%)
+
+
+EXIT=0
+
+## final-format
+$ npm.cmd run format:check
+
+> vietnamese-meeting-minutes-frontend@0.0.0 format:check
+> prettier --check .
+
+Checking formatting...
+[warn] src/api/errors.ts
+[warn] Code style issues found in the above file. Run Prettier with --write to fix.
+
+EXIT=1
+
+## final-format-fixed
+$ npm.cmd run format:check
+
+> vietnamese-meeting-minutes-frontend@0.0.0 format:check
+> prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+EXIT=0

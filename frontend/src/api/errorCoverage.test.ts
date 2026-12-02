@@ -41,3 +41,21 @@ describe('FE-16: thông báo cho danh mục lỗi API', () => {
     expect(error.message).toMatch(/[à-ỹ]/i)
   })
 })
+
+it('FE-16/05: reused-key wording fits both uploads and job reruns', async () => {
+  const error = await parseApiError(
+    new Response(
+      JSON.stringify({
+        error: {
+          code: 'IDEMPOTENCY_KEY_REUSED',
+          message: 'CANARY_BACKEND_TRACE_PRIVATE',
+        },
+      }),
+      { status: 422 },
+    ),
+  )
+  expect(error.message).toBe(
+    'Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.',
+  )
+  expect(error.message).not.toMatch(/tải lên|upload|idempotency|key|CANARY/i)
+})

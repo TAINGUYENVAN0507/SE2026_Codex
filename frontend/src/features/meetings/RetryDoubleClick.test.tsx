@@ -37,6 +37,9 @@ it('VT-018: double-clicking retry on a failed summary sends one POST until it co
         completed ? summary : { ...summary, status: 'failed', content: null },
       ),
     ),
+    http.get('*/api/v1/jobs/:id', () =>
+      HttpResponse.json({ ...job, status: 'succeeded', next_run_at: null }),
+    ),
     http.post('*/api/v1/meetings/:id/jobs', async ({ request }) => {
       requests.push({
         key: request.headers.get('Idempotency-Key'),

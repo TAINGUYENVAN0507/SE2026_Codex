@@ -276,3 +276,11 @@ Các màn sửa transcript/speaker/tóm tắt/công việc/tên cuộc họp và
 Hai ca MSW cho meeting ready có latest_job failed/AUDIO_NOT_FOUND đã xanh sẵn: giữ transcript/summary/export và nhãn cuộc họp ở danh sách; không thay code sản phẩm cho tổ hợp này. [FE-20](../docs/frontend/FE-20.md). Test này không chứng minh bản sửa worker của B đã vào main.
 
 [Gate local 30/11](../docs/evidence/final/frontend-gates-2026-11-30.json): 385 test/60 file, 0 skipped; coverage lines 88.72%, branches 83.85%, không đổi ngưỡng. Dữ liệu/thư mục QA đã dọn, appdata phát triển giữ nguyên. Trạng thái ghi trước push/mở PR, CI đợt này chưa chạy. Pipeline fake dùng để kiểm luồng, không đo chất lượng AI.
+
+## Theo dõi tạo lại tóm tắt và lỗi khi job active — 01/12/2026
+
+Sau 202, bảng tóm tắt theo dõi job vừa tạo bằng useJobQuery, ẩn nút tạo lại lúc job chưa kết thúc và đọc kết quả khi job terminal. E2E summary_fail_once kiểm nội dung mới tự hiện không reload trên API/PostgreSQL thật; summary_fail hồi quy vẫn đạt. Chi tiết [FE-12](../docs/frontend/FE-12.md), [FE-17 và cách chạy](../docs/frontend/FE-17.md).
+
+Ba ca UI/MSW sửa text/gán người nói/đổi tên nhận JOB_ALREADY_ACTIVE đã xanh sẵn: giữ chữ đã gõ, rollback/version không tăng và không mở hộp xung đột. Câu IDEMPOTENCY_KEY_REUSED dùng chung upload/job, upload vẫn chỉ gửi lại khi bấm. [FE-16](../docs/frontend/FE-16.md), [FE-05](../docs/frontend/FE-05.md), [FE-20](../docs/frontend/FE-20.md).
+
+[Gate local 01/12](../docs/evidence/final/frontend-gates-2026-12-01.json): 391 test/62 file, 0 skipped; coverage lines 88.90%, branches 84.27%, giữ ngưỡng. Build/lint/type/format/sinh API không drift đạt. Phần sửa backend của PR #90 vẫn chờ bản cập nhật để review riêng. Chưa push/mở PR hoặc xác nhận CI đợt này.

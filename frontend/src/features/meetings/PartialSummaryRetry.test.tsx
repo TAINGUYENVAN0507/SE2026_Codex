@@ -31,6 +31,9 @@ it('shows retry for a partial meeting whose summary still says pending, then ref
         requests ? summary : { ...summary, status: 'pending', content: null },
       ),
     ),
+    http.get('*/api/v1/jobs/:id', () =>
+      HttpResponse.json({ ...job, status: 'succeeded', next_run_at: null }),
+    ),
     http.post('*/api/v1/meetings/:id/jobs', async ({ request }) => {
       expect(await request.json()).toEqual({ from_stage: 'summarize' })
       requests++

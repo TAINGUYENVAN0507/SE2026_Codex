@@ -61,7 +61,7 @@ const messages: Record<string, string> = {
 
   BAD_REQUEST: 'Yêu cầu không hợp lệ. Hãy kiểm tra thông tin rồi thử lại.',
   IDEMPOTENCY_KEY_REUSED:
-    'Yêu cầu tải lên bị trùng với nội dung khác. Hãy bấm gửi lại.',
+    'Yêu cầu này bị trùng với một nội dung khác. Hãy bấm gửi lại.',
   IDEMPOTENCY_KEY_REQUIRED: 'Thiếu khóa chống gửi trùng. Hãy thử lại.',
   IDEMPOTENCY_KEY_TOO_LONG:
     'Khóa chống gửi trùng vượt quá 100 ký tự. Hãy thử lại.',
