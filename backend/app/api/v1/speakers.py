@@ -81,7 +81,9 @@ def serialize_speaker(spk: Speaker, db: Session, meeting_id: str) -> SpeakerOut:
         404: {"model": ErrorResponse, "description": "Không tìm thấy người nói"},
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
+            "description": (
+                "VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript"
+            ),
         },
     },
     summary="Đổi tên hiển thị của người nói",
@@ -96,7 +98,9 @@ def patch_meeting_speaker(
 ) -> SpeakerOut:
     """Cập nhật tên hiển thị người nói với kiểm tra optimistic concurrency control."""
     meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+        select(Meeting)
+        .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+        .with_for_update()
     ).scalar_one_or_none()
     if meeting is None:
         raise APIError(

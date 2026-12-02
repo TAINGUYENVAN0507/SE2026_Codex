@@ -25,7 +25,7 @@ Mọi mã lỗi tuân thủ quy ước:
 | `METHOD_NOT_ALLOWED` | 405 | Phương thức HTTP không được hỗ trợ cho endpoint này | Phương thức yêu cầu không được hỗ trợ. |
 | `CONFLICT` | 409 | Xung đột trạng thái tài nguyên | Xung đột dữ liệu hoặc trạng thái tài nguyên. |
 | `VERSION_CONFLICT` | 409 | Xung đột phiên bản do dữ liệu đã bị cập nhật ở nơi khác (Optimistic Locking) | Dữ liệu đã được cập nhật ở nơi khác. Vui lòng tải lại trang. |
-| `JOB_ALREADY_ACTIVE` | 409 | Cuộc họp đang có một tiến trình xử lý đang chạy hoặc đang chờ retry | Cuộc họp hiện đang có một tiến trình xử lý đang chạy. |
+| `JOB_ALREADY_ACTIVE` | 409 | Cuộc họp đang có tiến trình xử lý chạy hoặc chờ retry; thao tác sửa transcript/người nói bị từ chối để tránh ghi đè | Cuộc họp hiện đang có một tiến trình xử lý đang chạy. |
 | `JOB_ALREADY_SUCCEEDED` | 409 | Tiến trình đã hoàn thành thành công, không thể chạy lại toàn bộ | Cuộc họp đã được xử lý thành công. |
 | `HAS_USER_EDITS` | 409 | Không thể chạy lại nhận dạng ASR/Diarize khi người dùng đã chỉnh sửa thủ công | Cuộc họp đã có chỉnh sửa thủ công, không thể chạy lại từ đầu. |
 | `TRANSCRIPT_NOT_READY` | 409 | Transcript chưa hoàn tất xử lý để chỉnh sửa hoặc xuất biên bản | Transcript chưa sẵn sàng để thực hiện thao tác này. |

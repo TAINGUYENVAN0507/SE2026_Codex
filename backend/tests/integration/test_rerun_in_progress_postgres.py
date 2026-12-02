@@ -11,8 +11,11 @@ C review #90 ngày 2026-12-01 trên PostgreSQL 16:
 
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Event
+from time import sleep
 
 import pytest
 from fastapi.testclient import TestClient
@@ -177,6 +180,72 @@ def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
 
     # Hôm nay trên `main`: 200, rồi worker thay toàn bộ đoạn thoại và người nói, bản sửa mất.
     assert "bản sửa của người dùng" not in texts and "Chị Lan" not in names
+
+
+def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
+    db_session: Session, storage: LocalStorage, monkeypatch
+) -> None:
+    """Kết nối riêng buộc job đợi transaction sửa rồi phải thấy bản sửa đã commit."""
+    user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    engine = db_session.get_bind()
+
+    def make_isolated_client() -> TestClient:
+        app = create_app()
+
+        def get_independent_session():
+            session = Session(engine)
+            try:
+                yield session
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db] = get_independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        return TestClient(app, raise_server_exceptions=False)
+
+    edit_checked = Event()
+    allow_edit_commit = Event()
+    from app.api.v1 import segments as segment_routes
+
+    record_edit = segment_routes.record_edit
+
+    def pause_after_edit(*args, **kwargs):
+        result = record_edit(*args, **kwargs)
+        edit_checked.set()
+        if not allow_edit_commit.wait(timeout=10):
+            raise TimeoutError("Không nhận được tín hiệu cho phép commit bản sửa.")
+        return result
+
+    monkeypatch.setattr(segment_routes, "record_edit", pause_after_edit)
+    edit_client = make_isolated_client()
+    rerun_client = make_isolated_client()
+    base = f"/api/v1/meetings/{meeting.id}"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            edit_future = pool.submit(
+                edit_client.patch,
+                f"{base}/segments/{segment.id}",
+                json={"text": "bản sửa đã được khóa", "version": 1},
+            )
+            assert edit_checked.wait(timeout=5), "Request sửa không tới bước ghi audit."
+            rerun_future = pool.submit(
+                rerun_client.post, f"{base}/jobs", json={"from_stage": "asr"}
+            )
+            sleep(0.2)
+            assert not rerun_future.done(), "Request chạy lại không đợi khóa cuộc họp."
+            allow_edit_commit.set()
+            edited = edit_future.result(timeout=5)
+            rerun = rerun_future.result(timeout=5)
+        finally:
+            allow_edit_commit.set()
+            edit_client.close()
+            rerun_client.close()
+
+    assert edited.status_code == 200, edited.text[:300]
+    assert rerun.status_code == 409, rerun.text[:300]
+    assert rerun.json()["error"]["code"] == "HAS_USER_EDITS"
 
 
 def test_summary_rerun_does_not_block_transcript_edit(

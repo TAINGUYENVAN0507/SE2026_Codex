@@ -39,7 +39,9 @@ router = APIRouter()
         404: {"model": ErrorResponse, "description": "Không tìm thấy đoạn thoại"},
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
+            "description": (
+                "VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript"
+            ),
         },
     },
     summary="Chỉnh sửa nội dung hoặc gán người nói cho đoạn transcript",
@@ -54,7 +56,9 @@ def patch_meeting_segment(
 ) -> TranscriptSegmentOut:
     """Chỉnh sửa đoạn transcript với optimistic locking qua trường version."""
     meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+        select(Meeting)
+        .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+        .with_for_update()
     ).scalar_one_or_none()
     if meeting is None:
         raise APIError(
