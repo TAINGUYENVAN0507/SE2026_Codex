@@ -9,17 +9,19 @@ C review #90 ngày 2026-12-01 trên PostgreSQL 16:
   vẫn trả 200, rồi worker ghi transcript mới và bản sửa mất. Đánh `xfail` strict, giao B.
 """
 
+import json
+import logging
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
-from time import sleep
+from time import perf_counter, sleep
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -139,6 +141,144 @@ def test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends(
 
     assert (while_queued, finished) == ("pending", "ready")
     assert len(transcript["segments"]) == 2
+
+
+@pytest.mark.parametrize("scenario", ["summary_pending", "transcript_edit"])
+def test_runbook_rerun_steps_on_postgres(
+    db_session: Session, storage: LocalStorage, make_client, caplog, scenario: str
+) -> None:
+    """Đo từng bước API, SQL, log và metric của runbook với dữ liệu tổng hợp."""
+    caplog.set_level(logging.INFO)
+    timings = {}
+    observations = {}
+    started = perf_counter()
+
+    def measure(name, operation):
+        before = perf_counter()
+        result = operation()
+        timings[name] = round((perf_counter() - before) * 1000, 3)
+        return result
+
+    user, meeting, speaker, segment = _meeting_with_transcript(
+        db_session, storage, "partial" if scenario == "summary_pending" else "ready", "failed"
+    )
+    with make_client(user) as client:
+        base = f"/api/v1/meetings/{meeting.id}"
+        accepted = measure(
+            "create_job_ms", lambda: client.post(f"{base}/jobs", json={"from_stage": "asr"})
+        )
+        assert accepted.status_code == 202
+        job_id = accepted.json()["id"]
+        detail = measure("get_meeting_ms", lambda: client.get(base))
+        assert detail.status_code == 200
+        assert detail.json()["latest_job_id"] == job_id
+
+        def query_database():
+            params = {"meeting_id": meeting.id}
+            meeting_row = db_session.execute(
+                text("SELECT id, status, updated_at FROM meetings WHERE id = :meeting_id"), params
+            ).one()
+            jobs = db_session.execute(
+                text(
+                    "SELECT id, status, stage, from_stage, error_code, created_at, finished_at "
+                    "FROM jobs WHERE meeting_id = :meeting_id "
+                    "ORDER BY created_at DESC, id DESC LIMIT 5"
+                ),
+                params,
+            ).all()
+            edits = db_session.execute(
+                text(
+                    "SELECT entity_type, entity_id, action, field, created_at FROM edit_events "
+                    "WHERE meeting_id = :meeting_id AND entity_type IN ('segment', 'speaker') "
+                    "ORDER BY created_at DESC"
+                ),
+                params,
+            ).all()
+            return meeting_row.status, jobs[0].status, len(edits)
+
+        observations["database_before_worker"] = measure("sql_before_ms", query_database)
+        assert observations["database_before_worker"][1:] == ("queued", 0)
+        summary = measure("summary_before_ms", lambda: client.get(f"{base}/summary"))
+        assert summary.status_code == 200 and summary.json()["status"] == "pending"
+        observations["summary_before"] = summary.json()["status"]
+
+        if scenario == "transcript_edit":
+            edited = measure(
+                "segment_edit_ms",
+                lambda: client.patch(
+                    f"{base}/segments/{segment.id}", json={"text": "bản sửa tổng hợp", "version": 1}
+                ),
+            )
+            renamed = measure(
+                "speaker_edit_ms",
+                lambda: client.patch(
+                    f"{base}/speakers/{speaker.id}",
+                    json={"display_name": "Người nói thử", "version": 1},
+                ),
+            )
+            for response in (edited, renamed):
+                assert response.status_code == 409
+                assert response.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
+            db_session.expire_all()
+            observations["segment_matches_ai"] = segment.text == segment.ai_text
+            observations["speaker_matches_default"] = speaker.display_name == speaker.default_name
+            assert observations["segment_matches_ai"] and observations["speaker_matches_default"]
+
+        metrics_before = measure("metrics_before_ms", lambda: client.get("/metrics"))
+        assert metrics_before.status_code == 200
+        assert (
+            'jobs_failed_total{error_code="LLM_REQUEST_INVALID",stage="summarize"} 1.0'
+            in metrics_before.text
+        )
+        assert measure(
+            "worker_ms",
+            lambda: run_worker_once(
+                db_session, storage=storage, worker_id="runbook-measure", backend="fake"
+            ),
+        )
+        observations["database_after_worker"] = measure("sql_after_ms", query_database)
+        assert observations["database_after_worker"][1:] == ("succeeded", 0)
+        finished = measure("summary_after_ms", lambda: client.get(f"{base}/summary"))
+        assert finished.status_code == 200 and finished.json()["status"] == "ready"
+        observations["summary_after"] = finished.json()["status"]
+        metrics_after = measure("metrics_after_ms", lambda: client.get("/metrics"))
+        assert metrics_after.status_code == 200
+        observations["stage_count_metric"] = next(
+            line
+            for line in metrics_after.text.splitlines()
+            if line.startswith('pipeline_stage_duration_seconds_count{stage="summarize"}')
+        )
+        assert float(observations["stage_count_metric"].rsplit(" ", 1)[1]) > 0
+
+        def filter_events():
+            return [
+                record.event
+                for record in caplog.records
+                if getattr(record, "job_id", None) == job_id
+                and getattr(record, "event", None)
+                in {
+                    "job_created",
+                    "job_claimed",
+                    "job_retry_scheduled",
+                    "job_failed",
+                    "job_succeeded",
+                }
+            ]
+
+        observations["events"] = measure("filter_logs_ms", filter_events)
+        assert observations["events"] == ["job_created", "job_claimed", "job_succeeded"]
+    timings["total_ms"] = round((perf_counter() - started) * 1000, 3)
+    print(
+        "RUNBOOK_MEASUREMENT="
+        + json.dumps(
+            {
+                "scenario": scenario,
+                "timings": timings,
+                "observations": observations,
+            },
+            ensure_ascii=False,
+        )
+    )
 
 
 @pytest.mark.parametrize("edit", ["segment-text", "speaker-name"])

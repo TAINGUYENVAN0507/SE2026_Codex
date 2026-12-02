@@ -32,7 +32,7 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 - **Sửa:** mọi job đang hoạt động của cuộc họp đều sẽ chạy bước tóm tắt, nên cứ có job `queued`/`running`/`retry_scheduled` là `pending`. **Bỏ dấu xfail.** Các test bảo vệ của C ngày 12-01 phải còn xanh.
 - **Message:** `fix(backend): the summary stays pending while any rerun of the meeting is active (BE-10, FE-12)`
 
-### 3. [ ] Sửa transcript và nhận job chạy lại không được chen nhau (BE-10, BE-16)
+### 3. [x] Sửa transcript và nhận job chạy lại không được chen nhau (BE-10, BE-16)
 - **Vấn đề (C đọc code khi review #90, chưa tái hiện):** `ensure_transcript_edit_is_safe` đọc job đang hoạt động rồi mới ghi bản sửa; `POST /jobs` kiểm `HAS_USER_EDITS` rồi mới tạo job. Hai request chạy song song có thể cùng vượt qua kiểm tra: bản sửa được commit, job vẫn được nhận và về sau ghi đè.
 - **Làm:**
   - **Test đỏ trước** trên PostgreSQL với hai kết nối riêng (không dùng chung `db_session`): request A giữ transaction sau bước kiểm, request B chạy đầy đủ; ghi log đỏ.
@@ -40,7 +40,7 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
   - Cập nhật mô tả `JOB_ALREADY_ACTIVE` trong `contracts/error_codes.md`: mã này nay cũng dùng cho sửa transcript và người nói.
 - **Message:** `fix(backend): a transcript edit and a rerun request on the same meeting are serialized by a row lock (BE-10, BE-16)`
 
-### 4. [ ] Race của `Idempotency-Key`: khác nội dung thì luôn 422 (RT-10, BE-05)
+### 4. [x] Race của `Idempotency-Key`: khác nội dung thì luôn 422 (RT-10, BE-05)
 - **Vấn đề (review #90):** nhánh tuần tự trả 422 `IDEMPOTENCY_KEY_REUSED` khi bản ghi đang `processing` có dấu khác; nhánh `IntegrityError` (hai request cùng chèn) trả 409 `REQUEST_IN_PROGRESS` dù dấu khác.
 - **Làm:** test hai luồng song song trên PostgreSQL (như `test_rt07_concurrent_repeated_upload_with_same_key`) với hai tiêu đề khác nhau: luôn một 201 và một 422, đúng 1 cuộc họp. Đỏ trước, rồi sửa nhánh race.
 - **Message:** `fix(backend): a concurrent request that reuses an Idempotency-Key with another payload gets 422 like a sequential one (RT-10, BE-05)`
@@ -69,7 +69,7 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
   - link tới test.
 - **Message:** `docs(adr): record how a meeting keeps its status while a rerun is active (AD-018)`
 
-### 9. [ ] Runbook: hai sự cố mới và cách truy (RE-018, BE-19)
+### 9. [x] Runbook: hai sự cố mới và cách truy (RE-018, BE-19)
 - Thêm vào `docs/backend/BE-19.md` hai mục: "tóm tắt báo `failed` ngay sau khi bấm tạo lại" và "bản sửa transcript mất sau khi chạy lại". Mỗi mục ghi log `event` nào, truy vấn DB nào, metric nào giúp tìm nguyên nhân. Thử từng bước trên máy, ghi thời gian thật.
 - **Message:** `docs(backend): runbook entries for a summary stuck failed during a retry and for transcript edits lost to a rerun (RE-018, BE-19)`
 
@@ -112,10 +112,12 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 - Commit được kiểm tra: `2c81000`. Cả sáu workflow của PR #95 đều xanh: backend, frontend, contracts, docker-images, e2e và web-container-e2e.
 - [Backend CI trên PostgreSQL 16](https://github.com/TAINGUYENVAN0507/SE2026_Codex/actions/runs/46897000819): **623 passed trong 103.94 giây, 0 failed, 0 skipped, 0 xfailed, 0 warning**; Ruff sạch, **183 files already formatted**. Contracts CI kiểm drift OpenAPI đạt. Kết quả CI này bổ sung cho các lượt local bị lỗi quyền hoặc thiếu PostgreSQL được ghi ở trên; gate kiểm tra của G0 đã đạt.
 - Đã tick mục 1, 2, 5, 6, 7, 8, 10 theo kết quả kiểm tra. PR vẫn cần nhóm trưởng review/merge và consumer xác nhận contract.
-- Mục 3 và 4: code và test hồi quy đã commit, backend CI đạt; vẫn thiếu log chạy test đỏ trước sửa trên PostgreSQL theo yêu cầu nên chưa tick hoàn tất.
-- Mục 9: đã viết runbook, nhưng chưa thử trực tiếp từng bước log/SQL/metric và ghi thời gian thực tế trên stack; chưa tick hoàn tất.
+- Mục 3 và 4 đã có log tái hiện trên code trước sửa (`48a5980`): **2 failed trong 2.97 giây**. Đây là phép tái hiện sau khi fix đã commit; không phải log đã ghi trước các commit ban đầu. Chi tiết và log đỏ: [measurements-2026-12-02](../../docs/backend/measurements-2026-12-02/README.md).
+- Mục 9 đã chạy từng bước API/SQL/metric/lọc event trên PostgreSQL 18.6 WSL với pipeline fake. Hai kịch bản đo **5253.128 ms** và **5034.706 ms**, gồm tạo dữ liệu tổng hợp. API qua FastAPI TestClient, không đo HTTP qua mạng hay Compose. [Bảng từng bước và lệnh chạy lại](../../docs/backend/BE-19.md).
+- Lượt integration cuối: **15 passed trong 43.35 giây, 0 skipped, 0 xfailed, 0 warning** trên database riêng, chạy tuần tự. Hai ca đo mới được giữ trong test để chạy lại. Đã tick thêm 3, 4, 9 theo bằng chứng này.
 - Lịch sử gồm mười task commit và các commit follow-up sửa format/CI/tài liệu; không đạt yêu cầu đúng mười commit. Không viết lại lịch sử đã push.
-- Commit cập nhật checklist và bằng chứng CI: commit này.
+- Commit cập nhật checklist và bằng chứng CI: `5326178`.
+- Commit bổ sung phép đo runbook và log hồi quy đỏ/xanh: commit này.
 
 ## Việc chung (không tính commit)
 

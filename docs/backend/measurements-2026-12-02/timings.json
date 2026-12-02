@@ -1,0 +1,85 @@
+{
+  "base_commit": "5326178",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.13",
+  "postgresql": "18.6 (Ubuntu WSL)",
+  "transport": "FastAPI TestClient to real API routes; real PostgreSQL in WSL; fake pipeline subprocesses",
+  "measurements": [
+    {
+      "scenario": "summary_pending",
+      "timings": {
+        "create_job_ms": 92.803,
+        "get_meeting_ms": 117.976,
+        "sql_before_ms": 3.234,
+        "summary_before_ms": 12.518,
+        "metrics_before_ms": 30.392,
+        "worker_ms": 4859.756,
+        "sql_after_ms": 8.388,
+        "summary_after_ms": 12.323,
+        "metrics_after_ms": 24.068,
+        "filter_logs_ms": 0.04,
+        "total_ms": 5253.128
+      },
+      "observations": {
+        "database_before_worker": [
+          "partial",
+          "queued",
+          0
+        ],
+        "summary_before": "pending",
+        "database_after_worker": [
+          "ready",
+          "succeeded",
+          0
+        ],
+        "summary_after": "ready",
+        "stage_count_metric": "pipeline_stage_duration_seconds_count{stage=\"summarize\"} 2.0",
+        "events": [
+          "job_created",
+          "job_claimed",
+          "job_succeeded"
+        ]
+      }
+    },
+    {
+      "scenario": "transcript_edit",
+      "timings": {
+        "create_job_ms": 98.764,
+        "get_meeting_ms": 25.714,
+        "sql_before_ms": 4.855,
+        "summary_before_ms": 13.753,
+        "segment_edit_ms": 23.657,
+        "speaker_edit_ms": 16.607,
+        "metrics_before_ms": 30.566,
+        "worker_ms": 4697.437,
+        "sql_after_ms": 8.839,
+        "summary_after_ms": 15.56,
+        "metrics_after_ms": 16.947,
+        "filter_logs_ms": 0.472,
+        "total_ms": 5034.706
+      },
+      "observations": {
+        "database_before_worker": [
+          "ready",
+          "queued",
+          0
+        ],
+        "summary_before": "pending",
+        "segment_matches_ai": true,
+        "speaker_matches_default": true,
+        "database_after_worker": [
+          "ready",
+          "succeeded",
+          0
+        ],
+        "summary_after": "ready",
+        "stage_count_metric": "pipeline_stage_duration_seconds_count{stage=\"summarize\"} 3.0",
+        "events": [
+          "job_created",
+          "job_claimed",
+          "job_succeeded"
+        ]
+      }
+    }
+  ]
+}
