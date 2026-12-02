@@ -149,3 +149,37 @@ def test_same_key_with_another_from_stage_answers_422(
         f"from_stage={r.json().get('from_stage')}"
     )
     assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+
+
+# C, 2026-12-02: sau #90, dấu nội dung của upload gồm tiêu đề, tham số và byte của file, nhưng
+# không gồm tên file. Khi không nhập tiêu đề, tiêu đề cuộc họp lấy từ tên file, nên gửi lại cùng
+# key với cùng byte mà tên file khác thì API phát lại cuộc họp mang tên file cũ.
+FILENAME_B_2026_12_02 = (
+    "upload không có tiêu đề lấy tên file làm tiêu đề, nhưng dấu nội dung bỏ qua tên file; "
+    "giao B ngày 12-02 (tasks/2026-12-02/member-b.md)"
+)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=FILENAME_B_2026_12_02)
+def test_same_key_with_another_filename_and_no_title_answers_422(
+    client: TestClient, db_session: Session
+) -> None:
+    key = str(uuid.uuid4())
+    audio = _wav()
+
+    def send(name: str):
+        return client.post(
+            "/api/v1/meetings",
+            data={"consent_confirmed": "true"},
+            files={"file": (name, audio, "audio/wav")},
+            headers={"Idempotency-Key": key},
+        )
+
+    first = send("hop-thu-hai.wav")
+    assert first.status_code == 201, first.text[:300]
+    assert first.json()["meeting"]["title"] == "hop-thu-hai.wav"
+    r = send("hop-thu-ba.wav")
+    # Hôm nay: 201, Idempotent-Replayed: true, cuộc họp tên "hop-thu-hai.wav".
+    assert r.status_code == 422, f"{r.status_code} replayed={r.headers.get('Idempotent-Replayed')}"
+    assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert _meetings(db_session) == 1
