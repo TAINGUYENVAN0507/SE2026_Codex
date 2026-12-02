@@ -81,3 +81,29 @@ def test_backend_error_codes_are_documented() -> None:
     assert not missing_codes, (
         f"Các mã lỗi backend sau chưa có trong error_codes.md: {missing_codes}"
     )
+
+
+def test_conflict_responses_document_all_edit_and_rerun_codes() -> None:
+    """OpenAPI nêu mã 409 phát sinh khi sửa transcript/người nói hoặc chạy lại job."""
+    with (get_contracts_root() / "openapi.json").open(encoding="utf-8") as spec_file:
+        paths = json.load(spec_file)["paths"]
+
+    expected = {
+        ("/api/v1/meetings/{meeting_id}/segments/{segment_id}", "patch"): {
+            "VERSION_CONFLICT",
+            "JOB_ALREADY_ACTIVE",
+        },
+        ("/api/v1/meetings/{meeting_id}/speakers/{speaker_id}", "patch"): {
+            "VERSION_CONFLICT",
+            "JOB_ALREADY_ACTIVE",
+        },
+        ("/api/v1/meetings/{meeting_id}/jobs", "post"): {
+            "JOB_ALREADY_ACTIVE",
+            "HAS_USER_EDITS",
+            "JOB_ALREADY_SUCCEEDED",
+        },
+    }
+    for (path, method), codes in expected.items():
+        description = paths[path][method]["responses"]["409"]["description"]
+        missing = sorted(code for code in codes if code not in description)
+        assert not missing, f"{method.upper()} {path} thiếu mô tả mã 409: {missing}"

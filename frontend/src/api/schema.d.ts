@@ -2612,7 +2612,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Job đang chạy hoặc đã thành công hoặc có chỉnh sửa người dùng */
+      /** @description JOB_ALREADY_ACTIVE: job đang chạy; JOB_ALREADY_SUCCEEDED: job đã thành công; HAS_USER_EDITS: transcript đã được sửa */
       409: {
         headers: {
           [name: string]: unknown
