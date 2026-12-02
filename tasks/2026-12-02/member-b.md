@@ -79,6 +79,25 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 - Ruff check và format sạch; `python scripts/generate_openapi.py --check` đạt.
 - **Message:** `docs(tasks): record 2026-12-02 member B results (G0)`
 
+#### Commit và kết quả kiểm tra
+
+| # | Nội dung | Hash |
+|---|---|---|
+| 1 | Upload không tiêu đề fingerprint tên file mặc định (RT-10, BE-05) | `d13065e` |
+| 2 | Summary pending trong mọi job rerun (BE-10, FE-12) | `e03f713` |
+| 3 | Khóa thứ tự sửa transcript và tạo job (BE-10, BE-16) | `9017fda` |
+| 4 | Race Idempotency-Key khác payload trả 422 (RT-10, BE-05) | `2dd8014` |
+| 5 | Smoke đếm process API theo API_WORKERS (AD-018, BE-16) | `9b3f2a7` |
+| 6 | Danh sách meeting trả latest_job_status (FE-20, BE-10) | `f224b7c` |
+| 7 | Mô tả mã 409 và kiểm tra danh mục lỗi (BE-16) | `16192ea` |
+| 8 | ADR 0004 về trạng thái rerun (AD-018) | `8cffb32` |
+| 9 | Runbook cho hai sự cố rerun (RE-018, BE-19) | `ed0cc2a` |
+| 10 | Ghi kết quả task hôm nay (G0) | commit này |
+
+- Kiểm tra mục tiêu: `tests/contract/test_error_codes.py tests/unit/test_smoke_compose_failure.py tests/unit/test_idempotency_service.py` → **16 passed**; Ruff check → sạch; Ruff format check trên `app scripts tests` → **171 files already formatted**; OpenAPI drift → đạt; frontend `npm run typecheck` → đạt.
+- Integration PostgreSQL: `tests/integration/test_idempotency_payload_postgres.py tests/integration/test_rerun_in_progress_postgres.py` → **13 skipped** trong 14.16 giây, vì PostgreSQL không khả dụng. Docker daemon cũng không chạy nên chưa xác minh Compose smoke.
+- Lượt thử toàn bộ `tests/unit tests/contract` chưa đạt do môi trường: **226 passed, 16 skipped, 6 failed, 90 errors, 2 warnings**; pytest gặp `PermissionError` khi tạo/dọn thư mục tạm. Chưa có kết quả backend trên PostgreSQL với 0 skipped/xfail; G0 còn mở.
+
 ## Việc chung (không tính commit)
 
 - **Review PR ngày 12-02 của A trong 18 giờ** kể từ lúc A mở, comment trên GitHub.

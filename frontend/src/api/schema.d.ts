@@ -2210,7 +2210,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
+      /** @description VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript */
       409: {
         headers: {
           [name: string]: unknown
@@ -2266,7 +2266,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
+      /** @description VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript */
       409: {
         headers: {
           [name: string]: unknown
