@@ -59,12 +59,18 @@ def handle_meeting_upload(
     """
     clean_ext = validate_extension_and_mime(file.filename or "", file.content_type)
 
+    meeting_title = (
+        title.strip()
+        if title and title.strip()
+        else ((file.filename or "Cuộc họp mới").strip()[:200] or "Cuộc họp mới")
+    )
+
     # Đọc theo chunk để dấu nội dung không phụ thuộc kích thước file trong RAM.
     request_digest = hashlib.sha256()
     request_digest.update(
         json.dumps(
             {
-                "title": title,
+                "title": meeting_title,
                 "source": source,
                 "num_speakers": num_speakers,
                 "meeting_date": meeting_date,
@@ -146,12 +152,6 @@ def handle_meeting_upload(
         settings = get_settings()
         now = datetime.now(UTC)
         retention_until = now + timedelta(days=settings.AUDIO_RETENTION_DAYS)
-        meeting_title = (
-            title.strip()
-            if title and title.strip()
-            else ((file.filename or "Cuộc họp mới").strip()[:200] or "Cuộc họp mới")
-        )
-
         meeting = Meeting(
             id=meeting_id,
             owner_id=user_id,
