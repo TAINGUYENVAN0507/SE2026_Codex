@@ -25,6 +25,10 @@ FAILED tests/unit/test_preprocess_duration_bounds.py::test_duration_equal_to_lim
 RESULT: KILLED
 ```
 
+## Chạy lại
+
+2026-12-02 trên `main` `abe90c8`: cả hai mutant vẫn KILLED, ma trận 24 mutant 24/24 ([`mutation-2026-12-02/README.md`](mutation-2026-12-02/README.md)).
+
 ## Giới hạn
 
 - Hai mutant thủ công, không phải phép đo mutation score.

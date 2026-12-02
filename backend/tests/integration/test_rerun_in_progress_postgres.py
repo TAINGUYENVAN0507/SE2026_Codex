@@ -191,3 +191,32 @@ def test_summary_rerun_does_not_block_transcript_edit(
         f"{base}/segments/{segment.id}", json={"text": "bản sửa hợp lệ", "version": 1}
     )
     assert edited.status_code == 200, edited.text[:300]
+
+
+# C, 2026-12-02: sau #90, `GET /summary` chỉ báo `pending` khi job đang chạy có
+# `from_stage == "summarize"`. Job chạy lại toàn bộ (từ `asr`) cũng kết thúc bằng bước tóm tắt,
+# nhưng trong lúc nó chờ, cuộc họp `partial` vẫn báo tóm tắt `failed` và hiện nút
+# "Tạo lại tóm tắt"; bấm vào thì gặp 409 `JOB_ALREADY_ACTIVE`.
+FULL_RERUN_SUMMARY_B_2026_12_02 = (
+    "chạy lại toàn bộ một cuộc họp partial: GET /summary báo failed trong lúc job chờ; "
+    "giao B ngày 12-02 (tasks/2026-12-02/member-b.md)"
+)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=FULL_RERUN_SUMMARY_B_2026_12_02)
+@pytest.mark.parametrize("from_stage", [None, "asr"])
+def test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending(
+    db_session: Session, storage: LocalStorage, make_client, from_stage: str | None
+) -> None:
+    user, meeting, _, _ = _meeting_with_transcript(db_session, storage, "partial", "failed")
+    client = make_client(user)
+    base = f"/api/v1/meetings/{meeting.id}"
+
+    accepted = client.post(f"{base}/jobs", json={"from_stage": from_stage})
+    assert accepted.status_code == 202, accepted.text[:300]
+    while_queued = client.get(f"{base}/summary").json()["status"]
+    assert run_worker_once(db_session, storage=storage, worker_id="inflight", backend="fake")
+    finished = client.get(f"{base}/summary").json()["status"]
+
+    # Hôm nay: ("failed", "ready").
+    assert (while_queued, finished) == ("pending", "ready")

@@ -1,0 +1,4 @@
+FAILED tests/unit/test_vt018_can_retry.py::test_worker_transient_error_retries_only_before_last_attempt[3-failed]
+FAILED tests/unit/test_vt018_can_retry.py::test_api_reports_retryable_from_can_retry[3-False]
+5 failed, 5 passed in 5.34s
+RESULT: KILLED (exit 1)
