@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock'
@@ -7,7 +7,12 @@ import { UsersIcon } from '@phosphor-icons/react/dist/csr/Users'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../api/errors'
-import { getMeeting, patchMeeting, type MeetingDetail } from '../api/client'
+import {
+  getMeeting,
+  patchMeeting,
+  type MeetingDetail,
+  type TranscriptData,
+} from '../api/client'
 import { DeleteMeetingButton } from '../features/meetings/DeleteMeetingButton'
 import { RemoteAudioPlayer } from '../features/audio/RemoteAudioPlayer'
 import { AudioPlayer, type PlayerHandle } from '../features/audio/AudioPlayer'
@@ -24,6 +29,7 @@ import { DEMO_ID } from '../features/meetings/model'
 import { NotFoundPage } from './NotFoundPage'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { JobStatusCard } from '../features/jobs/JobStatusCard'
+import { refreshJobResults } from '../features/meetings/refreshJobResults'
 
 export function MeetingDetailPage() {
   const { meetingId } = useParams()
@@ -44,11 +50,28 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
     queryFn: () => getMeeting(meetingId),
     refetchInterval: (query) =>
       query.state.data &&
-      ['queued', 'processing'].includes(query.state.data.status)
+      (['queued', 'processing'].includes(query.state.data.status) ||
+        ['queued', 'running', 'retry_scheduled'].includes(
+          query.state.data.latest_job?.status ?? '',
+        ))
         ? 2_000
         : false,
   })
   const transcriptQuery = useTranscriptQuery(meetingId)
+  const observedJob = useRef<{ meetingId: string; id: string } | null>(null)
+  const job = meetingQuery.data?.latest_job
+  useEffect(() => {
+    if (job && ['queued', 'running', 'retry_scheduled'].includes(job.status)) {
+      observedJob.current = { meetingId, id: job.id }
+    } else if (
+      job &&
+      observedJob.current?.meetingId === meetingId &&
+      observedJob.current.id === job.id
+    ) {
+      observedJob.current = null
+      void refreshJobResults(queryClient, meetingId, job.id)
+    }
+  }, [job, meetingId, queryClient])
   if (meetingQuery.isPending || transcriptQuery.isPending)
     return (
       <main className="loading-detail">
@@ -92,7 +115,8 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
   const current = meetingQuery.data
   return (
     <RemoteMeetingContent
-      key={`${meetingId}-${transcriptQuery.data.status}-${meetingQuery.data.status}`}
+      key={meetingId}
+      transcript={transcriptQuery.data}
       meeting={apiMeetingToView(meetingQuery.data, transcriptQuery.data)}
       pending={transcriptQuery.data.status === 'pending'}
       ready={transcriptQuery.data.status === 'ready'}
@@ -115,6 +139,7 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
 
 function RemoteMeetingContent({
   meeting: initial,
+  transcript,
   pending,
   ready,
   jobId,
@@ -123,12 +148,19 @@ function RemoteMeetingContent({
 }: {
   onRename: (title: string) => Promise<string>
   meeting: Meeting
+  transcript: TranscriptData
   pending: boolean
   ready: boolean
   jobId?: string
   audioInfo: MeetingDetail['audio']
 }) {
-  const [meeting, setMeeting] = useState(initial)
+  const [local, setLocal] = useState({ source: transcript, value: initial })
+  const edited = local.source === transcript ? local.value : initial
+  const meeting = {
+    ...initial,
+    segments: edited.segments,
+    speakers: edited.speakers,
+  }
   const { files } = useMeetings()
   return (
     <Detail
@@ -136,7 +168,20 @@ function RemoteMeetingContent({
       file={files[meeting.id]}
       pending={pending}
       transcriptReady={ready}
-      onUpdate={(transform) => setMeeting((current) => transform(current))}
+      onUpdate={(transform) =>
+        setLocal((current) => ({
+          source: transcript,
+          value: transform(
+            current.source === transcript
+              ? {
+                  ...initial,
+                  segments: current.value.segments,
+                  speakers: current.value.speakers,
+                }
+              : initial,
+          ),
+        }))
+      }
       onRename={onRename}
       remote
       jobId={jobId}

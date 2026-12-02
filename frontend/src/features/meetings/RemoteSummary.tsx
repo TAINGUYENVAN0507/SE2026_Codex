@@ -9,6 +9,7 @@ import {
 } from '../../api/client'
 import type { Meeting } from './model'
 import { useJobQuery } from '../jobs/useJobQuery'
+import { refreshJobResults } from './refreshJobResults'
 import { EvidenceLinks } from './EvidenceLinks'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
@@ -81,11 +82,14 @@ export function RemoteSummary({
         )
       setRetryJobId((current) => (current === retryJobId ? null : current))
     }
-    void Promise.all([
-      refetchSummary(),
-      queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] }),
-      queryClient.invalidateQueries({ queryKey: ['meetings'] }),
-    ]).then(release, release)
+    const refresh = permanentJobError
+      ? Promise.all([
+          refetchSummary(),
+          queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] }),
+          queryClient.invalidateQueries({ queryKey: ['meetings'] }),
+        ])
+      : refreshJobResults(queryClient, meeting.id, retryJobId)
+    void refresh.then(release, release)
   }, [
     retryJobId,
     retryJob.data,
