@@ -154,6 +154,7 @@ function RemoteMeetingContent({
   jobId?: string
   audioInfo: MeetingDetail['audio']
 }) {
+  const queryClient = useQueryClient()
   const [local, setLocal] = useState({ source: transcript, value: initial })
   const edited = local.source === transcript ? local.value : initial
   const meeting = {
@@ -184,6 +185,12 @@ function RemoteMeetingContent({
       }
       onRename={onRename}
       remote
+      onReloadTranscript={async () => {
+        await queryClient.refetchQueries(
+          { queryKey: ['transcript', meeting.id], exact: true },
+          { throwOnError: true },
+        )
+      }}
       jobId={jobId}
       audioInfo={audioInfo}
     />
@@ -223,8 +230,10 @@ function Detail({
   transcriptReady = meeting.status === 'ready',
   jobId,
   audioInfo,
+  onReloadTranscript,
 }: {
   meeting: Meeting
+  onReloadTranscript?: () => Promise<void>
   file?: File
   onRename?: (title: string) => Promise<string>
   onUpdate: (f: (m: Meeting) => Meeting) => void
@@ -496,6 +505,7 @@ function Detail({
           position={position}
           onSeek={seek}
           onUpdate={onUpdate}
+          onReloadTranscript={onReloadTranscript}
         />
         <NotesPanel
           meeting={meeting}
