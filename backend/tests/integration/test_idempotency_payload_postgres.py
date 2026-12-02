@@ -14,8 +14,10 @@ import io
 import uuid
 import wave
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -172,6 +174,68 @@ def test_same_key_with_another_filename_and_no_title_answers_422(
     # Tên file mặc định là tiêu đề, nên tên khác tạo ra dấu nội dung khác.
     assert r.status_code == 422, f"{r.status_code} replayed={r.headers.get('Idempotent-Replayed')}"
     assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert _meetings(db_session) == 1
+
+
+def test_concurrent_same_key_with_different_titles_returns_201_and_422(
+    db_session: Session,
+    user: User,
+    storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Hai kết nối cùng chèn key nhưng payload khác phải có đúng một cuộc họp và một lỗi 422."""
+    from sqlalchemy.orm import Session as SQLAlchemySession
+
+    from app.db.models.idempotency import IdempotencyKey
+
+    engine = db_session.get_bind()
+    app = create_app()
+
+    def get_independent_session():
+        session = SQLAlchemySession(engine)
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = get_independent_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_storage] = lambda: storage
+    clients = [TestClient(app, raise_server_exceptions=False) for _ in range(2)]
+
+    original_flush = SQLAlchemySession.flush
+    both_inserting = Barrier(2)
+
+    def synchronized_flush(session, objects=None):
+        if any(isinstance(item, IdempotencyKey) for item in session.new):
+            both_inserting.wait(timeout=5)
+        return original_flush(session, objects)
+
+    monkeypatch.setattr(SQLAlchemySession, "flush", synchronized_flush)
+    key = str(uuid.uuid4())
+    audio = _wav()
+
+    def send(client: TestClient, title: str):
+        return client.post(
+            "/api/v1/meetings",
+            data={"consent_confirmed": "true", "title": title},
+            files={"file": ("shared.wav", audio, "audio/wav")},
+            headers={"Idempotency-Key": key},
+        )
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(send, clients[0], "Họp A")
+            second = pool.submit(send, clients[1], "Họp B")
+            responses = [first.result(timeout=15), second.result(timeout=15)]
+    finally:
+        for client in clients:
+            client.close()
+        app.dependency_overrides.clear()
+
+    assert sorted(response.status_code for response in responses) == [201, 422]
+    rejected = next(response for response in responses if response.status_code == 422)
+    assert rejected.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
     assert _meetings(db_session) == 1
 
 
