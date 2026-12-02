@@ -284,3 +284,7 @@ Sau 202, bảng tóm tắt theo dõi job vừa tạo bằng useJobQuery, ẩn n�
 Ba ca UI/MSW sửa text/gán người nói/đổi tên nhận JOB_ALREADY_ACTIVE đã xanh sẵn: giữ chữ đã gõ, rollback/version không tăng và không mở hộp xung đột. Câu IDEMPOTENCY_KEY_REUSED dùng chung upload/job, upload vẫn chỉ gửi lại khi bấm. [FE-16](../docs/frontend/FE-16.md), [FE-05](../docs/frontend/FE-05.md), [FE-20](../docs/frontend/FE-20.md).
 
 [Gate local 01/12](../docs/evidence/final/frontend-gates-2026-12-01.json): 391 test/62 file, 0 skipped; coverage lines 88.90%, branches 84.27%, giữ ngưỡng. Build/lint/type/format/sinh API không drift đạt. Phần sửa backend của PR #90 vẫn chờ bản cập nhật để review riêng. Chưa push/mở PR hoặc xác nhận CI đợt này.
+
+## Coverage — 02/12/2026
+
+Sau việc 1–7, 401 test/65 file đạt, 0 skipped; đo lines **89.00%**, branches **84.93%**. Ngưỡng mới theo `floor(số đo - 1)` ở phần trăm nguyên: lines **88%**, branches **83%**, thay 84.53/79.11. Giữ toàn bộ include/exclude, không bỏ source hoặc test để nâng số. [Số đo và công thức](../docs/frontend/coverage-2026-12-02.json). Lượt chạy lại coverage với ngưỡng mới được ghi trong gate ngày 02/12.
