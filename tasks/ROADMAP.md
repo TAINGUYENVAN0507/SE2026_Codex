@@ -462,3 +462,26 @@ Bắt đầu từ `main` `176d1c0`. Lỗi mới C tái hiện khi review và so�
 | A | Tạo lại tóm tắt theo dõi chính job vừa tạo; E2E tạo lại tóm tắt thành công (`summary_fail_once`); sửa bị từ chối vì đang chạy lại giữ bản nháp; câu `IDEMPOTENCY_KEY_REUSED` trung tính |
 | B | Sửa hai điểm chặn của #90; sửa transcript khi đang chạy lại trả 409; Compose mặc định 4 process. Push thêm vào #90, đúng 5 commit |
 | C | Test bảo vệ cho hai điểm chặn và `xfail` sửa khi đang chạy lại; kịch bản fake `summary_fail_once`; 247 client lặp kịch bản 11-30 và 40 client; bản đồ bằng chứng, ROADMAP, thời gian phản hồi PR |
+
+**Kết quả (Đợt 20):**
+- #90 (B, `6d6ae10`): sau 5 commit ngày 12-01, hai điểm chặn đã sửa (tóm tắt `pending` theo job tóm tắt đang chạy; production từ chối khóa JWT mẫu); sửa transcript khi job sắp ghi lại trả 409; Compose mặc định 4 process. 10 commit cho hai ngày (11-30 và 12-01). C yêu cầu sửa sau 3,0 giờ, approve và merge ngày 12-02. A không review.
+- #92 (A, `abe90c8`): tạo lại tóm tắt theo dõi chính job vừa tạo; E2E tạo lại tóm tắt thành công (`summary_fail_once`); sửa bị 409 giữ bản nháp; câu `IDEMPOTENCY_KEY_REUSED` trung tính. Đúng 5 commit. B không review; C review sau 18,9 giờ (quá 18, trong 20 giờ).
+- C gộp hai PR với `main` rồi chạy lại trước khi merge:
+  - Backend trên PostgreSQL 16: 612 passed, 0 skipped, 0 xfailed, 0 warning.
+  - Frontend: 392 passed.
+  - E2E: 13 test ở 6 kịch bản (`summary_fail_once`, `summary_fail`, `slow`, `transient_once`, `permanent`) đều đạt.
+- 247 client ngày 12-02: 4 process (mặc định mới của Compose) 4/4, 1,12 đến 1,20 s; 2 process 4/4.
+
+### Đợt 21 (giao ngày 2026-12-02: `tasks/2026-12-02/`, sau hạn nộp, mỗi người 10 commit)
+
+Bắt đầu từ `main` `abe90c8`. Lỗi mới C tái hiện hoặc thấy khi review:
+- **Upload không tiêu đề:** tiêu đề lấy từ tên file nhưng dấu nội dung của `Idempotency-Key` bỏ qua tên file; đổi tên file với cùng key thì phát lại cuộc họp cũ. C bắt bằng `xfail` strict.
+- **Chạy lại toàn bộ cuộc họp `partial`:** tóm tắt báo `failed` trong lúc job chờ. C bắt bằng `xfail` strict.
+- Đọc code: sửa transcript và nhận job chạy lại có thể chen nhau; nhánh race của `Idempotency-Key` trả 409 thay vì 422.
+- Giao diện: 409 `JOB_ALREADY_ACTIVE` khi tạo lại tóm tắt chưa theo dõi job đang chạy; trang chi tiết không theo dõi job chạy lại khi cuộc họp vẫn `ready`; lưu đoạn thoại đã bị thay báo câu chung.
+
+| Member | Việc |
+|---|---|
+| A | Theo dõi job khi 409; không kẹt khi không đọc được job; trang chi tiết theo job đang chạy; đoạn thoại bị thay; E2E sửa khi đang chạy lại; E2E key upload dùng lại; a11y; ngưỡng coverage; kịch bản demo |
+| B | Dấu gồm tên file; tóm tắt `pending` khi chạy lại toàn bộ; khóa thứ tự giữa sửa và chạy lại; race `Idempotency-Key`; smoke đếm process; trạng thái job trong danh sách; contract 409; ADR 0004; runbook. Đúng 10 commit |
+| C | `xfail` cho hai lỗi giao B; chạy lại mutation; coverage; bảng yêu cầu ROADMAP; 247 client 4/2 process xen kẽ; 40 client; thời gian phản hồi PR; bản đồ bằng chứng; giao việc |
