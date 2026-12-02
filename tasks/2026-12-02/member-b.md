@@ -93,10 +93,12 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 | 8 | ADR 0004 về trạng thái rerun (AD-018) | `8cffb32` |
 | 9 | Runbook cho hai sự cố rerun (RE-018, BE-19) | `ed0cc2a` |
 | 10 | Ghi kết quả task hôm nay (G0) | commit này |
+| Follow-up | Sửa format của test race Idempotency-Key sau khi gate format phát hiện hai dòng trống cuối file | commit này |
 
 - Kiểm tra mục tiêu: `tests/contract/test_error_codes.py tests/unit/test_smoke_compose_failure.py tests/unit/test_idempotency_service.py` → **16 passed**; Ruff check → sạch; Ruff format check trên `app scripts tests` → **171 files already formatted**; OpenAPI drift → đạt; frontend `npm run typecheck` → đạt.
 - Integration PostgreSQL: `tests/integration/test_idempotency_payload_postgres.py tests/integration/test_rerun_in_progress_postgres.py` → **13 skipped** trong 14.16 giây, vì PostgreSQL không khả dụng. Docker daemon cũng không chạy nên chưa xác minh Compose smoke.
 - Lượt thử toàn bộ `tests/unit tests/contract` chưa đạt do môi trường: **226 passed, 16 skipped, 6 failed, 90 errors, 2 warnings**; pytest gặp `PermissionError` khi tạo/dọn thư mục tạm. Chưa có kết quả backend trên PostgreSQL với 0 skipped/xfail; G0 còn mở.
+- Sau mười task commit, gate Ruff format cuối phát hiện hai dòng trống thừa ở cuối test race Idempotency-Key; đã bỏ chúng trong commit follow-up này.
 
 ## Việc chung (không tính commit)
 

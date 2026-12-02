@@ -237,5 +237,3 @@ def test_concurrent_same_key_with_different_titles_returns_201_and_422(
     rejected = next(response for response in responses if response.status_code == 422)
     assert rejected.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
     assert _meetings(db_session) == 1
-
-
