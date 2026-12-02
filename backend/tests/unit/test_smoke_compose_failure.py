@@ -24,6 +24,7 @@ def mock_smoke_env():
     with (
         patch("scripts.smoke_compose.wait_for_api"),
         patch("scripts.smoke_compose.create_synthetic_user"),
+        patch("scripts.smoke_compose.check_api_worker_processes"),
         patch("httpx.Client") as mock_client_cls,
     ):
         mock_client = MagicMock()
@@ -138,3 +139,33 @@ def test_smoke_compose_searches_by_canary_title(mock_smoke_env):
             stderr="",
         )
         smoke_compose.run_smoke("http://localhost:8000", timeout_sec=5)
+
+
+def test_worker_process_check_accepts_the_configured_count(capsys):
+    with patch(
+        "scripts.smoke_compose.subprocess.run",
+        return_value=CompletedProcess(
+            args=["docker", "compose", "exec"],
+            returncode=0,
+            stdout='{"expected": 4, "actual": 4}\n',
+            stderr="",
+        ),
+    ):
+        smoke_compose.check_api_worker_processes()
+    assert "API workers: 4/4 process" in capsys.readouterr().out
+
+
+def test_worker_process_check_fails_when_the_count_differs():
+    with (
+        patch(
+            "scripts.smoke_compose.subprocess.run",
+            return_value=CompletedProcess(
+                args=["docker", "compose", "exec"],
+                returncode=0,
+                stdout='{"expected": 4, "actual": 3}\n',
+                stderr="",
+            ),
+        ),
+        pytest.raises(RuntimeError, match="API chạy 3 process"),
+    ):
+        smoke_compose.check_api_worker_processes()
