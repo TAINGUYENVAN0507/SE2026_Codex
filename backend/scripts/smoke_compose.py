@@ -90,14 +90,12 @@ def check_api_worker_processes() -> None:
     """Xác nhận số process con của API khớp cấu hình API_WORKERS trong container."""
     code = "\n".join(
         (
-            "import json, os, pathlib",
+            "import json, os",
+            "from pathlib import Path",
+            "from scripts.count_api_workers import count_api_workers",
             "expected = int(os.environ.get('API_WORKERS', '1'))",
-            "children = 0",
-            "for process in pathlib.Path('/proc').iterdir():",
-            "    if process.name.isdigit() and int(process.name) != 1:",
-            "        fields = (process / 'stat').read_text().split(') ', 1)[1].split()",
-            "        children += fields[0] != 'Z' and int(fields[1]) == 1",
-            "print(json.dumps({'expected': expected, 'actual': int(children)}))",
+            "actual = count_api_workers(Path('/proc'), expected)",
+            "print(json.dumps({'expected': expected, 'actual': actual}))",
         )
     )
     try:

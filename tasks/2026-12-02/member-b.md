@@ -100,6 +100,13 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 - Lượt thử toàn bộ `tests/unit tests/contract` chưa đạt do môi trường: **226 passed, 16 skipped, 6 failed, 90 errors, 2 warnings**; pytest gặp `PermissionError` khi tạo/dọn thư mục tạm. Chưa có kết quả backend trên PostgreSQL với 0 skipped/xfail; G0 còn mở.
 - Sau mười task commit, gate Ruff format cuối phát hiện hai dòng trống thừa ở cuối test race Idempotency-Key; đã bỏ chúng trong commit follow-up này.
 
+#### Sửa CI của PR #95
+
+- Job `compose-smoke` (`46896360077`, job `143513715003`) báo 5/4 process dù log Uvicorn xác nhận bốn server worker. Bộ đếm cũ tính cả process phụ `multiprocessing.resource_tracker`.
+- Tách bộ đếm vào `backend/scripts/count_api_workers.py`: chỉ đếm process `multiprocessing.spawn`/`spawn_main` còn sống thuộc supervisor; với một worker, kiểm tra Uvicorn tại PID 1.
+- Test hồi quy bốn worker kèm resource tracker, thiếu một worker và chế độ một worker; chạy cùng test smoke: **9 passed**, Ruff check và format của ba file đạt.
+- Hash commit sửa CI: commit này. Chờ lượt CI mới sau push xác nhận Compose thật.
+
 ## Việc chung (không tính commit)
 
 - **Review PR ngày 12-02 của A trong 18 giờ** kể từ lúc A mở, comment trên GitHub.
