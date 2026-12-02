@@ -1,0 +1,555 @@
+Các lượt tái hiện lỗi/kiểm tra chưa đạt và lần sửa harness; không tính thành gate đạt.
+
+## summary-active-red
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryRetryJob.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/SummaryRetryJob.test.tsx (3 tests | 1 failed) 266ms
+   × FE-12: 409 retry follows its job to succeeded even while summary reports failed 15ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/SummaryRetryJob.test.tsx > FE-12: 409 retry follows its job to succeeded even while summary reports failed
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <button>
+  Tạo lại tóm tắt
+</button> instead
+ ❯ src/features/meetings/SummaryRetryJob.test.tsx:127:13
+    125|       expect(
+    126|         screen.queryByRole('button', { name: 'Tạo lại tóm tắt' }),
+    127|       ).not.toBeInTheDocument()
+       |             ^
+    128|       expect(screen.getByLabelText('Đang tạo tóm tắt…')).toBeVisible()
+    129|       expect(posts).toBe(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  14:47:16
+   Duration  27.42s (environment 65%, setup 16%, import 16%, transform 2%, tests 1%)
+
+
+EXIT=1
+
+## summary-active-green
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryRetryJob.test.tsx src/features/meetings/PartialSummaryRetry.test.tsx src/features/meetings/RetryDoubleClick.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  5 passed (5)
+   Start at  14:48:13
+   Duration  3.72s (environment 46%, import 34%, tests 9%, setup 8%, transform 3%)
+
+
+EXIT=0
+
+## summary-read-red
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryJobReadError.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/SummaryJobReadError.test.tsx (3 tests | 3 failed) 175ms
+   × FE-12/20: job read missing releases a permanent error but retries a transient one 136ms
+   × FE-12/20: job read busy releases a permanent error but retries a transient one 24ms
+   × FE-12/20: job read network releases a permanent error but retries a transient one 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/SummaryJobReadError.test.tsx > FE-12/20: job read missing releases a permanent error but retries a transient one
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <div
+  aria-busy="true"
+  aria-label="Đang tạo tóm tắt…"
+  class="loading-skeleton loading-summary"
+  role="status"
+>
+  <span
+    class="sr-only"
+  >
+    Đang tạo tóm tắt…
+  </span>
+  <div
+    aria-hidden="true"
+  >
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+  </div>
+</div> instead
+ ❯ src/features/meetings/SummaryJobReadError.test.tsx:96:13
+     94|       expect(
+     95|         screen.queryByLabelText('Đang tạo tóm tắt…'),
+     96|       ).not.toBeInTheDocument()
+       |             ^
+     97|       expect(screen.getByRole('alert')).toHaveTextContent(
+     98|         'Không thể tiếp tục theo dõi lượt xử lý này',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/features/meetings/SummaryJobReadError.test.tsx > FE-12/20: job read busy releases a permanent error but retries a transient one
+ FAIL  src/features/meetings/SummaryJobReadError.test.tsx > FE-12/20: job read network releases a permanent error but retries a transient one
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <p
+  role="status"
+>
+  Chưa đọc được tiến độ tạo tóm tắt.
+
+  <button>
+    Đọc lại tiến độ
+  </button>
+</p> instead
+ ❯ src/features/meetings/SummaryJobReadError.test.tsx:110:13
+    108|       expect(
+    109|         screen.queryByText(/Chưa đọc được tiến độ/),
+    110|       ).not.toBeInTheDocument()
+       |             ^
+    111|       expect(reads).toBe(1)
+    112|       await advance(kind === 'network' ? 4000 : 1000)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  14:49:28
+   Duration  1.59s (environment 58%, import 15%, tests 12%, setup 12%, transform 3%)
+
+
+EXIT=1
+
+## summary-read-green
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryJobReadError.test.tsx src/features/meetings/SummaryRetryJob.test.tsx src/features/meetings/BusyEdits.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/SummaryJobReadError.test.tsx (3 tests | 1 failed) 257ms
+   × FE-12/20: job read missing releases a permanent error but retries a transient one 173ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/SummaryJobReadError.test.tsx > FE-12/20: job read missing releases a permanent error but retries a transient one
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <div
+  aria-busy="true"
+  aria-label="Đang tạo tóm tắt…"
+  class="loading-skeleton loading-summary"
+  role="status"
+>
+  <span
+    class="sr-only"
+  >
+    Đang tạo tóm tắt…
+  </span>
+  <div
+    aria-hidden="true"
+  >
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+    <div
+      class="skeleton-block"
+    >
+      <i
+        class="skeleton-bar short"
+      />
+      <i
+        class="skeleton-bar"
+      />
+      <i
+        class="skeleton-bar medium"
+      />
+    </div>
+  </div>
+</div> instead
+ ❯ src/features/meetings/SummaryJobReadError.test.tsx:96:13
+     94|       expect(
+     95|         screen.queryByLabelText('Đang tạo tóm tắt…'),
+     96|       ).not.toBeInTheDocument()
+       |             ^
+     97|       expect(screen.getByRole('alert')).toHaveTextContent(
+     98|         'Không thể tiếp tục theo dõi lượt xử lý này',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 14 passed (15)
+   Start at  14:50:09
+   Duration  4.00s (environment 41%, tests 30%, import 16%, setup 8%, transform 5%)
+
+
+EXIT=1
+
+## summary-read-settled
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/SummaryJobReadError.test.tsx src/features/meetings/SummaryRetryJob.test.tsx src/features/meetings/BusyEdits.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  15 passed (15)
+   Start at  14:50:36
+   Duration  3.45s (environment 44%, tests 33%, import 12%, setup 8%, transform 3%)
+
+
+EXIT=0
+
+## task2-lint
+$ npm.cmd run lint
+
+> vietnamese-meeting-minutes-frontend@0.0.0 lint
+> eslint . && oxlint .
+
+
+D:\Project\CNPM\SE2026_Codex\frontend\src\features\meetings\RemoteSummary.tsx
+  77:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+D:\Project\CNPM\SE2026_Codex\frontend\src\features\meetings\RemoteSummary.tsx:77:7
+  75 |     refreshedJob.current = retryJobId
+  76 |     if (permanentJobError)
+> 77 |       setError(
+     |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  78 |         'Không thể tiếp tục theo dõi lượt xử lý này. Đã đọc lại tóm tắt hiện tại.',
+  79 |       )
+  80 |     // Chỉ đọc kết quả một lần khi chính job vừa tạo kết thúc  react-hooks/set-state-in-effect
+
+✖ 1 problem (1 error, 0 warnings)
+
+
+EXIT=1
+
+## task2-lint-fixed
+$ npm.cmd run lint
+
+> vietnamese-meeting-minutes-frontend@0.0.0 lint
+> eslint . && oxlint .
+
+
+EXIT=0
+
+## rerun-refresh-red
+$ node node_modules/vitest/vitest.mjs run src/pages/RerunRefresh.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/pages/RerunRefresh.test.tsx (2 tests | 1 failed) 255ms
+   × FE-20: a ready page follows active rerun=true and reads new results once 197ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/RerunRefresh.test.tsx > FE-20: a ready page follows active rerun=true and reads new results once
+AssertionError: expected 1 to be greater than 1
+ ❯ src/pages/RerunRefresh.test.tsx:115:28
+    113|     await advance(2100)
+    114|     if (active) {
+    115|       expect(meetingReads).toBeGreaterThan(initialReads)
+       |                            ^
+    116|       ended = true
+    117|       await advance(2100)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  14:52:36
+   Duration  2.97s (environment 36%, import 30%, transform 18%, tests 9%, setup 6%)
+
+
+EXIT=1
+
+## rerun-refresh-green
+$ node node_modules/vitest/vitest.mjs run src/pages/RerunRefresh.test.tsx src/features/meetings/SummaryRetryJob.test.tsx src/features/meetings/SummaryJobReadError.test.tsx src/pages/PageStates.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  4 passed (4)
+      Tests  19 passed (19)
+   Start at  14:53:45
+   Duration  4.13s (environment 45%, tests 25%, import 14%, setup 9%, transform 6%)
+
+
+EXIT=0
+
+## replaced-transcript-red
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/ReplacedTranscript.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+ ❯ src/features/meetings/ReplacedTranscript.test.tsx (3 tests | 3 failed) 522ms
+   × FE-16/20: a replaced text keeps typed text and offers a transcript reload 295ms
+   × FE-16/20: a replaced assignment keeps typed text and offers a transcript reload 112ms
+   × FE-16/20: a replaced name keeps typed text and offers a transcript reload 113ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/meetings/ReplacedTranscript.test.tsx > FE-16/20: a replaced text keeps typed text and offers a transcript reload
+ FAIL  src/features/meetings/ReplacedTranscript.test.tsx > FE-16/20: a replaced assignment keeps typed text and offers a transcript reload
+ FAIL  src/features/meetings/ReplacedTranscript.test.tsx > FE-16/20: a replaced name keeps typed text and offers a transcript reload
+Error: expect(element).toHaveTextContent()
+
+Expected element to have text content:
+  Transcript đã được xử lý lại
+Received:
+  Không tìm thấy dữ liệu yêu cầu.
+ ❯ src/features/meetings/ReplacedTranscript.test.tsx:119:46
+    117|         }),
+    118|       )
+    119|     expect(await screen.findByRole('alert')).toHaveTextContent(
+       |                                              ^
+    120|       'Transcript đã được xử lý lại',
+    121|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  14:55:02
+   Duration  2.63s (environment 55%, tests 21%, import 12%, setup 9%, transform 3%)
+
+
+EXIT=1
+
+## replaced-transcript-green
+$ node node_modules/vitest/vitest.mjs run src/features/meetings/ReplacedTranscript.test.tsx src/features/meetings/SegmentEditing.test.tsx src/features/meetings/RenameSpeaker.test.tsx src/features/meetings/ActiveJobEdits.test.tsx src/pages/RerunRefresh.test.tsx
+
+ RUN  v5.0.5 D:/Project/CNPM/SE2026_Codex/frontend
+
+
+ Test Files  5 passed (5)
+      Tests  19 passed (19)
+   Start at  14:56:01
+   Duration  5.50s (tests 38%, environment 36%, import 11%, setup 10%, transform 5%)
+
+Environment  jsdom was created 5 times · 5.97s total, 36% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+EXIT=0
+
+## rerun-red
+{
+  "mode": "rerun-red",
+  "head": "1a60a48ed57f349730b09a81b7403370d3c14192",
+  "exit_code": 1,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-02T07:59:49.422287+00:00",
+  "rerun-edit-refused-result": {
+    "scenario": "slow",
+    "rerunAccepted": 202,
+    "editRefused": 409,
+    "draftKept": true,
+    "newSegmentVisible": false,
+    "oldDraftKeptAfterRerun": false,
+    "navigations": 0,
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "retries": 0,
+    "apiInterception": false,
+    "syntheticOnly": true,
+    "pageErrors": []
+  }
+}
+
+## upload
+{
+  "mode": "upload",
+  "head": "b7fa9d314022a0a70344c33facd90b2ca7adf6ee",
+  "exit_code": 1,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-02T08:03:56.464077+00:00",
+  "upload-reused-key-result": {
+    "firstUpload": 201,
+    "reusedStatus": 422,
+    "retryStatus": 0,
+    "uiPosts": 1,
+    "uiKeyRotated": false,
+    "fileKept": false,
+    "totalMeetings": 0,
+    "cleanedMeetings": 1,
+    "cleanedUser": true,
+    "retries": 0,
+    "headerOnlyInterception": true,
+    "syntheticOnly": true,
+    "pageErrors": []
+  }
+}
+
+## a11y
+{
+  "mode": "a11y",
+  "head": "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+  "exit_code": 1,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-02T08:07:35.684583+00:00",
+  "rerun-states-accessibility-result": {
+    "responseInterception": true,
+    "syntheticOnly": true,
+    "states": [
+      {
+        "state": "summary-following-job",
+        "width": 1280,
+        "seriousCritical": 0
+      },
+      {
+        "state": "edit-refused-active-job",
+        "width": 1280,
+        "seriousCritical": 1
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "retries": 0
+  }
+}
+
+## a11y-refresh-red
+{
+  "mode": "a11y-refresh-red",
+  "head": "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+  "exit_code": 1,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-02T08:10:02.309296+00:00",
+  "rerun-states-accessibility-result": {
+    "responseInterception": true,
+    "reloadFailureKeepsDraft": false,
+    "syntheticOnly": true,
+    "states": [
+      {
+        "state": "summary-following-job",
+        "width": 1280,
+        "seriousCritical": 0
+      },
+      {
+        "state": "edit-refused-active-job",
+        "width": 1280,
+        "seriousCritical": 0
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "retries": 0
+  }
+}
+
+E2E rerun đỏ: PATCH 409 giữ nháp nhưng id đoạn mới không hiện; thêm callback đọc meeting khi gặp JOB_ALREADY_ACTIVE, sau đó xanh.
+Upload lần đầu lỗi assertion native input đã reset, không phải mất file trong state; kiểm card tên và bytes POST rồi xanh.
+Axe đầu lỗi tương phản editor-footer; lượt tiếp lỗi reload làm unmount editor; cuối 3 trạng thái xanh. Log E2E đầy đủ/trace nằm local ngoài Git; JSON public chỉ số đếm/trạng thái.
+
+## final-format
+$ npm.cmd run format:check
+
+> vietnamese-meeting-minutes-frontend@0.0.0 format:check
+> prettier --check .
+
+Checking formatting...
+[warn] src/features/meetings/SummaryJobReadError.test.tsx
+[warn] src/pages/MeetingDetailPage.tsx
+[warn] Code style issues found in 2 files. Run Prettier with --write to fix.
+
+EXIT=1

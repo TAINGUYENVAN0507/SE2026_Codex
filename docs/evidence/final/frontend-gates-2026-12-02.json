@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-02",
+  "base_main": "48a5980ecc191d8b0b58f04d6aa25ded7e62ae48",
+  "head_before_documentation": "6fe58252bdc1e3c29968ed760b8b377ed8be3ffe",
+  "implementation_commits": [
+    "1f5d062596bd3ea4bde34669e5ee28882807eb71",
+    "1e39db76f3a06373db432274a4f02c61ea3247cb",
+    "c20e7a5edca2968c66a2d5619c51b236d3889925",
+    "1a60a48ed57f349730b09a81b7403370d3c14192",
+    "b7fa9d314022a0a70344c33facd90b2ca7adf6ee",
+    "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+    "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+    "efb6a0f2decb2cc9c30d6f4cdaafc3825ff67459",
+    "6fe58252bdc1e3c29968ed760b8b377ed8be3ffe"
+  ],
+  "checks": [
+    {
+      "head": "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 12.24,
+      "finished_at_utc": "2026-12-02T08:13:36.936495+00:00"
+    },
+    {
+      "head": "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 13.83,
+      "finished_at_utc": "2026-12-02T08:13:51.046524+00:00"
+    },
+    {
+      "head": "6fe58252bdc1e3c29968ed760b8b377ed8be3ffe",
+      "command": [
+        "npm.cmd",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 43.37,
+      "finished_at_utc": "2026-12-02T08:15:29.010012+00:00"
+    },
+    {
+      "head": "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 64.94,
+      "finished_at_utc": "2026-12-02T08:13:53.572268+00:00"
+    },
+    {
+      "head": "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.92,
+      "finished_at_utc": "2026-12-02T08:13:58.212926+00:00"
+    },
+    {
+      "head": "cecb52442c1e3f331a6edf0588e751d54a8ec376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.89,
+      "finished_at_utc": "2026-12-02T08:14:05.205317+00:00"
+    },
+    {
+      "head": "6fe58252bdc1e3c29968ed760b8b377ed8be3ffe",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 2.43,
+      "finished_at_utc": "2026-12-02T08:17:57.826705+00:00"
+    }
+  ],
+  "tests": {
+    "passed": 401,
+    "files": 65,
+    "failed": 0,
+    "skipped": 0
+  },
+  "coverage": {
+    "lines": {
+      "total": 1546,
+      "covered": 1376,
+      "skipped": 0,
+      "pct": 89
+    },
+    "statements": {
+      "total": 1720,
+      "covered": 1494,
+      "skipped": 0,
+      "pct": 86.86
+    },
+    "functions": {
+      "total": 529,
+      "covered": 440,
+      "skipped": 0,
+      "pct": 83.17
+    },
+    "branches": {
+      "total": 1659,
+      "covered": 1409,
+      "skipped": 0,
+      "pct": 84.93
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "coverage_thresholds": {
+    "lines": 88,
+    "branches": 83
+  },
+  "api_schema_drift": false,
+  "checks_ran_with_working_tree_changes": true,
+  "note": "Gate và E2E chạy trên working tree trước commit tương ứng; Git blob manifest ghi source cuối đã chuẩn hóa EOL. Sau các gate chỉ cập nhật tài liệu/README và chuẩn hóa chú thích UTF-8, không đổi hành vi. Không gán số đo local thành CI. Lượt format cuối đầu tiên phát hiện EOL hai file, chạy Prettier lại đạt; git diff chuẩn hóa không đổi source.",
+  "e2e_evidence": "frontend-e2e-2026-12-02.json",
+  "cross_review": {
+    "status": "waiting_for_new_member_b_pr",
+    "open_pr_count": 0,
+    "checked_at_utc": "2026-12-02T08:16:05.086998+00:00",
+    "posted_review": false
+  },
+  "publication": {
+    "pushed": false,
+    "pr_opened": false,
+    "ci_verified": false
+  },
+  "cleanup": {
+    "qa_ports_not_listening": [
+      14173,
+      18000
+    ],
+    "owned_qa_containers_remaining": 0,
+    "development_appdata_unchanged_during_every_run": true
+  },
+  "format_first_attempt": {
+    "head": "6fe58252bdc1e3c29968ed760b8b377ed8be3ffe",
+    "command": [
+      "npm.cmd",
+      "run",
+      "format:check"
+    ],
+    "cwd": "frontend",
+    "exit_code": 1,
+    "duration_sec": 2.82,
+    "finished_at_utc": "2026-12-02T08:17:27.883818+00:00"
+  },
+  "recorded_at_utc": "2026-12-02T08:19:33.564100+00:00",
+  "git_blob_manifest": {
+    "contracts/openapi.json": "bafe3f198b3030da5f9bce451d381839f789ced9",
+    "frontend/README.md": "f4ae8900bec2303c6188e5b6c93bf915d0fe1c9f",
+    "frontend/e2e/flows/rerun-edit-refused.spec.ts": "6cbd1316b17617950ef262063e03e1b2245ffc1e",
+    "frontend/e2e/flows/rerun-states-accessibility.spec.ts": "303233bfbc4e3bcff02a55673c9e0f93db914524",
+    "frontend/e2e/flows/summary-retry-success.spec.ts": "5c08a738193db0bf63f2f47c88cdc81c2a513038",
+    "frontend/e2e/flows/upload-reused-key.spec.ts": "d5cd9649d677abdc9c7c87073fe49b0d223f1a80",
+    "frontend/playwright.config.ts": "cdb147fd0aae70583abd277bc77c400e96c15336",
+    "frontend/src/features/meetings/RemoteSummary.tsx": "43672b7d9d043d64ef256f1ef55e4ecab24b9857",
+    "frontend/src/features/meetings/ReplacedTranscript.test.tsx": "6826c87ff595da136ef4a65c35352fac9d21871a",
+    "frontend/src/features/meetings/SummaryJobReadError.test.tsx": "19c247a4d2a6f2271c05a9db4470922e8f0fc618",
+    "frontend/src/features/meetings/SummaryRetryJob.test.tsx": "c108e4d61d60bf390fb3cb2994ac39c34a2fc7a7",
+    "frontend/src/features/meetings/Transcript.tsx": "8c9a86c74139e492b8ee77623eccb719fbf5c8a7",
+    "frontend/src/features/meetings/refreshJobResults.ts": "ecc1557f6d2130d338fac420ab1399b2d8cd398f",
+    "frontend/src/index.css": "84af0f73c6d594f98bb7e1f7bf8eedf2e6d839e6",
+    "frontend/src/pages/MeetingDetailPage.tsx": "501efe1b9e9ae1eb3666e3cfdbf7d61e44b136ed",
+    "frontend/src/pages/RerunRefresh.test.tsx": "40b414b22922ecfef68943b7c4ced98bd80b7f9a",
+    "frontend/vite.config.ts": "b954b3648946ff617ae08e74f651a2425b17a5f0",
+    "pipeline/meeting_pipeline/fake/stages.py": "bb80fd200c287a66b995973793bf615a025f2418"
+  }
+}
