@@ -62,7 +62,7 @@ Commit của C trong các đợt này ghi thêm mã bài, ví dụ `(BE-17, VT-0
 
 ## Yêu cầu repo phải đáp ứng
 
-Hiện trạng đọc từ `main` tại `70b527a` ngày 2026-11-25 (từ 11-12 chỉ sửa lỗi; sau hạn nộp 11-14, chỉ sửa lỗi, thêm test và bằng chứng). ✓ đã có · ◐ một phần · ✗ chưa có. Số đo tải: một máy, pipeline fake; chi tiết và giới hạn ở [`docs/evidence/README.md`](../docs/evidence/README.md). Bảng theo code ngày 11-06 (`53f753b`) đã thay bằng bảng này; lịch sử xem git.
+Hiện trạng đọc từ `main` tại `abe90c8` ngày 2026-12-02, sau #90 và #92 (từ 11-12 chỉ sửa lỗi; sau hạn nộp 11-14, chỉ sửa lỗi, thêm test và bằng chứng). Bảng ngày 11-25 (`70b527a`) đã thay bằng bảng này. ✓ đã có · ◐ một phần · ✗ chưa có. Số đo tải: một máy, pipeline fake; chi tiết và giới hạn ở [`docs/evidence/README.md`](../docs/evidence/README.md). Bảng theo code ngày 11-06 (`53f753b`) đã thay bằng bảng này; lịch sử xem git.
 
 ### RE-018
 
@@ -77,36 +77,36 @@ Hiện trạng đọc từ `main` tại `70b527a` ngày 2026-11-25 (từ 11-12 c
 | Runbook truy nguyên nhân, có thời gian đo thật | ✓ Diễn tập 2 sự cố trên Compose đo thời gian thật tại `docs/backend/runbook-drill-2026-11-10.md`, bổ sung runbook `docs/backend/BE-19.md` | BE-19 | B | 5 |
 | Lưu 14 ngày chạy thật | ✓ Worker gọi `run_retention_cleanup`; `backend/tests/api/test_retention.py`; test giữ tài liệu khớp cấu hình | BE-14 | B, C | 1, 4 |
 | 239 người dùng đồng thời | Xem bảng tải bên dưới | AI-19 | C | 3–5 |
-| Phản hồi change request trong 20 giờ | ◐ `docs/evidence/pr-response-times.md` (sinh lại 11-25): từ 11-06, 15/44 PR có phản hồi của người khác, 11/15 trong 20 giờ; 29 PR merge khi chưa có phản hồi. Đợt 14: B review #74 sau 12,4 giờ, A review #75 sau 0,5 giờ. Đợt 13: B chưa mở PR; #72 chỉ có review của C. Đợt 12: B approve #69 sau 8,0 giờ; A review #70 sau 63,3 giờ (quá hạn, finding đúng). Đợt 11: B review #66 sau 31,4 giờ (quá hạn); A không review #67. Review chéo Đợt 9: A review #61 sau 4,4 giờ; B review #64 sau khoảng 1 giờ; B không review #60 (phản hồi đầu tiên là của C sau 20,2 giờ). #56, #57 chờ 44 giờ | | A, B, C | 9, 10 |
+| Phản hồi change request trong 20 giờ | ◐ `docs/evidence/pr-response-times.md` (sinh lại 12-02): từ 11-06, phần lớn PR của A và B chỉ có phản hồi của nhóm trưởng; tỉ lệ đúng hạn ghi trong file. Từ Đợt 15 đến Đợt 21: review chéo có ở #77 (B, 2,7 giờ), #86 (A, 3,1 giờ); #89 chỉ được nhóm trưởng phản hồi sau 20,3 giờ (quá hạn). Lịch sử trước 11-25: Đợt 14: B review #74 sau 12,4 giờ, A review #75 sau 0,5 giờ. Đợt 13: B chưa mở PR; #72 chỉ có review của C. Đợt 12: B approve #69 sau 8,0 giờ; A review #70 sau 63,3 giờ (quá hạn, finding đúng). Đợt 11: B review #66 sau 31,4 giờ (quá hạn); A không review #67. Review chéo Đợt 9: A review #61 sau 4,4 giờ; B review #64 sau khoảng 1 giờ; B không review #60 (phản hồi đầu tiên là của C sau 20,2 giờ). #56, #57 chờ 44 giờ | | A, B, C | 9, 10 |
 
 ### AD-018
 
 | Yêu cầu | Hiện trạng | Việc | Owner | Đợt |
 |---|---|---|---|---|
-| Xóa khỏi mọi nơi lưu | ✓ `backend/app/services/erasure/`; `test_delete_meeting.py` (SQLite); canary: `idempotency_keys` không còn tiêu đề; 11-13: `tests/integration/test_erasure_postgres.py` trên Postgres đã migrate, bảng nơi lưu → test ở `docs/evidence/ad-018/README.md`. Log Docker chưa có test | BE-18 | B | 1 |
+| Xóa khỏi mọi nơi lưu | ✓ `backend/app/services/erasure/`; `test_delete_meeting.py` (SQLite); canary: `idempotency_keys` không còn tiêu đề; 11-13: `tests/integration/test_erasure_postgres.py` trên Postgres đã migrate, bảng nơi lưu → test ở `docs/evidence/ad-018/README.md`. Log container `api`, `worker`: `backend/scripts/smoke_compose.py` kiểm không chứa tiêu đề canary (CI `compose-smoke`). Xóa cuộc họp hủy job đang chạy | BE-18 | B | 1 |
 | Xóa được cả tài khoản | ✓ `DELETE /auth/me` và giao diện xóa tài khoản (#42) | BE-18 | B, A | 2 |
 | Log không giữ dữ liệu cá nhân | ✓ từ 11-16: canary ở API, worker, pipeline; uvicorn `--no-access-log` có test server thật (#61); nginx không ghi query string (#64, kiểm bằng CI). Dưới 247 client: 0 dòng log có query string. Trước 11-16 log container từng ghi query string | BE-18, BE-19, AI-18, FE-19 | A, B, C | 1, 3, 10 |
 | Adapter cho bên thứ ba | ✓ `engines/`, `llm/` có interface và bản fake | | C | |
 | Có cơ chế cưỡng chế boundary | ✓ Test AST, `docs/pipeline/AI-17.md` | AI-17 | C | 1 |
-| Tách controller quá lớn | ✓ 100% controller trong `app/api/v1/` $\le 500$ dòng (`meetings.py` 455 dòng, `action_items.py` 452 dòng); upload tách sang service; test kiến trúc `test_controller_limits.py` giữ chốt | BE-12 | B | 2–5 |
-| ADR | ✓ `docs/adr/0001-asr.md`, `0002-adapter-boundary-and-erasure.md`, `0003-controller-size-limit-and-layer-boundary.md` | | C, B | 3, 5 |
+| Tách controller quá lớn | ✓ 100% controller trong `app/api/v1/` $\le 500$ dòng (12-02: `action_items.py` 452, `meetings.py` 363, `jobs.py` 341 dòng); upload tách sang service; test kiến trúc `test_controller_limits.py` giữ chốt | BE-12 | B | 2–5 |
+| ADR | ✓ `docs/adr/0001-asr.md`, `0002-adapter-boundary-and-erasure.md`, `0003-controller-size-limit-and-layer-boundary.md`. ADR 0004 (trạng thái cuộc họp khi chạy lại) giao B ngày 12-02 | | C, B | 3, 5, 21 |
 | 247 đồng thời, p95 ≤ 2,0 s | Xem bảng tải bên dưới | AI-19, BE-12 | B, C | 3–5 |
 | Lưu dữ liệu vận hành 28 ngày | ✓ `OPERATIONAL_RETENTION_DAYS=28`, `backend/tests/api/test_retention.py` | BE-14 | B | 1 |
-| Phản hồi trong 18 giờ | ◐ Như dòng 20 giờ ở RE-018: 6/8 PR có phản hồi là trong 18 giờ; #44 sau 22,0 giờ, #60 sau 20,2 giờ; #56, #57 chờ 44 giờ | | A, B, C | 9, 10 |
+| Phản hồi trong 18 giờ | ◐ Như dòng 20 giờ ở RE-018; số mới nhất trong `docs/evidence/pr-response-times.md`. Lịch sử: 6/8 PR có phản hồi là trong 18 giờ; #44 sau 22,0 giờ, #60 sau 20,2 giờ; #56, #57 chờ 44 giờ | | A, B, C | 9, 10 |
 
 ### VT-018
 
 | Yêu cầu | Hiện trạng | Việc | Owner | Đợt |
 |---|---|---|---|---|
 | Job chạy nền, poll trạng thái | ✓ `POST /meetings`, `GET /jobs/{id}`, poll 2 s | | | |
-| Retry không tạo bản ghi trùng | ✓ PR #35 (merge 11-07, không có review trên GitHub) | BE-17 | C | 1 |
+| Retry không tạo bản ghi trùng | ✓ PR #35 (merge 11-07, không có review trên GitHub). Từ #90: cùng `Idempotency-Key` với nội dung khác trả 422 `IDEMPOTENCY_KEY_REUSED`. Còn mở (C, 12-02): upload không tiêu đề bỏ qua tên file trong dấu (`xfail`, giao B) | BE-17, BE-05 | C, B | 1, 19, 21 |
 | Tiến độ không tụt | ✓ PR #35 | BE-17 | C | 1 |
 | Có thời gian bắt đầu và kết thúc | ✓ PR #35; giao diện hiện thời gian đã chạy | BE-17, FE-20 | C, A | 1 |
 | Giao diện hiện tiến độ | ✓ PR #34 | FE-20 | A | 1 |
 | Test pairwise | ✓ `docs/evidence/vt-018/pairwise.md` | | C | 2 |
-| Mutation `>` thành `>=` có test bắt được | ✓ `docs/evidence/vt-018/mutation.md` | | C | 2 |
+| Mutation `>` thành `>=` có test bắt được | ✓ `docs/evidence/vt-018/mutation.md`; chạy lại 12-02 trên `abe90c8`: cả hai mutant và ma trận 24/24 vẫn bị giết (`docs/evidence/vt-018/mutation-2026-12-02/README.md`) | | C | 2, 21 |
 | AI sinh test, xóa hoặc sửa ≥ 2 test yếu | ✓ `docs/evidence/vt-018/ai-tests/`: sửa 4, xóa 5, thêm 1; mutant bị giết 18/24 → 24/24 (sau review, không độc lập) | | C | 7 |
-| Coverage, flaky | ✓ `docs/evidence/vt-018/README.md`; #46: 5 test upload từng đỏ trên máy có ffprobe, xanh trên CI, nay ra cùng kết quả ở mọi máy | | C | 2, 5 |
+| Coverage, flaky | ✓ `docs/evidence/vt-018/README.md`; 12-02: backend 90 %, pipeline 94 %, module retry không đổi; #46: 5 test upload từng đỏ trên máy có ffprobe, xanh trên CI, nay ra cùng kết quả ở mọi máy | | C | 2, 5 |
 | Bằng chứng đọc được trên GitHub | ✓ 11-15: `backend/tests/unit/test_docs_utf8.py` chặn file UTF-16 trong `docs/`, `tasks/` (đã gặp ở #54, #56) | | C | 9 |
 | Tải 40 đồng thời, p95 ≤ 1.5 s | Xem bảng tải bên dưới | AI-19 | C | 2–5 |
 | README chạy test của bài | ✓ `docs/evidence/vt-018/README.md` | | C | 2 |
