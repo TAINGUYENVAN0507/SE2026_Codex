@@ -20,8 +20,8 @@
 | 6 | [x] 247 client: 4 process (mặc định mới của Compose) và 2 process xen kẽ ABBA ABBA, 8 lượt | `test(backend): 247 clients on the new Compose default of 4 API processes interleaved with 2 processes after #90, 4/4 and faster in every pair (AD-018)` | `017d317` |
 | 7 | [x] 40 client có tìm kiếm, 6 lượt | `test(backend): 40 clients with search on main after #90 and #92, 6/6 and 116/118 over 16 days (VT-018)` | `1cec895` |
 | 8 | [x] Bản đồ bằng chứng | `docs(evidence): evidence map after #90 and #92, Compose 4-process load, mutation rerun and coverage (RE-018, AD-018, VT-018)` | `7097758` |
-| 9 | [ ] ROADMAP (kết quả Đợt 20, Đợt 21); giao việc 12-02 cho A, B, C | `docs(tasks): roadmap results of round 20 and assign 2026-12-02, 10 commits each (RE-018, AD-018, VT-018)` | _chưa_ |
-| 10 | [ ] Tick, hash | `docs(tasks): record 2026-12-02 member C results (G0)` | _chưa_ |
+| 9 | [x] ROADMAP (kết quả Đợt 20, Đợt 21); giao việc 12-02 cho A, B, C | `docs(tasks): roadmap results of round 20 and assign 2026-12-02, 10 commits each (RE-018, AD-018, VT-018)` | `85d7a90` |
+| 10 | [x] Tick, hash | `docs(tasks): record 2026-12-02 member C results (G0)` | commit này |
 
 ## Kết quả và điều còn mở
 
@@ -41,6 +41,8 @@
   4 process nhanh hơn ở cả 4 cặp, trung bình 0,50 s. Đo bằng lệnh uvicorn giống Compose, không trong container thật.
 - **40 client:** 6/6 (0,38 đến 0,65 s). Gộp 16 ngày: 116/118.
 - **Phản hồi PR:** 26/61 có phản hồi của người khác; 17/26 trong 18 giờ, 19/26 trong 20 giờ.
+- **Backend (PostgreSQL 16, nhánh `tainguyen` sau commit 1, lượt đo coverage):** **612 passed, 0 skipped, 3 xfailed** (3 ca giao B hôm nay), không có warning trong tóm tắt pytest. Các commit sau chỉ thêm tài liệu và bằng chứng; test tài liệu (`test_docs_utf8.py`, `test_retention_docs_match_config.py`) 11 passed, Ruff sạch.
+- **Pipeline:** 318 passed.
 - **Postgres riêng của máy đo:** thư mục tạm lại bị xóa; C tạo lại cluster và chạy `pg_ctl` tách khỏi shell.
 - **Còn mở:**
   - Hai lượt 40 client trên 1,5 s (11-12, 11-26) và 16 lượt 247 client ngày 11-30 chưa rõ nguyên nhân.
