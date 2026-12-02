@@ -11,7 +11,7 @@ _____ test_concurrent_same_key_with_different_titles_returns_201_and_422 ______
 tests\integration\test_idempotency_payload_postgres.py:236: in test_concurrent_same_key_with_different_titles_returns_201_and_422
     assert sorted(response.status_code for response in responses) == [201, 422]
 E   assert [201, 409] == [201, 422]
-E     
+E
 E     At index 1 diff: 409 != 422
 E     Use -v to get more diff
 =========================== short test summary info ===========================

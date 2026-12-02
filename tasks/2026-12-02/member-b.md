@@ -117,7 +117,7 @@ Log ghi **UTF-8**: `uv run pytest ... 2>&1 | Out-File -Encoding utf8 <file>`.
 - Lượt integration cuối: **15 passed trong 43.35 giây, 0 skipped, 0 xfailed, 0 warning** trên database riêng, chạy tuần tự. Hai ca đo mới được giữ trong test để chạy lại. Đã tick thêm 3, 4, 9 theo bằng chứng này.
 - Lịch sử gồm mười task commit và các commit follow-up sửa format/CI/tài liệu; không đạt yêu cầu đúng mười commit. Không viết lại lịch sử đã push.
 - Commit cập nhật checklist và bằng chứng CI: `5326178`.
-- Commit bổ sung phép đo runbook và log hồi quy đỏ/xanh: commit này.
+- Commit bổ sung phép đo runbook và log hồi quy đỏ/xanh: `ddb7367`.
 
 ## Việc chung (không tính commit)
 
