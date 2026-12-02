@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../api/errors'
 import {
   getMeeting,
+  getTranscript,
   patchMeeting,
   type MeetingDetail,
   type TranscriptData,
@@ -191,10 +192,9 @@ function RemoteMeetingContent({
         })
       }}
       onReloadTranscript={async () => {
-        await queryClient.refetchQueries(
-          { queryKey: ['transcript', meeting.id], exact: true },
-          { throwOnError: true },
-        )
+        // Chỉ thay snapshot khi đọc thành công; lỗi không được unmount editor cũ.
+        const current = await getTranscript(meeting.id)
+        queryClient.setQueryData(['transcript', meeting.id], current)
       }}
       jobId={jobId}
       audioInfo={audioInfo}

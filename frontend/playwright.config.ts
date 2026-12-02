@@ -20,6 +20,7 @@ const cases: Record<string, string[]> = {
     'flows/export-evidence.spec.ts',
     'flows/settings.spec.ts',
     'flows/accessibility.spec.ts',
+    'flows/rerun-states-accessibility.spec.ts',
     'flows/delete-account.spec.ts',
     'flows/retention.spec.ts',
     'flows/missing-audio.spec.ts',

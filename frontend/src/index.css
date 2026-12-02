@@ -1200,7 +1200,7 @@ input[type='checkbox'] {
 }
 .editor-footer > span {
   font-size: 9px;
-  color: #969eaa;
+  color: var(--muted);
 }
 .editor-footer > div {
   display: flex;
