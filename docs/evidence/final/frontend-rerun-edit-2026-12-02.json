@@ -1,0 +1,66 @@
+{
+  "rerun-red": {
+    "mode": "rerun-red",
+    "head": "1a60a48ed57f349730b09a81b7403370d3c14192",
+    "exit_code": 1,
+    "scenario": "slow",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-02T07:59:49.422287+00:00",
+    "rerun-edit-refused-result": {
+      "scenario": "slow",
+      "rerunAccepted": 202,
+      "editRefused": 409,
+      "draftKept": true,
+      "newSegmentVisible": false,
+      "oldDraftKeptAfterRerun": false,
+      "navigations": 0,
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0,
+      "apiInterception": false,
+      "syntheticOnly": true,
+      "pageErrors": []
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  },
+  "rerun-green": {
+    "mode": "rerun-green",
+    "head": "1a60a48ed57f349730b09a81b7403370d3c14192",
+    "exit_code": 0,
+    "scenario": "slow",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-02T08:01:28.136259+00:00",
+    "rerun-edit-refused-result": {
+      "scenario": "slow",
+      "rerunAccepted": 202,
+      "editRefused": 409,
+      "draftKept": true,
+      "newSegmentVisible": true,
+      "oldDraftKeptAfterRerun": true,
+      "navigations": 0,
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0,
+      "apiInterception": false,
+      "syntheticOnly": true,
+      "pageErrors": []
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  }
+}

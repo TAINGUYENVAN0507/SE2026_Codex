@@ -185,6 +185,11 @@ function RemoteMeetingContent({
       }
       onRename={onRename}
       remote
+      onJobActive={() => {
+        void queryClient.invalidateQueries({
+          queryKey: ['meeting', meeting.id],
+        })
+      }}
       onReloadTranscript={async () => {
         await queryClient.refetchQueries(
           { queryKey: ['transcript', meeting.id], exact: true },
@@ -231,9 +236,11 @@ function Detail({
   jobId,
   audioInfo,
   onReloadTranscript,
+  onJobActive,
 }: {
   meeting: Meeting
   onReloadTranscript?: () => Promise<void>
+  onJobActive?: () => void
   file?: File
   onRename?: (title: string) => Promise<string>
   onUpdate: (f: (m: Meeting) => Meeting) => void
@@ -506,6 +513,7 @@ function Detail({
           onSeek={seek}
           onUpdate={onUpdate}
           onReloadTranscript={onReloadTranscript}
+          onJobActive={onJobActive}
         />
         <NotesPanel
           meeting={meeting}

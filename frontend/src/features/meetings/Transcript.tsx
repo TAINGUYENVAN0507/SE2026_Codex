@@ -24,6 +24,7 @@ interface Props {
   onSeek: (seconds: number) => void
   onUpdate: (transform: (m: Meeting) => Meeting) => void
   onReloadTranscript?: () => Promise<void>
+  onJobActive?: () => void
 }
 function Highlight({ text, query }: { text: string; query: string }) {
   const needle = query.trim().toLocaleLowerCase('vi')
@@ -50,6 +51,7 @@ export function Transcript({
   onSeek,
   onUpdate,
   onReloadTranscript,
+  onJobActive,
 }: Props) {
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState('all')
@@ -153,6 +155,8 @@ export function Transcript({
       }
       setEditing(undefined)
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       setRetrySegment(isServiceBusy(cause))
       onUpdate((m) => ({
         ...m,
@@ -210,6 +214,8 @@ export function Transcript({
         }))
       }
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       onUpdate((m) => ({
         ...m,
         segments: m.segments.map((s) => (s.id === id ? previous : s)),
@@ -266,6 +272,8 @@ export function Transcript({
       }))
       setEditingSpeaker(undefined)
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       setRetrySpeaker(isServiceBusy(cause))
       if (cause instanceof ApiError && cause.status === 404) {
         setReplacedTranscript(true)
