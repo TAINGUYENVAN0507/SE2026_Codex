@@ -2954,6 +2954,26 @@
             "title": "Latest Job Id",
             "description": "UUID của job xử lý gần nhất"
           },
+          "latest_job_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "retry_scheduled",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Job Status",
+            "description": "Trạng thái job xử lý gần nhất"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -3160,6 +3180,26 @@
             ],
             "title": "Latest Job Id",
             "description": "UUID của job xử lý gần nhất"
+          },
+          "latest_job_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "retry_scheduled",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Job Status",
+            "description": "Trạng thái job xử lý gần nhất"
           },
           "created_at": {
             "anyOf": [

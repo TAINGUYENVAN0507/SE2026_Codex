@@ -1126,6 +1126,20 @@ export interface components {
        */
       latest_job_id?: string | null
       /**
+       * Latest Job Status
+       * @description Trạng thái job xử lý gần nhất
+       */
+      latest_job_status?:
+        | (
+            | 'queued'
+            | 'running'
+            | 'retry_scheduled'
+            | 'succeeded'
+            | 'failed'
+            | 'cancelled'
+          )
+        | null
+      /**
        * Created At
        * @description Thời điểm tạo cuộc họp ISO 8601 UTC
        */
@@ -1237,6 +1251,20 @@ export interface components {
        * @description UUID của job xử lý gần nhất
        */
       latest_job_id?: string | null
+      /**
+       * Latest Job Status
+       * @description Trạng thái job xử lý gần nhất
+       */
+      latest_job_status?:
+        | (
+            | 'queued'
+            | 'running'
+            | 'retry_scheduled'
+            | 'succeeded'
+            | 'failed'
+            | 'cancelled'
+          )
+        | null
       /**
        * Created At
        * @description Thời điểm tạo cuộc họp ISO 8601 UTC

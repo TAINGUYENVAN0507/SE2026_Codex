@@ -250,6 +250,7 @@ def _seed_meeting_with_jobs(
     owner_id: str,
     title: str,
     job_count: int = 2,
+    latest_status: str = "succeeded",
 ) -> tuple[Meeting, Job]:
     """Tạo một meeting kèm nhiều job để kiểm tra N+1 trên GET /meetings."""
     from datetime import UTC, datetime, timedelta
@@ -271,9 +272,9 @@ def _seed_meeting_with_jobs(
         job = Job(
             id=str(uuid.uuid4()),
             meeting_id=meeting.id,
-            status="succeeded",
-            stage="summarize",
-            progress=1.0,
+            status=latest_status if idx == job_count - 1 else "succeeded",
+            stage="summarize" if idx == job_count - 1 else "asr",
+            progress=1.0 if idx == job_count - 1 else 0.5,
             created_at=base_time + timedelta(minutes=idx),
         )
         test_db.add(job)
@@ -299,7 +300,7 @@ def test_list_meetings_query_budget_and_no_n_plus_one(
 
     # 1 mục khớp từ khóa tìm kiếm
     first_meeting, first_latest_job = _seed_meeting_with_jobs(
-        test_db, user.id, "Cuộc họp ngân sách 0", job_count=2
+        test_db, user.id, "Cuộc họp ngân sách 0", job_count=2, latest_status="running"
     )
     test_db.commit()
 
@@ -311,6 +312,7 @@ def test_list_meetings_query_budget_and_no_n_plus_one(
         count_1_all = len(queries)
         assert res_1_all.json()["items"][0]["id"] == first_meeting.id
         assert res_1_all.json()["items"][0]["latest_job_id"] == first_latest_job.id
+        assert res_1_all.json()["items"][0]["latest_job_status"] == "running"
 
         queries.clear()
         res_1_q = client_with_db.get("/api/v1/meetings?page=1&page_size=10&q=ngân sách")
@@ -319,11 +321,13 @@ def test_list_meetings_query_budget_and_no_n_plus_one(
 
         # Thêm 9 mục nữa (tổng 10 mục đều khớp q)
         expected_latest: dict[str, str] = {first_meeting.id: first_latest_job.id}
+        expected_status: dict[str, str] = {first_meeting.id: "running"}
         for i in range(1, 10):
             m, latest = _seed_meeting_with_jobs(
                 test_db, user.id, f"Cuộc họp ngân sách {i}", job_count=2
             )
             expected_latest[m.id] = latest.id
+            expected_status[m.id] = "succeeded"
         test_db.commit()
 
         queries.clear()
@@ -340,6 +344,7 @@ def test_list_meetings_query_budget_and_no_n_plus_one(
 
         for item in res_10_all.json()["items"]:
             assert item["latest_job_id"] == expected_latest[item["id"]]
+            assert item["latest_job_status"] == expected_status[item["id"]]
 
         assert count_1_all <= 4, f"1 mục (không q) tốn {count_1_all} truy vấn (> 4)"
         assert count_1_q <= 4, f"1 mục (có q) tốn {count_1_q} truy vấn (> 4)"
