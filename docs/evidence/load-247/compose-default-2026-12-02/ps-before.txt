@@ -1,0 +1,10 @@
+== 14:00:18 trước khi đo
+load average: 1.73, 3.13, 4.67
+%CPU COMMAND
+75.0 ps
+25.6 nautilus
+19.5 brave
+13.8 code
+10.9 brave
+ 8.3 code
+ 8.3 brave
