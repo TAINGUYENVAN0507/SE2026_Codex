@@ -74,6 +74,12 @@ export function RemoteSummary({
     ]).then(release, release)
   }, [retryJobId, retryJob.data, refetchSummary, queryClient, meeting.id])
 
+  async function followJob(id: string) {
+    setRetryJobId(id)
+    await queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] })
+    await queryClient.invalidateQueries({ queryKey: ['meetings'] })
+  }
+
   async function save() {
     if (!draft || !query.data) return
     const content = {
@@ -184,13 +190,34 @@ export function RemoteSummary({
               try {
                 const job = await retrySummary(meeting.id)
                 queryClient.setQueryData(['job', job.id], job)
-                setRetryJobId(job.id)
-                // Đọc latest_job_id mới để thanh tiến độ không giữ job failed cũ.
-                await queryClient.invalidateQueries({
-                  queryKey: ['meeting', meeting.id],
-                })
-                await queryClient.invalidateQueries({ queryKey: ['meetings'] })
+                await followJob(job.id)
               } catch (cause) {
+                if (
+                  cause instanceof ApiError &&
+                  cause.status === 409 &&
+                  cause.code === 'JOB_ALREADY_ACTIVE' &&
+                  cause.details &&
+                  !Array.isArray(cause.details)
+                ) {
+                  const job = cause.details.job
+                  if (
+                    job &&
+                    typeof job === 'object' &&
+                    'id' in job &&
+                    typeof job.id === 'string' &&
+                    job.id &&
+                    'meeting_id' in job &&
+                    job.meeting_id === meeting.id &&
+                    'status' in job &&
+                    typeof job.status === 'string' &&
+                    ['queued', 'running', 'retry_scheduled'].includes(
+                      job.status,
+                    )
+                  ) {
+                    await followJob(job.id)
+                    return
+                  }
+                }
                 setBusyAction(isServiceBusy(cause) ? 'retry' : null)
                 setError(
                   isServiceBusy(cause)
