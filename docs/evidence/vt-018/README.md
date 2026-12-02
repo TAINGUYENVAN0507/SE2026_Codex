@@ -65,6 +65,27 @@ Cùng lệnh ở trên, trên `d9c2d50` cộng các test AI đã review: 113 pas
 | `worker/runner.py` | 78 % | hủy job, SIGTERM, hết lease |
 | `api/v1/jobs.py` | 88 % | 95, 134, 273-284 |
 
+### Đo lại trên `main` `abe90c8` (2026-12-02, sau #90 và #92)
+
+Cùng lệnh ở trên, cộng các test AI đã review: **118 passed**.
+
+| Module | Cover 11-12 | Cover 12-02 | Ghi chú |
+|---|---|---|---|
+| `db/models/job.py` | 100 % | 100 % | |
+| `worker/queue.py` | 100 % | 100 % | |
+| `worker/reaper.py` | 100 % | 100 % | |
+| `worker/retry.py` | 100 % | 100 % | |
+| `worker/persister.py` | 85 % | 85 % | |
+| `worker/runner.py` | 78 % | 79 % | #90 gom các nhánh `failed` về một hàm |
+| `api/v1/jobs.py` | 88 % | 88 % | |
+
+Cả bộ, không chỉ phần retry:
+
+| Bộ test | Lệnh | Kết quả | Cover (dòng + nhánh) |
+|---|---|---|---|
+| Backend trên PostgreSQL 16 | `uv run pytest --cov=app --cov-branch` (`backend/appdata` tạm cất đi) | 612 passed, 3 xfailed (giao B ngày 12-02) | **90 %** `app/` (3412 dòng, 768 nhánh) |
+| Pipeline unit | `uv run --with pytest-cov pytest tests/unit --cov=meeting_pipeline --cov-branch` (pipeline chưa khai báo `pytest-cov`) | 318 passed | **94 %** (2093 dòng); `stages/preprocess.py` 57 % vì phần gọi ffmpeg thật chỉ chạy ở test model |
+
 Coverage so với mutation ở bộ test AI sinh (`ai-tests/`), khi chạy riêng từng file:
 
 | File test | `retry.py` | `queue.py` | `reaper.py` | Mutant bị giết |
