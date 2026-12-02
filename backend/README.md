@@ -44,6 +44,10 @@ Dự án sử dụng PostgreSQL 16. Để khởi chạy cơ sở dữ liệu cho
    ```bash
    docker compose up -d db
    ```
+   Trước khi dùng môi trường production, thay `JWT_SECRET` mẫu bằng khóa riêng. Có thể sinh khóa:
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
 3. Kiểm tra trạng thái healthcheck của container:
    ```bash
    docker compose ps
@@ -92,8 +96,9 @@ Worker chịu trách nhiệm claim các job ở trạng thái `queued` và thự
 
 Hệ thống hỗ trợ các biến môi trường cấu hình kết nối và giám sát sau (tham khảo `.env.example` ở thư mục gốc):
 
-- `WEB_CONCURRENCY` (hoặc `API_WORKERS`): Số tiến trình uvicorn worker xử lý request API (mặc định: `1`).
+- `WEB_CONCURRENCY` (hoặc `API_WORKERS`): Số tiến trình uvicorn worker xử lý request API (mặc định trong `Settings`: `1`; Docker Compose đặt `4`).
 - `DB_RESERVED_CONNECTIONS`: Số kết nối cơ sở dữ liệu dự phòng dành riêng cho worker (claim job, heartbeat), migration và quản trị admin (mặc định: `20`). Tổng kết nối: `API_WORKERS * API_MAX_INFLIGHT + DB_RESERVED_CONNECTIONS <= POSTGRES_MAX_CONNECTIONS`.
+- Docker Compose mặc định chạy 4 process API với `API_MAX_INFLIGHT=20`; cùng 20 kết nối dự phòng, tổng bằng giới hạn 100 kết nối của PostgreSQL. [Bằng chứng tải 247 client ngày 2026-11-28](../docs/evidence/load-247/procs-2026-11-28/README.md).
 - `PROMETHEUS_MULTIPROC_DIR`: Đường dẫn thư mục lưu trữ số liệu thống kê đa tiến trình của Prometheus client (mặc định: không đặt, chạy chế độ single-process registry).
   - Khi chạy qua Docker Compose, thư mục này được mount qua volume `promdata` vào `/tmp/prometheus_multiproc_dir` cho cả `api` và `worker` để thời lượng từng stage (`pipeline_stage_duration_seconds`) do worker xử lý được gom vào endpoint `/metrics` của API.
   - Khi chạy dev cục bộ không dùng Docker Compose mà muốn kiểm tra gom số liệu đa tiến trình, đặt cùng biến này trước khi khởi chạy cả API và worker:

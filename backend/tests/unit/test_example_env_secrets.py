@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import EXAMPLE_JWT_SECRET, Settings
 
 EXAMPLE_ENV = Path(__file__).resolve().parents[3] / ".env.example"
 
@@ -26,6 +26,7 @@ def _example_value(name: str) -> str:
 
 
 def test_production_refuses_the_example_jwt_secret() -> None:
+    assert _example_value("JWT_SECRET") == EXAMPLE_JWT_SECRET
     with pytest.raises(ValidationError, match="JWT_SECRET không an toàn"):
         Settings(_env_file=None, ENVIRONMENT="production", JWT_SECRET=_example_value("JWT_SECRET"))
 

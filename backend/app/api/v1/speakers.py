@@ -24,6 +24,7 @@ from app.schemas.common import ErrorResponse
 from app.schemas.meeting import SpeakerOut
 from app.schemas.transcript import SpeakerPatch
 from app.services.audit import record_edit
+from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
 
 router = APIRouter()
 
@@ -80,7 +81,7 @@ def serialize_speaker(spk: Speaker, db: Session, meeting_id: str) -> SpeakerOut:
         404: {"model": ErrorResponse, "description": "Không tìm thấy người nói"},
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản version của người nói",
+            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
         },
     },
     summary="Đổi tên hiển thị của người nói",
@@ -103,6 +104,8 @@ def patch_meeting_speaker(
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    ensure_transcript_edit_is_safe(db, meeting.id)
 
     speaker = db.execute(
         select(Speaker).where(Speaker.id == speaker_id, Speaker.meeting_id == meeting.id)

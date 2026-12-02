@@ -1892,7 +1892,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Chưa xác nhận consent hoặc dữ liệu không hợp lệ */
+      /** @description Dữ liệu không hợp lệ hoặc Idempotency-Key đã dùng cho nội dung khác */
       422: {
         headers: {
           [name: string]: unknown
@@ -2182,7 +2182,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version do đã có chỉnh sửa khác */
+      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
       409: {
         headers: {
           [name: string]: unknown
@@ -2238,7 +2238,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version của người nói */
+      /** @description Xung đột phiên bản hoặc job đang ghi lại transcript */
       409: {
         headers: {
           [name: string]: unknown
@@ -2602,13 +2602,13 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Validation Error */
+      /** @description Idempotency-Key đã dùng cho nội dung khác */
       422: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['HTTPValidationError']
+          'application/json': components['schemas']['ErrorResponse']
         }
       }
     }

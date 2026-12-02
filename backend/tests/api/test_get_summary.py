@@ -22,6 +22,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment
@@ -42,6 +43,7 @@ def test_db() -> Generator[Session, None, None]:
     tables = [
         User.__table__,
         Meeting.__table__,
+        Job.__table__,
         Segment.__table__,
         Summary.__table__,
     ]

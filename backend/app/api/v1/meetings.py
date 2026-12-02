@@ -128,7 +128,7 @@ def list_meetings(
         400: {"model": ErrorResponse, "description": "Thiếu header Idempotency-Key"},
         422: {
             "model": ErrorResponse,
-            "description": "Chưa xác nhận consent hoặc dữ liệu không hợp lệ",
+            "description": "Dữ liệu không hợp lệ hoặc Idempotency-Key đã dùng cho nội dung khác",
         },
     },
     summary="Tải lên tệp âm thanh và tạo cuộc họp mới",

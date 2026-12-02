@@ -363,7 +363,7 @@
             }
           },
           "422": {
-            "description": "Chưa xác nhận consent hoặc dữ liệu không hợp lệ",
+            "description": "Dữ liệu không hợp lệ hoặc Idempotency-Key đã dùng cho nội dung khác",
             "content": {
               "application/json": {
                 "schema": {
@@ -760,7 +760,7 @@
             }
           },
           "409": {
-            "description": "Xung đột phiên bản version do đã có chỉnh sửa khác",
+            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
             "content": {
               "application/json": {
                 "schema": {
@@ -846,7 +846,7 @@
             }
           },
           "409": {
-            "description": "Xung đột phiên bản version của người nói",
+            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
             "content": {
               "application/json": {
                 "schema": {
@@ -1375,11 +1375,11 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Idempotency-Key đã dùng cho nội dung khác",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.db.models.edit_event import EditEvent
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
@@ -29,11 +30,6 @@ from app.main import create_app
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
 from app.worker.runner import run_worker_once
-
-EDIT_DURING_RERUN_B_2026_12_01 = (
-    "sửa transcript khi job chạy lại từ asr đang chờ vẫn được 200 rồi bị worker ghi đè; "
-    "giao B ngày 12-01 (tasks/2026-12-01/member-b.md)"
-)
 
 
 @pytest.fixture
@@ -142,7 +138,6 @@ def test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends(
     assert len(transcript["segments"]) == 2
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=EDIT_DURING_RERUN_B_2026_12_01)
 @pytest.mark.parametrize("edit", ["segment-text", "speaker-name"])
 def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
     db_session: Session, storage: LocalStorage, make_client, edit: str
@@ -165,6 +160,14 @@ def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
             f"{base}/speakers/{speaker.id}", json={"display_name": "Chị Lan", "version": 1}
         )
     code = edited.json().get("error", {}).get("code")
+    assert (edited.status_code, code) == (409, "JOB_ALREADY_ACTIVE"), edited.text[:300]
+    assert (
+        db_session.scalars(select(EditEvent.id).where(EditEvent.meeting_id == meeting.id)).all()
+        == []
+    )
+    db_session.expire_all()
+    assert db_session.get(Segment, segment.id).version == 1
+    assert db_session.get(Speaker, speaker.id).version == 1
     assert run_worker_once(db_session, storage=storage, worker_id="inflight", backend="fake")
     db_session.expire_all()
     texts = db_session.scalars(select(Segment.text).where(Segment.meeting_id == meeting.id)).all()
@@ -173,5 +176,18 @@ def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
     ).all()
 
     # Hôm nay trên `main`: 200, rồi worker thay toàn bộ đoạn thoại và người nói, bản sửa mất.
-    assert (edited.status_code, code) == (409, "JOB_ALREADY_ACTIVE"), edited.text[:300]
     assert "bản sửa của người dùng" not in texts and "Chị Lan" not in names
+
+
+def test_summary_rerun_does_not_block_transcript_edit(
+    db_session: Session, storage: LocalStorage, make_client
+) -> None:
+    """Job chỉ tạo lại tóm tắt không ghi đè transcript nên vẫn cho phép sửa."""
+    user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "partial", "failed")
+    client = make_client(user)
+    base = f"/api/v1/meetings/{meeting.id}"
+    assert client.post(f"{base}/jobs", json={"from_stage": "summarize"}).status_code == 202
+    edited = client.patch(
+        f"{base}/segments/{segment.id}", json={"text": "bản sửa hợp lệ", "version": 1}
+    )
+    assert edited.status_code == 200, edited.text[:300]

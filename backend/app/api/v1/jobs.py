@@ -1,5 +1,7 @@
 """Router cho resource Jobs theo hợp đồng REST API v0."""
 
+import hashlib
+import json
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -127,6 +129,7 @@ def get_job(
             "description": "Job đang chạy hoặc đã thành công hoặc có chỉnh sửa người dùng",
         },
         410: {"model": ErrorResponse, "description": "Tệp âm thanh đã hết hạn lưu trữ"},
+        422: {"model": ErrorResponse, "description": "Idempotency-Key đã dùng cho nội dung khác"},
     },
     summary="Chạy lại tiến trình xử lý cho cuộc họp",
 )
@@ -162,11 +165,17 @@ def retry_meeting_job(
     if cleaned_idem_key:
         idempotency_service = IdempotencyService()
         endpoint_str = f"/api/v1/meetings/{meeting_id}/jobs"
+        request_hash = hashlib.sha256(
+            json.dumps(payload.model_dump(mode="json"), sort_keys=True, ensure_ascii=False).encode(
+                "utf-8"
+            )
+        ).hexdigest()
         idem_res = idempotency_service.check_or_start(
             session=db,
             user_id=current_user.id,
             key=cleaned_idem_key,
             endpoint=endpoint_str,
+            request_hash=request_hash,
         )
         if idem_res.is_replayed:
             response.headers["Idempotent-Replayed"] = "true"
@@ -281,7 +290,8 @@ def retry_meeting_job(
         updated_at=now,
     )
     db.add(new_job)
-    meeting.status = "processing"
+    if meeting.status not in {"ready", "partial"}:
+        meeting.status = "processing"
     meeting.updated_at = now
 
     try:

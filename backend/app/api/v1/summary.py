@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
+from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.session import get_db
@@ -63,7 +64,22 @@ def get_meeting_summary(
     ).scalar_one_or_none()
 
     if summary is None:
-        status_val = "failed" if meeting.status in ("failed", "partial") else "pending"
+        active_summary_job = db.execute(
+            select(Job.id)
+            .where(
+                Job.meeting_id == meeting.id,
+                Job.status.in_(("queued", "running", "retry_scheduled")),
+                Job.from_stage == "summarize",
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        status_val = (
+            "pending"
+            if active_summary_job is not None
+            else "failed"
+            if meeting.status in ("failed", "partial")
+            else "pending"
+        )
         return SummaryOut(
             meeting_id=meeting.id,
             status=status_val,

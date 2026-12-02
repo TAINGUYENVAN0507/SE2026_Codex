@@ -33,7 +33,8 @@ services:
       ENVIRONMENT: development
       STORAGE_DIR: /app/backend/appdata
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc_dir
-      API_WORKERS: 1
+      API_WORKERS: 4
+      API_MAX_INFLIGHT: 20
     command: >
       sh -c "python -c 'from app.core.metrics import clean_multiproc_dir; clean_multiproc_dir()' && alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --workers $${API_WORKERS:-1} --no-access-log"
     ports:

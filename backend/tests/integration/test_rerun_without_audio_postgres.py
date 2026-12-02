@@ -208,16 +208,7 @@ def test_summary_rerun_still_works_after_the_audio_expired(
     assert len(transcript["segments"]) == 1
 
 
-# C, 2026-11-30: #86 chặn ở API khi audio không còn, nhưng worker vẫn đổi cuộc họp `ready` thành
-# `failed` mỗi khi lần chạy lại hỏng trước bước ghi transcript mới. Đoạn thoại cũ vẫn còn trong DB
-# mà `GET /transcript` chỉ trả đoạn thoại khi cuộc họp `ready` hoặc `partial`.
-FAILED_RERUN_B_2026_11_30 = (
-    "chạy lại hỏng trước khi ghi transcript mới làm cuộc họp ready thành failed và ẩn transcript; "
-    "giao B ngày 11-30, việc 3 (tasks/2026-11-30/member-b.md)"
-)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=FAILED_RERUN_B_2026_11_30)
+@pytest.mark.parametrize("initial_status", ["ready", "partial"])
 @pytest.mark.parametrize(
     "failure",
     [
@@ -226,9 +217,10 @@ FAILED_RERUN_B_2026_11_30 = (
     ],
 )
 def test_failed_rerun_keeps_the_previous_transcript_readable(
-    db_session: Session, storage: LocalStorage, make_client, failure: str
+    db_session: Session, storage: LocalStorage, make_client, failure: str, initial_status: str
 ) -> None:
     user, meeting = _ready_meeting(db_session, datetime.now(UTC) + timedelta(days=30))
+    meeting.status = initial_status
     meeting.audio_path = storage.save_upload(
         meeting.id, "wav", b"RIFF\x00\x00\x00\x00WAVEfmt "
     ).path
@@ -250,4 +242,4 @@ def test_failed_rerun_keeps_the_previous_transcript_readable(
     db_session.expire_all()
     status = db_session.get(Meeting, meeting.id).status
     segments = client.get(f"/api/v1/meetings/{meeting.id}/transcript").json()["segments"]
-    assert (status, len(segments)) == ("ready", 1)
+    assert (status, len(segments)) == (initial_status, 1)
