@@ -182,6 +182,7 @@ export function MeetingListPage() {
                 <span
                   className={`status-label ${rerunning ? 'processing' : m.status}`}
                   role="status"
+                  id={`meeting-status-${m.id}`}
                 >
                   <i />
                   {rerunning
@@ -202,7 +203,12 @@ export function MeetingListPage() {
                 {content}
               </div>
             ) : (
-              <Link key={m.id} className="meeting-row" to={`/meetings/${m.id}`}>
+              <Link
+                key={m.id}
+                className="meeting-row"
+                to={`/meetings/${m.id}`}
+                aria-describedby={`meeting-status-${m.id}`}
+              >
                 {content}
               </Link>
             )

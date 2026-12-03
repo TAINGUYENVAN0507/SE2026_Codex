@@ -64,6 +64,7 @@ it.each([
       name: new RegExp(item.title),
     })
     expect(within(row).getByText(label)).toBeVisible()
+    expect(row).toHaveAccessibleDescription(label)
     if (label === 'Đang xử lý lại')
       expect(within(row).queryByText('Đã hoàn thành')).not.toBeInTheDocument()
   },
