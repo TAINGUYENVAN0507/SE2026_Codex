@@ -1,3 +1,4 @@
+import { isActiveJob } from './jobStatus'
 import { useQuery } from '@tanstack/react-query'
 import { listMeetings, type MeetingDetail } from '../../api/client'
 
@@ -21,7 +22,9 @@ export function useMeetingsQuery({
     refetchInterval: (query) =>
       query.state.data?.items.some(
         (meeting) =>
-          meeting.status === 'queued' || meeting.status === 'processing',
+          meeting.status === 'queued' ||
+          meeting.status === 'processing' ||
+          isActiveJob(meeting.latest_job_status),
       )
         ? 5_000
         : false,
