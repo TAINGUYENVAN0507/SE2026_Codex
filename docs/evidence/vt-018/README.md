@@ -86,6 +86,31 @@ Cả bộ, không chỉ phần retry:
 | Backend trên PostgreSQL 16 | `uv run pytest --cov=app --cov-branch` (`backend/appdata` tạm cất đi) | 612 passed, 3 xfailed (giao B ngày 12-02) | **90 %** `app/` (3412 dòng, 768 nhánh) |
 | Pipeline unit | `uv run --with pytest-cov pytest tests/unit --cov=meeting_pipeline --cov-branch` (pipeline chưa khai báo `pytest-cov`) | 318 passed | **94 %** (2093 dòng); `stages/preprocess.py` 57 % vì phần gọi ffmpeg thật chỉ chạy ở test model |
 
+### Đo lại trên `main` `f126de2` (2026-12-03, sau #95 và #94)
+
+Cả bộ, cùng lệnh như ngày 12-02:
+
+| Bộ test | Kết quả | Cover |
+|---|---|---|
+| Backend trên PostgreSQL 16 (`--cov=app --cov-branch`, `backend/appdata` tạm cất đi) | 625 passed, 1 xfailed (lỗ khóa khi có `Idempotency-Key`, giao B ngày 12-03) | **91 %** `app/` (3413 dòng, 768 nhánh) |
+| Frontend (`npx vitest run --coverage`) | 401 passed / 65 file | dòng **89,00 %**, nhánh **84,93 %**; ngưỡng mới của A (#94) là 88 / 83 |
+| Pipeline | không đổi từ 12-02 (#94, #95 không sửa `pipeline/`) | 94 % |
+
+Các file #95 sửa (dòng + nhánh):
+
+| File | Cover | Ghi chú |
+|---|---|---|
+| `api/v1/jobs.py` | 99 % | |
+| `services/meetings/edit_guard.py` | 100 % | |
+| `services/meetings/queries.py` | 97 % | |
+| `services/idempotency/service.py` | 92 % | |
+| `api/v1/summary.py` | 91 % | |
+| `api/v1/speakers.py` | 90 % | dòng khóa hàng được chạy, nhưng gỡ khóa không làm test nào đỏ (mutant R04, [`mutation-2026-12-03`](mutation-2026-12-03/README.md)) |
+| `api/v1/segments.py` | 86 % | |
+| `services/meetings/upload.py` | 72 % | |
+
+`speakers.py` 90 % mà mutant R04 vẫn sống: dòng được chạy không có nghĩa là hành vi được kiểm.
+
 Coverage so với mutation ở bộ test AI sinh (`ai-tests/`), khi chạy riêng từng file:
 
 | File test | `retry.py` | `queue.py` | `reaper.py` | Mutant bị giết |
