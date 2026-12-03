@@ -322,11 +322,14 @@ def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
     assert "bản sửa của người dùng" not in texts and "Chị Lan" not in names
 
 
+@pytest.mark.parametrize("edit", ["segment", "speaker"])
 def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
-    db_session: Session, storage: LocalStorage, monkeypatch
+    db_session: Session, storage: LocalStorage, monkeypatch, edit: str
 ) -> None:
     """Kết nối riêng buộc job đợi transaction sửa rồi phải thấy bản sửa đã commit."""
-    user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    user, meeting, speaker, segment = _meeting_with_transcript(
+        db_session, storage, "ready", "succeeded"
+    )
     engine = db_session.get_bind()
 
     def make_isolated_client() -> TestClient:
@@ -347,8 +350,10 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
     edit_checked = Event()
     allow_edit_commit = Event()
     from app.api.v1 import segments as segment_routes
+    from app.api.v1 import speakers as speaker_routes
 
-    record_edit = segment_routes.record_edit
+    edit_routes = segment_routes if edit == "segment" else speaker_routes
+    record_edit = edit_routes.record_edit
 
     def pause_after_edit(*args, **kwargs):
         result = record_edit(*args, **kwargs)
@@ -357,7 +362,7 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
             raise TimeoutError("Không nhận được tín hiệu cho phép commit bản sửa.")
         return result
 
-    monkeypatch.setattr(segment_routes, "record_edit", pause_after_edit)
+    monkeypatch.setattr(edit_routes, "record_edit", pause_after_edit)
     edit_client = make_isolated_client()
     rerun_client = make_isolated_client()
     base = f"/api/v1/meetings/{meeting.id}"
@@ -366,8 +371,12 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
         try:
             edit_future = pool.submit(
                 edit_client.patch,
-                f"{base}/segments/{segment.id}",
-                json={"text": "bản sửa đã được khóa", "version": 1},
+                f"{base}/segments/{segment.id}"
+                if edit == "segment"
+                else f"{base}/speakers/{speaker.id}",
+                json={"text": "bản sửa đã được khóa", "version": 1}
+                if edit == "segment"
+                else {"display_name": "Người nói đã sửa", "version": 1},
             )
             assert edit_checked.wait(timeout=5), "Request sửa không tới bước ghi audit."
             rerun_future = pool.submit(

@@ -28,6 +28,18 @@ python3 scripts/mutation_matrix.py docs/evidence/vt-018/mutation-2026-12-03/muta
   --out docs/evidence/vt-018/mutation-2026-12-03/01-reverse-95.json
 ```
 
+## Sau việc 2 của B ngày 2026-12-03
+
+Chạy lại cùng script, cùng 7 mutant và cùng 5 file test trên đúng phiên bản sau việc 1–2 (chưa thêm timeout/upload): **7/7 KILLED**, baseline **29 test, 0 fail sẵn**. [JSON](02-reverse-95-after-b.json), [log](02-reverse-95-after-b.log). R04 bị bắt bởi `test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[speaker]` dùng hai kết nối riêng. Số test bắt R01–R07 lần lượt là **1, 3, 2, 1, 2, 1, 1**.
+
+Không sửa script của C hoặc đặc tả mutant. Chạy trên bản sao nguồn riêng `reports/dec03/commit2-mutation/backend`, với `PYTHONPATH` trỏ bản sao backend/pipeline, PostgreSQL 16 kiểm thử riêng và virtualenv có sẵn (`UV_NO_SYNC=1`). Bản sao gồm nguồn nền cộng đúng thay đổi việc 1–2; nguồn working tree không bị mutate. Đây là phép đo cho commit 2, chưa tính các test bổ sung ở việc 3–9.
+
+Lệnh từ gốc repo, sau khi chuẩn bị bản sao và cấu hình DB kiểm thử, `DEBUG=false`, JWT kiểm thử đủ dài, `PYTHONUTF8=1`, `CI=1`:
+
+```powershell
+backend/.venv/Scripts/python.exe scripts/mutation_matrix.py docs/evidence/vt-018/mutation-2026-12-03/mutants-95.json --cwd reports/dec03/commit2-mutation/backend --tests tests/integration/test_rerun_in_progress_postgres.py tests/integration/test_idempotency_payload_postgres.py tests/api/test_poll_query_budget.py tests/api/test_upload_idempotency_rt07.py tests/unit/test_idempotency_service.py --out docs/evidence/vt-018/mutation-2026-12-03/02-reverse-95-after-b.json
+```
+
 ## Giới hạn
 
 Chỉ 7 mutant, một mutant cho mỗi chỗ sửa, chạy trên 5 file test chọn sẵn. Không phải mutation score của cả repo. Lỗ khóa khi có `Idempotency-Key` (test `xfail` của C) là lỗi riêng, không phải mutant.
