@@ -135,12 +135,6 @@ def patch_meeting_speaker(
         )
 
     cleaned_name = payload.display_name.strip()
-    if not cleaned_name:
-        raise APIError(
-            code="VALIDATION_ERROR",
-            message="Tên người nói không được để trống.",
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        )
 
     # Nếu cùng tên hiển thị -> No-op update: không tăng version, không ghi edit_events
     if cleaned_name == speaker.display_name:

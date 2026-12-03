@@ -355,6 +355,34 @@ def test_patch_speaker_not_found_404(
 # ==============================================================================
 
 
+def test_failed_conditional_speaker_update_rolls_back_without_an_audit(
+    test_db: Session, users, sample_data, monkeypatch
+) -> None:
+    """UPDATE không còn khớp phải trả phiên bản hiện tại và không ghi tên/audit."""
+    from sqlalchemy.sql.dml import Update
+
+    execute = test_db.execute
+
+    def lose_update(statement, *args, **kwargs):
+        if isinstance(statement, Update) and statement.table.name == "speakers":
+            statement = statement.where(Speaker.version == -1)
+        return execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(test_db, "execute", lose_update)
+    speaker, meeting = sample_data["spk1"], sample_data["meeting"]
+    original_name = speaker.display_name
+    with make_client_for_user(users["owner"], test_db) as client:
+        response = client.patch(
+            f"/api/v1/meetings/{meeting.id}/speakers/{speaker.id}",
+            json={"display_name": "Không được lưu", "version": 1},
+        )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "VERSION_CONFLICT"
+    assert response.json()["error"]["details"]["current"] == {"id": speaker.id, "version": 1}
+    assert speaker.display_name == original_name
+    assert test_db.scalars(select(EditEvent)).all() == []
+
+
 def test_put_summary_success(
     test_db: Session, users: dict[str, User], sample_data: dict[str, object]
 ) -> None:

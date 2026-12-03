@@ -451,3 +451,71 @@ def test_atomic_optimistic_locking_two_requests_same_version(
     )
     assert len(events) == 1
     assert events[0].entity_version_after == 2
+
+
+def test_explicit_null_text_is_rejected_without_editing(
+    test_db: Session, users, meeting_data
+) -> None:
+    """Null có mặt trong payload khác với bỏ qua trường text khi chỉ đổi người nói."""
+    segment, meeting = meeting_data["segment"], meeting_data["meeting"]
+    with make_client_for_user(users["owner"], test_db) as client:
+        response = client.patch(
+            f"/api/v1/meetings/{meeting.id}/segments/{segment.id}",
+            json={"text": None, "version": 1},
+        )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "TEXT_EMPTY"
+    assert test_db.get(Segment, segment.id).version == 1
+    assert test_db.scalars(select(EditEvent)).all() == []
+
+
+def test_segment_can_clear_its_speaker_without_losing_flags(test_db: Session, users, meeting_data):
+    """Gán null có nghĩa bỏ người nói, giữ cờ và ghi audit cho thay đổi đó."""
+    segment, meeting = meeting_data["segment"], meeting_data["meeting"]
+    segment.flags = {"flags": ["overlap"]}
+    test_db.commit()
+    with make_client_for_user(users["owner"], test_db) as client:
+        response = client.patch(
+            f"/api/v1/meetings/{meeting.id}/segments/{segment.id}",
+            json={"speaker_id": None, "version": 1},
+        )
+    assert response.status_code == 200
+    assert response.json()["speaker_id"] is None
+    assert response.json()["flags"] == ["overlap"]
+    assert response.json()["is_edited"] is True
+    assert response.json()["version"] == 2
+    edits = test_db.scalars(select(EditEvent)).all()
+    assert len(edits) == 1 and edits[0].field == "speaker_id"
+
+
+def test_failed_conditional_segment_update_rolls_back_without_an_audit(
+    test_db: Session, users, meeting_data, monkeypatch
+) -> None:
+    """Ép UPDATE không khớp để kiểm nhánh bảo vệ cuối cùng khi mất race ở tầng DB."""
+    from sqlalchemy.sql.dml import Update
+
+    execute = test_db.execute
+
+    def lose_update(statement, *args, **kwargs):
+        if isinstance(statement, Update) and statement.table.name == "segments":
+            statement = statement.where(Segment.version == -1)
+        return execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(test_db, "execute", lose_update)
+    segment, meeting = meeting_data["segment"], meeting_data["meeting"]
+    with make_client_for_user(users["owner"], test_db) as client:
+        response = client.patch(
+            f"/api/v1/meetings/{meeting.id}/segments/{segment.id}",
+            json={"text": "Không được lưu", "version": 1},
+        )
+    assert response.status_code == 409
+    body = response.json()["error"]
+    assert body["code"] == "VERSION_CONFLICT"
+    assert body["details"]["current"] == {
+        "id": segment.id,
+        "version": 1,
+        "text": segment.text,
+        "speaker_id": segment.speaker_id,
+    }
+    assert segment.text == segment.ai_text
+    assert test_db.scalars(select(EditEvent)).all() == []
