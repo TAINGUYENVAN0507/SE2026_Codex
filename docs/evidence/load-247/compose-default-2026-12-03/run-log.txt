@@ -1,0 +1,13 @@
+p4-1 12:47:34 load=1.60 2.08 2.51 ac=1 profile=balanced mhz=1084
+p4-1 exit=0 12:48:09 load=6.75 3.33 2.91 ac=1 profile=balanced mhz=3501
+p4-2 12:48:39 load=4.47 3.10 2.85 ac=1 profile=balanced mhz=3050
+p4-2 exit=0 12:49:12 load=13.14 5.70 3.74 ac=1 profile=balanced mhz=2830
+p4-3 12:49:42 load=8.31 5.23 3.65 ac=1 profile=balanced mhz=2825
+p4-3 exit=0 12:50:15 load=9.09 5.74 3.87 ac=1 profile=balanced mhz=3275
+p4-4 12:50:45 load=5.51 5.19 3.75 ac=1 profile=balanced mhz=2900
+p4-4 exit=0 12:51:15 load=14.34 7.76 4.68 ac=1 profile=balanced mhz=3133
+p4-5 12:51:45 load=8.69 7.02 4.53 ac=1 profile=balanced mhz=2432
+p4-5 exit=0 12:52:16 load=8.76 7.24 4.68 ac=1 profile=balanced mhz=3499
+p4-6 12:52:46 load=5.31 6.55 4.53 ac=1 profile=balanced mhz=2892
+p4-6 exit=0 12:53:17 load=7.27 6.97 4.74 ac=1 profile=balanced mhz=3336
+DONE
