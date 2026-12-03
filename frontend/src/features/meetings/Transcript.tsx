@@ -23,6 +23,8 @@ interface Props {
   position: number
   onSeek: (seconds: number) => void
   onUpdate: (transform: (m: Meeting) => Meeting) => void
+  onReloadTranscript?: () => Promise<void>
+  onJobActive?: () => void
 }
 function Highlight({ text, query }: { text: string; query: string }) {
   const needle = query.trim().toLocaleLowerCase('vi')
@@ -48,12 +50,16 @@ export function Transcript({
   position,
   onSeek,
   onUpdate,
+  onReloadTranscript,
+  onJobActive,
 }: Props) {
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState('all')
   const [editing, setEditing] = useState<string>()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
+  const [replacedTranscript, setReplacedTranscript] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [retrySegment, setRetrySegment] = useState(false)
   const [retrySpeaker, setRetrySpeaker] = useState(false)
   const [showOriginal, setShowOriginal] = useState<string>()
@@ -149,12 +155,17 @@ export function Transcript({
       }
       setEditing(undefined)
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       setRetrySegment(isServiceBusy(cause))
       onUpdate((m) => ({
         ...m,
         segments: m.segments.map((s) => (s.id === id ? previous : s)),
       }))
-      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
+      if (cause instanceof ApiError && cause.status === 404) {
+        setReplacedTranscript(true)
+        setError('')
+      } else if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
         setSegmentConflict(true)
       else
         setError(
@@ -203,11 +214,16 @@ export function Transcript({
         }))
       }
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       onUpdate((m) => ({
         ...m,
         segments: m.segments.map((s) => (s.id === id ? previous : s)),
       }))
-      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
+      if (cause instanceof ApiError && cause.status === 404) {
+        setReplacedTranscript(true)
+        setError('')
+      } else if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
         setSegmentConflict(true)
       else
         setError(
@@ -256,8 +272,13 @@ export function Transcript({
       }))
       setEditingSpeaker(undefined)
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'JOB_ALREADY_ACTIVE')
+        onJobActive?.()
       setRetrySpeaker(isServiceBusy(cause))
-      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
+      if (cause instanceof ApiError && cause.status === 404) {
+        setReplacedTranscript(true)
+        setSpeakerError('')
+      } else if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
         setVersionConflict(true)
       else if (
         cause instanceof ApiError &&
@@ -276,8 +297,79 @@ export function Transcript({
       setSavingSpeaker(false)
     }
   }
+  async function reloadTranscript() {
+    if (!onReloadTranscript || reloading) return
+    setReloading(true)
+    try {
+      await onReloadTranscript()
+      setReplacedTranscript(false)
+      setError('')
+      setSpeakerError('')
+    } catch {
+      setError(
+        'Không tải lại được transcript. Bản nháp vẫn được giữ; hãy thử lại.',
+      )
+    } finally {
+      setReloading(false)
+    }
+  }
+  const orphanSegment =
+    editing && !meeting.segments.some((s) => s.id === editing)
+  const orphanSpeaker =
+    editingSpeaker && !meeting.speakers.some((s) => s.id === editingSpeaker)
   return (
     <section className="transcript-panel" aria-label="Transcript">
+      {replacedTranscript && (
+        <div className="detail-notice" role="alert">
+          <p>
+            Transcript đã được xử lý lại. Chữ đang gõ vẫn được giữ để bạn chép
+            lại.
+          </p>
+          {onReloadTranscript && (
+            <button
+              disabled={reloading}
+              onClick={() => void reloadTranscript()}
+            >
+              Tải lại transcript
+            </button>
+          )}
+        </div>
+      )}
+      {(orphanSegment || orphanSpeaker) && (
+        <div className="segment-editor">
+          <p role="status">
+            Transcript đã được xử lý lại. Bản nháp cũ còn ở đây để bạn chép lại.
+          </p>
+          {orphanSegment && (
+            <label>
+              Bản nháp từ transcript cũ
+              <textarea
+                aria-label="Bản nháp từ transcript cũ"
+                value={draft}
+                readOnly
+              />
+            </label>
+          )}
+          {orphanSpeaker && (
+            <label>
+              Tên nháp từ transcript cũ
+              <input
+                aria-label="Tên nháp từ transcript cũ"
+                value={speakerDraft}
+                readOnly
+              />
+            </label>
+          )}
+          <button
+            onClick={() => {
+              setEditing(undefined)
+              setEditingSpeaker(undefined)
+            }}
+          >
+            Đóng bản nháp cũ
+          </button>
+        </div>
+      )}
       <div className="transcript-toolbar">
         <label className="search-input">
           <MagnifyingGlassIcon />

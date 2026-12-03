@@ -9,6 +9,7 @@ import {
 } from '../../api/client'
 import type { Meeting } from './model'
 import { useJobQuery } from '../jobs/useJobQuery'
+import { refreshJobResults } from './refreshJobResults'
 import { EvidenceLinks } from './EvidenceLinks'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
@@ -54,25 +55,55 @@ export function RemoteSummary({
   const [retrying, setRetrying] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
 
+  const permanentJobError =
+    retryJob.isError &&
+    !(
+      retryJob.error instanceof ApiError &&
+      (retryJob.error.status === 503 || retryJob.error.code === 'NETWORK_ERROR')
+    )
   const refetchSummary = query.refetch
   useEffect(() => {
     if (
       !retryJobId ||
-      !retryJob.data ||
-      !['succeeded', 'failed', 'cancelled'].includes(retryJob.data.status) ||
+      (!permanentJobError &&
+        (!retryJob.data ||
+          !['succeeded', 'failed', 'cancelled'].includes(
+            retryJob.data.status,
+          ))) ||
       refreshedJob.current === retryJobId
     )
       return
     refreshedJob.current = retryJobId
     // Chỉ đọc kết quả một lần khi chính job vừa tạo kết thúc.
-    const release = () =>
+    const release = () => {
+      if (permanentJobError)
+        setError(
+          'Không thể tiếp tục theo dõi lượt xử lý này. Đã đọc lại tóm tắt hiện tại.',
+        )
       setRetryJobId((current) => (current === retryJobId ? null : current))
-    void Promise.all([
-      refetchSummary(),
-      queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] }),
-      queryClient.invalidateQueries({ queryKey: ['meetings'] }),
-    ]).then(release, release)
-  }, [retryJobId, retryJob.data, refetchSummary, queryClient, meeting.id])
+    }
+    const refresh = permanentJobError
+      ? Promise.all([
+          refetchSummary(),
+          queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] }),
+          queryClient.invalidateQueries({ queryKey: ['meetings'] }),
+        ])
+      : refreshJobResults(queryClient, meeting.id, retryJobId)
+    void refresh.then(release, release)
+  }, [
+    retryJobId,
+    retryJob.data,
+    permanentJobError,
+    refetchSummary,
+    queryClient,
+    meeting.id,
+  ])
+
+  async function followJob(id: string) {
+    setRetryJobId(id)
+    await queryClient.invalidateQueries({ queryKey: ['meeting', meeting.id] })
+    await queryClient.invalidateQueries({ queryKey: ['meetings'] })
+  }
 
   async function save() {
     if (!draft || !query.data) return
@@ -131,19 +162,7 @@ export function RemoteSummary({
   }
 
   if (retryJobId)
-    return (
-      <>
-        <LoadingSkeleton kind="summary" label="Đang tạo tóm tắt…" />
-        {retryJob.isError && (
-          <p role="status">
-            Chưa đọc được tiến độ tạo tóm tắt.{' '}
-            <button onClick={() => void retryJob.refetch()}>
-              Đọc lại tiến độ
-            </button>
-          </p>
-        )}
-      </>
-    )
+    return <LoadingSkeleton kind="summary" label="Đang tạo tóm tắt…" />
   if (query.isPending)
     return <LoadingSkeleton kind="summary" label="Đang tải tóm tắt…" />
   if (query.isError)
@@ -160,7 +179,12 @@ export function RemoteSummary({
     summary.status === 'failed' ||
     (summary.status === 'pending' && meeting.summaryFailed)
   if (summary.status === 'pending' && !failedSummary)
-    return <LoadingSkeleton kind="summary" label="Đang tạo tóm tắt…" />
+    return (
+      <>
+        {error && <p role="alert">{error}</p>}
+        <LoadingSkeleton kind="summary" label="Đang tạo tóm tắt…" />
+      </>
+    )
   if (summary.status !== 'ready' || !summary.content) {
     const descriptions: Record<string, string> = {
       pending: 'Đang tạo tóm tắt…',
@@ -184,13 +208,34 @@ export function RemoteSummary({
               try {
                 const job = await retrySummary(meeting.id)
                 queryClient.setQueryData(['job', job.id], job)
-                setRetryJobId(job.id)
-                // Đọc latest_job_id mới để thanh tiến độ không giữ job failed cũ.
-                await queryClient.invalidateQueries({
-                  queryKey: ['meeting', meeting.id],
-                })
-                await queryClient.invalidateQueries({ queryKey: ['meetings'] })
+                await followJob(job.id)
               } catch (cause) {
+                if (
+                  cause instanceof ApiError &&
+                  cause.status === 409 &&
+                  cause.code === 'JOB_ALREADY_ACTIVE' &&
+                  cause.details &&
+                  !Array.isArray(cause.details)
+                ) {
+                  const job = cause.details.job
+                  if (
+                    job &&
+                    typeof job === 'object' &&
+                    'id' in job &&
+                    typeof job.id === 'string' &&
+                    job.id &&
+                    'meeting_id' in job &&
+                    job.meeting_id === meeting.id &&
+                    'status' in job &&
+                    typeof job.status === 'string' &&
+                    ['queued', 'running', 'retry_scheduled'].includes(
+                      job.status,
+                    )
+                  ) {
+                    await followJob(job.id)
+                    return
+                  }
+                }
                 setBusyAction(isServiceBusy(cause) ? 'retry' : null)
                 setError(
                   isServiceBusy(cause)

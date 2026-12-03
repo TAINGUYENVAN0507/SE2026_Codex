@@ -45,9 +45,13 @@ function MeetingObserver() {
   })
   return null
 }
-it.each(['succeeded', 'failed'] as const)(
-  'FE-12: retry follows its own job to %s even while summary still reports failed',
-  async (terminal) => {
+it.each([
+  { accepted: 202, terminal: 'succeeded' },
+  { accepted: 202, terminal: 'failed' },
+  { accepted: 409, terminal: 'succeeded' },
+] as const)(
+  'FE-12: $accepted retry follows its job to $terminal even while summary reports failed',
+  async ({ accepted, terminal }) => {
     vi.useFakeTimers()
     let state:
       'queued' | 'running' | 'retry_scheduled' | 'succeeded' | 'failed' =
@@ -72,6 +76,17 @@ it.each(['succeeded', 'failed'] as const)(
       http.post('*/api/v1/meetings/:id/jobs', async ({ request }) => {
         expect(await request.json()).toEqual({ from_stage: 'summarize' })
         posts++
+        if (accepted === 409)
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'JOB_ALREADY_ACTIVE',
+                message: 'CANARY_RAW',
+                details: { job: { ...job, status: 'running' } },
+              },
+            },
+            { status: 409 },
+          )
         return HttpResponse.json(
           { ...job, status: 'queued', next_run_at: null },
           { status: 202 },
@@ -112,6 +127,7 @@ it.each(['succeeded', 'failed'] as const)(
       ).not.toBeInTheDocument()
       expect(screen.getByLabelText('Đang tạo tóm tắt…')).toBeVisible()
       expect(posts).toBe(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     }
     expect(summaryReads).toBe(1)
     const beforeMeetingReads = meetingReads

@@ -284,3 +284,13 @@ Sau 202, bảng tóm tắt theo dõi job vừa tạo bằng useJobQuery, ẩn n�
 Ba ca UI/MSW sửa text/gán người nói/đổi tên nhận JOB_ALREADY_ACTIVE đã xanh sẵn: giữ chữ đã gõ, rollback/version không tăng và không mở hộp xung đột. Câu IDEMPOTENCY_KEY_REUSED dùng chung upload/job, upload vẫn chỉ gửi lại khi bấm. [FE-16](../docs/frontend/FE-16.md), [FE-05](../docs/frontend/FE-05.md), [FE-20](../docs/frontend/FE-20.md).
 
 [Gate local 01/12](../docs/evidence/final/frontend-gates-2026-12-01.json): 391 test/62 file, 0 skipped; coverage lines 88.90%, branches 84.27%, giữ ngưỡng. Build/lint/type/format/sinh API không drift đạt. Phần sửa backend của PR #90 vẫn chờ bản cập nhật để review riêng. Chưa push/mở PR hoặc xác nhận CI đợt này.
+
+## Coverage — 02/12/2026
+
+Sau việc 1–7, 401 test/65 file đạt, 0 skipped; đo lines **89.00%**, branches **84.93%**. Ngưỡng mới theo `floor(số đo - 1)` ở phần trăm nguyên: lines **88%**, branches **83%**, thay 84.53/79.11. Giữ toàn bộ include/exclude, không bỏ source hoặc test để nâng số. [Số đo và công thức](../docs/frontend/coverage-2026-12-02.json). Lượt chạy lại coverage với ngưỡng mới được ghi trong gate ngày 02/12.
+
+## Đồng bộ kết quả khi chạy lại — 02/12/2026
+
+Tạo lại tóm tắt gặp job active từ nơi khác thì theo dõi job đó; lỗi đọc job không tạm thời thôi theo dõi và đọc lại summary. Trang ready/partial theo latest_job active, cập nhật transcript/summary khi kết thúc. Lỗi PATCH 409 đọc lại meeting để biết job ngoài tab; 404 có nút tải lại transcript và giữ nháp cũ để chép. Tải lại thất bại giữ nguyên editor. Chi tiết [FE-12](../docs/frontend/FE-12.md), [FE-20](../docs/frontend/FE-20.md), [FE-16](../docs/frontend/FE-16.md).
+
+[Kịch bản demo và lệnh E2E](../docs/frontend/demo-rerun-2026-12-02.md) ghi ba luồng API thật: summary thành công, sửa bị từ chối trong rerun và upload dùng lại key. Cả ba đạt; axe Chromium với response tổng hợp đạt ba trạng thái 0 serious/critical. [Gate local](../docs/evidence/final/frontend-gates-2026-12-02.json): 401 test/65 file, 0 skipped; lines 89.00%, branches 84.93%, ngưỡng 88/83. Dữ liệu QA đã dọn; chưa push/mở PR hoặc xác nhận CI đợt này, review PR mới của B còn chờ.

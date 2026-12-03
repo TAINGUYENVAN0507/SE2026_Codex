@@ -1,0 +1,118 @@
+{
+  "a11y": {
+    "mode": "a11y",
+    "head": "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+    "exit_code": 1,
+    "scenario": "slow",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-02T08:07:35.684583+00:00",
+    "rerun-states-accessibility-result": {
+      "responseInterception": true,
+      "syntheticOnly": true,
+      "states": [
+        {
+          "state": "summary-following-job",
+          "width": 1280,
+          "seriousCritical": 0
+        },
+        {
+          "state": "edit-refused-active-job",
+          "width": 1280,
+          "seriousCritical": 1
+        }
+      ],
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  },
+  "a11y-refresh-red": {
+    "mode": "a11y-refresh-red",
+    "head": "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+    "exit_code": 1,
+    "scenario": "slow",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-02T08:10:02.309296+00:00",
+    "rerun-states-accessibility-result": {
+      "responseInterception": true,
+      "reloadFailureKeepsDraft": false,
+      "syntheticOnly": true,
+      "states": [
+        {
+          "state": "summary-following-job",
+          "width": 1280,
+          "seriousCritical": 0
+        },
+        {
+          "state": "edit-refused-active-job",
+          "width": 1280,
+          "seriousCritical": 0
+        }
+      ],
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  },
+  "a11y-fixed": {
+    "mode": "a11y-fixed",
+    "head": "477c1e69d1508a3d0c3633e014d67bc4ddf9d909",
+    "exit_code": 0,
+    "scenario": "slow",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-02T08:11:28.312595+00:00",
+    "rerun-states-accessibility-result": {
+      "responseInterception": true,
+      "reloadFailureKeepsDraft": true,
+      "syntheticOnly": true,
+      "states": [
+        {
+          "state": "summary-following-job",
+          "width": 1280,
+          "seriousCritical": 0
+        },
+        {
+          "state": "edit-refused-active-job",
+          "width": 1280,
+          "seriousCritical": 0
+        },
+        {
+          "state": "transcript-replaced",
+          "width": 1280,
+          "seriousCritical": 0
+        }
+      ],
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "retries": 0
+    },
+    "cleanup": {
+      "container_removed": true
+    }
+  },
+  "note": "Chromium 1280px, axe bật color-contrast; response tổng hợp để giữ trạng thái, không là bằng chứng API đúng. Lượt đầu phát hiện tương phản editor-footer, lượt sau phát hiện reload lỗi làm unmount editor; cuối đạt 3 trạng thái và giữ nháp."
+}
