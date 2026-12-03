@@ -1,0 +1,8 @@
+baseline: 28 test, 0 fail sẵn: []
+R01 KILLED (1 test) dấu upload dùng tiêu đề gốc, không gồm tên file (bỏ việc 1 của #95)
+R02 KILLED (3 test) tóm tắt chỉ pending khi job chạy lại từ summarize (bỏ việc 2)
+R03 KILLED (1 test) PATCH đoạn thoại không khóa hàng cuộc họp (bỏ việc 3, đường sửa)
+R04 SURVIVED (0 test) PATCH người nói không khóa hàng cuộc họp (bỏ việc 3, đường người nói)
+R05 KILLED (1 test) POST /jobs không khóa hàng cuộc họp (bỏ việc 3, đường chạy lại)
+R06 KILLED (1 test) nhánh race chỉ trả 422 khi bản ghi đã completed, như trước #95 (bỏ việc 4)
+R07 KILLED (1 test) danh sách không trả trạng thái job (bỏ việc 6)

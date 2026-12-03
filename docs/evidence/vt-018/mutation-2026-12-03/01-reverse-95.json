@@ -1,0 +1,112 @@
+{
+  "tests": [
+    "tests/integration/test_rerun_in_progress_postgres.py",
+    "tests/integration/test_idempotency_payload_postgres.py",
+    "tests/api/test_poll_query_budget.py",
+    "tests/api/test_upload_idempotency_rt07.py",
+    "tests/unit/test_idempotency_service.py"
+  ],
+  "baseline": {
+    "tests.integration.test_rerun_in_progress_postgres::test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_runbook_rerun_steps_on_postgres[summary_pending]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_runbook_rerun_steps_on_postgres[transcript_edit]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_an_edit_while_a_transcript_rerun_is_queued_is_refused[segment-text]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_an_edit_while_a_transcript_rerun_is_queued_is_refused[speaker-name]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_summary_rerun_does_not_block_transcript_edit": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[None]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[asr]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_and_same_upload_replays_the_first_meeting": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_upload_answers_422[other-title]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_upload_answers_422[other-audio]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_from_stage_answers_422": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_filename_and_no_title_answers_422": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_concurrent_same_key_with_different_titles_returns_201_and_422": "passed",
+    "tests.api.test_poll_query_budget::test_get_job_query_budget": "passed",
+    "tests.api.test_poll_query_budget::test_get_meeting_detail_query_budget_and_no_n_plus_one": "passed",
+    "tests.api.test_poll_query_budget::test_list_meetings_query_budget_and_no_n_plus_one": "passed",
+    "tests.api.test_upload_idempotency_rt07::test_rt07_sequential_repeated_upload_with_same_key": "passed",
+    "tests.api.test_upload_idempotency_rt07::test_rt07_concurrent_repeated_upload_with_same_key": "passed",
+    "tests.unit.test_idempotency_service::test_idempotency_branch_1_new_request": "passed",
+    "tests.unit.test_idempotency_service::test_idempotency_branch_2_in_progress_raises_409": "passed",
+    "tests.unit.test_idempotency_service::test_idempotency_branch_3_completed_returns_replayed_response": "passed",
+    "tests.unit.test_idempotency_service::test_idempotency_ttl_expired_allows_new_request": "passed",
+    "tests.unit.test_idempotency_service::test_idempotency_fail_allows_retry": "passed",
+    "tests.unit.test_idempotency_service::test_completed_key_rejects_a_different_request_hash": "passed",
+    "tests.unit.test_idempotency_service::test_legacy_key_without_hash_still_replays": "passed"
+  },
+  "baseline_failed": [],
+  "mutants": [
+    {
+      "id": "R01",
+      "file": "app/services/meetings/upload.py",
+      "old": "\"title\": meeting_title,",
+      "new": "\"title\": title,",
+      "what": "dấu upload dùng tiêu đề gốc, không gồm tên file (bỏ việc 1 của #95)",
+      "killed_by": [
+        "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_filename_and_no_title_answers_422"
+      ]
+    },
+    {
+      "id": "R02",
+      "file": "app/api/v1/summary.py",
+      "old": "Job.status.in_((\"queued\", \"running\", \"retry_scheduled\")),\n            )\n            .limit(1)",
+      "new": "Job.status.in_((\"queued\", \"running\", \"retry_scheduled\")),\n                Job.from_stage == \"summarize\",\n            )\n            .limit(1)",
+      "what": "tóm tắt chỉ pending khi job chạy lại từ summarize (bỏ việc 2)",
+      "killed_by": [
+        "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[None]",
+        "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[asr]",
+        "tests.integration.test_rerun_in_progress_postgres::test_runbook_rerun_steps_on_postgres[summary_pending]"
+      ]
+    },
+    {
+      "id": "R03",
+      "file": "app/api/v1/segments.py",
+      "old": "        .with_for_update()\n",
+      "new": "",
+      "what": "PATCH đoạn thoại không khóa hàng cuộc họp (bỏ việc 3, đường sửa)",
+      "killed_by": [
+        "tests.integration.test_rerun_in_progress_postgres::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock"
+      ]
+    },
+    {
+      "id": "R04",
+      "file": "app/api/v1/speakers.py",
+      "old": "        .with_for_update()\n",
+      "new": "",
+      "what": "PATCH người nói không khóa hàng cuộc họp (bỏ việc 3, đường người nói)",
+      "killed_by": []
+    },
+    {
+      "id": "R05",
+      "file": "app/api/v1/jobs.py",
+      "old": "select(Meeting).where(Meeting.id == meeting_id).with_for_update()",
+      "new": "select(Meeting).where(Meeting.id == meeting_id)",
+      "what": "POST /jobs không khóa hàng cuộc họp (bỏ việc 3, đường chạy lại)",
+      "killed_by": [
+        "tests.integration.test_rerun_in_progress_postgres::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock"
+      ]
+    },
+    {
+      "id": "R06",
+      "file": "app/services/idempotency/service.py",
+      "old": "                and existing.request_hash != request_hash\n            ):\n                raise",
+      "new": "                and existing.request_hash != request_hash\n                and existing.status == \"completed\"\n            ):\n                raise",
+      "what": "nhánh race chỉ trả 422 khi bản ghi đã completed, như trước #95 (bỏ việc 4)",
+      "killed_by": [
+        "tests.integration.test_idempotency_payload_postgres::test_concurrent_same_key_with_different_titles_returns_201_and_422"
+      ]
+    },
+    {
+      "id": "R07",
+      "file": "app/services/meetings/queries.py",
+      "old": "latest_job_status=resolved_job.status if resolved_job else None,",
+      "new": "latest_job_status=None,",
+      "what": "danh sách không trả trạng thái job (bỏ việc 6)",
+      "killed_by": [
+        "tests.api.test_poll_query_budget::test_list_meetings_query_budget_and_no_n_plus_one"
+      ]
+    }
+  ]
+}

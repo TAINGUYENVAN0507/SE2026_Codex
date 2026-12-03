@@ -1,0 +1,54 @@
+{
+  "_note": "Mutant gỡ ngược từng bản sửa của #95 (B, 2026-12-02), đặt trước khi chạy. Mỗi mutant đưa code về hành vi trước #95 ở một chỗ. `old` xuất hiện đúng 1 lần.",
+  "mutants": [
+    {
+      "id": "R01",
+      "file": "app/services/meetings/upload.py",
+      "old": "\"title\": meeting_title,",
+      "new": "\"title\": title,",
+      "what": "dấu upload dùng tiêu đề gốc, không gồm tên file (bỏ việc 1 của #95)"
+    },
+    {
+      "id": "R02",
+      "file": "app/api/v1/summary.py",
+      "old": "Job.status.in_((\"queued\", \"running\", \"retry_scheduled\")),\n            )\n            .limit(1)",
+      "new": "Job.status.in_((\"queued\", \"running\", \"retry_scheduled\")),\n                Job.from_stage == \"summarize\",\n            )\n            .limit(1)",
+      "what": "tóm tắt chỉ pending khi job chạy lại từ summarize (bỏ việc 2)"
+    },
+    {
+      "id": "R03",
+      "file": "app/api/v1/segments.py",
+      "old": "        .with_for_update()\n",
+      "new": "",
+      "what": "PATCH đoạn thoại không khóa hàng cuộc họp (bỏ việc 3, đường sửa)"
+    },
+    {
+      "id": "R04",
+      "file": "app/api/v1/speakers.py",
+      "old": "        .with_for_update()\n",
+      "new": "",
+      "what": "PATCH người nói không khóa hàng cuộc họp (bỏ việc 3, đường người nói)"
+    },
+    {
+      "id": "R05",
+      "file": "app/api/v1/jobs.py",
+      "old": "select(Meeting).where(Meeting.id == meeting_id).with_for_update()",
+      "new": "select(Meeting).where(Meeting.id == meeting_id)",
+      "what": "POST /jobs không khóa hàng cuộc họp (bỏ việc 3, đường chạy lại)"
+    },
+    {
+      "id": "R06",
+      "file": "app/services/idempotency/service.py",
+      "old": "                and existing.request_hash != request_hash\n            ):\n                raise",
+      "new": "                and existing.request_hash != request_hash\n                and existing.status == \"completed\"\n            ):\n                raise",
+      "what": "nhánh race chỉ trả 422 khi bản ghi đã completed, như trước #95 (bỏ việc 4)"
+    },
+    {
+      "id": "R07",
+      "file": "app/services/meetings/queries.py",
+      "old": "latest_job_status=resolved_job.status if resolved_job else None,",
+      "new": "latest_job_status=None,",
+      "what": "danh sách không trả trạng thái job (bỏ việc 6)"
+    }
+  ]
+}
