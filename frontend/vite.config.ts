@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => ({
         'src/mocks/**',
         'src/api/schema.d.ts',
       ],
-      thresholds: { lines: 88, branches: 83 },
+      thresholds: { lines: 88, branches: 84 },
     },
     maxWorkers: 4,
   },
