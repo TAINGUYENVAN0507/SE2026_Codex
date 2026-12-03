@@ -1,0 +1,1255 @@
+{
+  "date": "2026-12-03",
+  "scope": "Real API + PostgreSQL 16; fake worker. Axe uses intercepted synthetic responses; reused-key spec replaces only one request header, not the API response. Not an AI-quality or load measurement.",
+  "command": [
+    "node",
+    "node_modules/@playwright/test/cli.js",
+    "test",
+    "e2e/flows/rerun-edit-refused.spec.ts",
+    "e2e/flows/upload-reused-key.spec.ts",
+    "e2e/flows/rerun-states-accessibility.spec.ts",
+    "e2e/flows/meeting-list-rerun.spec.ts",
+    "--repeat-each=10",
+    "--retries=0",
+    "--reporter=list,json,./e2e/storage-reporter.mjs"
+  ],
+  "head_at_start": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+  "scenario": "slow",
+  "manual_worker_env_set": false,
+  "stats": {
+    "startTime": "2026-12-03T11:35:03.934Z",
+    "duration": 1225629.651,
+    "expected": 40,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "per_spec": [
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "duration_ms": 251459
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "duration_ms": 363786
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "duration_ms": 232070
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "retries": 0,
+      "duration_ms": 343793
+    }
+  ],
+  "tests": [
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:35:14.604Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 27053,
+      "run_index": 1
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:37:17.059Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24105,
+      "run_index": 2
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:39:27.218Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 26076,
+      "run_index": 3
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:41:41.941Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 29835,
+      "run_index": 4
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:43:46.428Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24091,
+      "run_index": 5
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:45:44.372Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24158,
+      "run_index": 6
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:47:40.717Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24152,
+      "run_index": 7
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:49:37.016Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24040,
+      "run_index": 8
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:51:33.027Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 23942,
+      "run_index": 9
+    },
+    {
+      "spec": "meeting-list-rerun.spec.ts",
+      "start_time": "2026-12-03T11:53:29.311Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 24007,
+      "run_index": 10
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:35:41.980Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 35320,
+      "run_index": 1
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:37:41.298Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 41962,
+      "run_index": 2
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:39:53.450Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 40901,
+      "run_index": 3
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:42:11.982Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 36754,
+      "run_index": 4
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:44:10.637Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 35069,
+      "run_index": 5
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:46:08.671Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34695,
+      "run_index": 6
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:48:04.984Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34656,
+      "run_index": 7
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:50:01.170Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34577,
+      "run_index": 8
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:51:57.105Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34696,
+      "run_index": 9
+    },
+    {
+      "spec": "rerun-edit-refused.spec.ts",
+      "start_time": "2026-12-03T11:53:53.434Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 35156,
+      "run_index": 10
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:36:17.400Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 22753,
+      "run_index": 1
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:38:23.413Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 27939,
+      "run_index": 2
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:40:34.520Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 28092,
+      "run_index": 3
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:42:48.850Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21998,
+      "run_index": 4
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:44:45.814Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21819,
+      "run_index": 5
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:46:43.468Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21705,
+      "run_index": 6
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:48:39.749Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21775,
+      "run_index": 7
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:50:35.847Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21648,
+      "run_index": 8
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:52:31.899Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 21862,
+      "run_index": 9
+    },
+    {
+      "spec": "rerun-states-accessibility.spec.ts",
+      "start_time": "2026-12-03T11:54:28.696Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 22479,
+      "run_index": 10
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:36:40.203Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34753,
+      "run_index": 1
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:38:51.381Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33812,
+      "run_index": 2
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:41:02.650Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 36918,
+      "run_index": 3
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:43:10.874Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33546,
+      "run_index": 4
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:45:07.665Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 34630,
+      "run_index": 5
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:47:05.191Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33533,
+      "run_index": 6
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:49:01.550Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33441,
+      "run_index": 7
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:50:57.522Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33466,
+      "run_index": 8
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:52:53.786Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 33474,
+      "run_index": 9
+    },
+    {
+      "spec": "upload-reused-key.spec.ts",
+      "start_time": "2026-12-03T11:54:51.200Z",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 36220,
+      "run_index": 10
+    }
+  ],
+  "results": [
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat1/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat2/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat3/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat4/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat5/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat6/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat7/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat8/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-meeting-list-rerun-F-ce92f-n-finishes-without-a-reload-chromium-repeat9/meeting-list-rerun-result.json",
+      "result": {
+        "scenario": "slow",
+        "accepted": 202,
+        "activeLabel": true,
+        "completedLabel": true,
+        "navigationsAfterList": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat1/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat2/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat3/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat4/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat5/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat6/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat7/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat8/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-edit-refused-F-39075-gments-appear-automatically-chromium-repeat9/rerun-edit-refused-result.json",
+      "result": {
+        "scenario": "slow",
+        "rerunAccepted": 202,
+        "editRefused": 409,
+        "draftKept": true,
+        "newSegmentVisible": true,
+        "oldDraftKeptAfterRerun": true,
+        "navigations": 0,
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0,
+        "apiInterception": false,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat1/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat2/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat3/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat4/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat5/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat6/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat7/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat8/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-rerun-states-accessi-08037--replaced-transcript-states-chromium-repeat9/rerun-states-accessibility-result.json",
+      "result": {
+        "responseInterception": true,
+        "reloadFailureKeepsDraft": true,
+        "syntheticOnly": true,
+        "states": [
+          {
+            "state": "summary-following-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "edit-refused-active-job",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "transcript-replaced",
+            "width": 1280,
+            "seriousCritical": 0
+          },
+          {
+            "state": "meeting-list-rerun",
+            "width": 1280,
+            "seriousCritical": 0
+          }
+        ],
+        "cleanedMeeting": true,
+        "cleanedUser": true,
+        "retries": 0
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat1/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat2/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat3/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat4/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat5/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat6/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat7/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat8/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    },
+    {
+      "test_output": "flows-upload-reused-key-FE-4ac04-nual-retry-uses-a-fresh-key-chromium-repeat9/upload-reused-key-result.json",
+      "result": {
+        "firstUpload": 201,
+        "reusedStatus": 422,
+        "retryStatus": 201,
+        "uiPosts": 2,
+        "uiKeyRotated": true,
+        "secondFilePreserved": true,
+        "fileKept": true,
+        "totalMeetings": 2,
+        "cleanedMeetings": 2,
+        "cleanedUser": true,
+        "retries": 0,
+        "headerOnlyInterception": true,
+        "syntheticOnly": true,
+        "pageErrors": []
+      }
+    }
+  ],
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "appdata_check_scope": "Sets of directory names under audio/artifacts; not full-file hashes. API/worker used isolated temporary storage.",
+  "temporary_storage_removed": true,
+  "container_removed": true,
+  "database_isolation": "One fresh database for the repeat command; each test creates/deletes its own owner and meetings.",
+  "source_note": "E2E source/runtime unchanged during the run. Later edits concern the separate component filter test, docs and coverage threshold."
+}
