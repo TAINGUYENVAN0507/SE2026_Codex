@@ -1,0 +1,55 @@
+##[group]Run uv --directory backend run python scripts/smoke_compose.py
+[36;1muv --directory backend run python scripts/smoke_compose.py[0m
+shell: /usr/bin/bash -e {0}
+env:
+  UV_CACHE_DIR: /home/runner/work/_temp/setup-uv-cache
+##[endgroup]
+Downloading cpython-3.12.16-linux-x86_64-gnu (download) (33.2MiB)
+ Downloaded cpython-3.12.16-linux-x86_64-gnu (download)
+Using CPython 3.12.16
+Creating virtual environment at: .venv
+   Building meeting-pipeline @ file:///home/runner/work/SE2026_Codex/SE2026_Codex/pipeline
+   Building backend @ file:///home/runner/work/SE2026_Codex/SE2026_Codex/backend
+Downloading uvloop (4.3MiB)
+Downloading ruff (9.9MiB)
+Downloading psycopg-binary (5.0MiB)
+Downloading pydantic-core (2.1MiB)
+Downloading pygments (1.2MiB)
+Downloading sqlalchemy (4.5MiB)
+ Downloaded pygments
+ Downloaded pydantic-core
+ Downloaded uvloop
+ Downloaded psycopg-binary
+ Downloaded sqlalchemy
+ Downloaded ruff
+      Built backend @ file:///home/runner/work/SE2026_Codex/SE2026_Codex/backend
+      Built meeting-pipeline @ file:///home/runner/work/SE2026_Codex/SE2026_Codex/pipeline
+Installed 56 packages in 21ms
+1. Đang chờ API sẵn sàng tại http://localhost:8000/api/v1/health (tối đa 60s)...
+   -> API đã sẵn sàng (HTTP 200).
+2. Tạo tài khoản tổng hợp: smoke_322cce7d@example.local...
+   -> Đã tạo user qua docker compose exec api.
+3. Đăng nhập qua POST /api/v1/auth/login...
+   -> Đăng nhập thành công, nhận session cookie.
+4. Tải lên tệp âm thanh WAV tổng hợp...
+   -> Upload thành công: meeting_id=fb38dc4d-3b20-45db-bc95-e0dd31141a56, job_id=70c158a7-c45b-49ba-ad16-26b57e26d1f6
+   -> Tìm kiếm cuộc họp qua GET /api/v1/meetings?q=<canary_title>...
+   -> Tìm thấy đúng cuộc họp vừa tạo theo tiêu đề canary (total == 1).
+5. Theo dõi tiến trình xử lý job qua worker...
+   ... trạng thái: queued (giai đoạn: preprocess)
+   ... trạng thái: running (giai đoạn: preprocess)
+   ... trạng thái: running (giai đoạn: vad)
+   ... trạng thái: running (giai đoạn: diarize)
+   ... trạng thái: succeeded (giai đoạn: summarize)
+   -> Job đã hoàn thành thành công (succeeded).
+   -> Kiểm tra metric pipeline_stage_duration_seconds trên /metrics...
+   -> Đã xác nhận pipeline_stage_duration_seconds_count > 0 trên /metrics.
+   -> Kiểm tra docker compose logs api worker không chứa tiêu đề canary...
+   -> API workers: 4/4 process.
+   -> Xác nhận log của container api và worker không chứa tiêu đề canary.
+6. Tải bản xuất cuộc họp qua GET /api/v1/meetings/{id}/export...
+   -> Tải xuất biên bản (TXT, JSON, MD) thành công.
+7. Dọn dẹp dữ liệu kiểm thử (DELETE meeting & user)...
+   -> Đã xóa meeting và user tổng hợp sạch sẽ.
+
+=== SMOKE TEST THÀNH CÔNG: Toàn bộ quy trình End-to-End đã đạt ===
