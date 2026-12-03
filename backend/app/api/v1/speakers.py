@@ -79,6 +79,13 @@ def serialize_speaker(spk: Speaker, db: Session, meeting_id: str) -> SpeakerOut:
     response_model=SpeakerOut,
     status_code=status.HTTP_200_OK,
     responses={
+        503: {
+            "model": ErrorResponse,
+            "description": "SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After",
+            "headers": {
+                "Retry-After": {"schema": {"type": "string"}, "description": "Số giây chờ"}
+            },
+        },
         404: {"model": ErrorResponse, "description": "Không tìm thấy người nói"},
         409: {
             "model": ErrorResponse,

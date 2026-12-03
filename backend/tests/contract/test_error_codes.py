@@ -107,3 +107,9 @@ def test_conflict_responses_document_all_edit_and_rerun_codes() -> None:
         description = paths[path][method]["responses"]["409"]["description"]
         missing = sorted(code for code in codes if code not in description)
         assert not missing, f"{method.upper()} {path} thiếu mô tả mã 409: {missing}"
+        unavailable = paths[path][method]["responses"]["503"]
+        assert "SERVICE_UNAVAILABLE" in unavailable["description"]
+        assert unavailable["headers"]["Retry-After"]["schema"]["type"] == "string"
+        assert unavailable["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }

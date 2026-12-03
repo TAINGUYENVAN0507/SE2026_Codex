@@ -124,6 +124,13 @@ def get_job(
     response_model=JobOut,
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        503: {
+            "model": ErrorResponse,
+            "description": "SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After",
+            "headers": {
+                "Retry-After": {"schema": {"type": "string"}, "description": "Số giây chờ"}
+            },
+        },
         404: {"model": ErrorResponse, "description": "Không tìm thấy cuộc họp hoặc tệp âm thanh"},
         409: {
             "model": ErrorResponse,
