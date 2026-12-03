@@ -190,6 +190,21 @@ def retry_meeting_job(
             return JobOut.model_validate(idem_res.response_body)
         db.commit()
 
+        # Commit key nhả khóa; đọc lại trạng thái mới nhất trước khi kiểm bản sửa và tạo job.
+        meeting = db.execute(
+            select(Meeting)
+            .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if meeting is None:
+            _release_idempotency_key(db, idempotency_service, idem_res)
+            raise APIError(
+                code="MEETING_NOT_FOUND",
+                message="Không tìm thấy cuộc họp được yêu cầu.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
     # 2. Đang có job queued hoặc running (hoặc retry_scheduled) thì 409 JOB_ALREADY_ACTIVE kèm job
     active_job = db.execute(
         select(Job).where(

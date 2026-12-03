@@ -420,14 +420,6 @@ def test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending(
     assert (while_queued, finished) == ("pending", "ready")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "C review #95 ngày 2026-12-03: POST /jobs có Idempotency-Key commit bản ghi idempotency "
-        "ngay sau khi khóa cuộc họp, commit đó nhả khóa; bản sửa chen vào được và bị job ghi đè. "
-        "Giao B."
-    ),
-)
 def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
     db_session: Session, storage: LocalStorage, monkeypatch
 ) -> None:
