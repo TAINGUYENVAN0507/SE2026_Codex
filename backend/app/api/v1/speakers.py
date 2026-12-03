@@ -25,6 +25,7 @@ from app.schemas.meeting import SpeakerOut
 from app.schemas.transcript import SpeakerPatch
 from app.services.audit import record_edit
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
+from app.services.meetings.locking import acquire_meeting_lock
 
 router = APIRouter()
 
@@ -97,11 +98,12 @@ def patch_meeting_speaker(
     request: Request,
 ) -> SpeakerOut:
     """Cập nhật tên hiển thị người nói với kiểm tra optimistic concurrency control."""
-    meeting = db.execute(
+    meeting_query = (
         select(Meeting)
         .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
         .with_for_update()
-    ).scalar_one_or_none()
+    )
+    meeting = acquire_meeting_lock(db, meeting_query)
     if meeting is None:
         raise APIError(
             code="NOT_FOUND",

@@ -32,6 +32,7 @@ from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.job import JobErrorOut, JobOut, JobRetryCreate
 from app.services.idempotency import IdempotencyCheckResult, IdempotencyService
+from app.services.meetings.locking import acquire_meeting_lock
 from app.services.meetings.queries import get_latest_job_for_meeting
 from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
@@ -155,9 +156,9 @@ def retry_meeting_job(
     """Chạy lại tiến trình xử lý từ một stage nhất định (hoặc chạy lại toàn bộ)."""
     cleaned_idem_key = validate_idempotency_key(idempotency_key, required=False)
 
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id).with_for_update()
-    ).scalar_one_or_none()
+    meeting = acquire_meeting_lock(
+        db, select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+    )
     if not meeting or meeting.owner_id != current_user.id:
         raise APIError(
             code="MEETING_NOT_FOUND",
@@ -191,12 +192,16 @@ def retry_meeting_job(
         db.commit()
 
         # Commit key nhả khóa; đọc lại trạng thái mới nhất trước khi kiểm bản sửa và tạo job.
-        meeting = db.execute(
-            select(Meeting)
-            .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).scalar_one_or_none()
+        try:
+            meeting = acquire_meeting_lock(
+                db,
+                select(Meeting)
+                .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
+                .with_for_update(),
+            )
+        except APIError:
+            _release_idempotency_key(db, idempotency_service, idem_res)
+            raise
         if meeting is None:
             _release_idempotency_key(db, idempotency_service, idem_res)
             raise APIError(

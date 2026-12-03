@@ -97,6 +97,7 @@ Worker chịu trách nhiệm claim các job ở trạng thái `queued` và thự
 Hệ thống hỗ trợ các biến môi trường cấu hình kết nối và giám sát sau (tham khảo `.env.example` ở thư mục gốc):
 
 - `WEB_CONCURRENCY` (hoặc `API_WORKERS`): Số tiến trình uvicorn worker xử lý request API (mặc định trong `Settings`: `1`; Docker Compose đặt `4`).
+- `DB_LOCK_TIMEOUT_MS`: Giới hạn chờ khóa hàng cuộc họp cho sửa đoạn thoại, đổi tên người nói và chạy lại job (mặc định `5000` ms, từ `1` tới `60000`). Hết hạn trả 503 `SERVICE_UNAVAILABLE`, `Retry-After: 2`; SQLite bỏ qua thiết lập PostgreSQL này. Giá trị khởi tạo, chưa phải ngưỡng tối ưu đã đo dưới tải.
 - `DB_RESERVED_CONNECTIONS`: Số kết nối cơ sở dữ liệu dự phòng dành riêng cho worker (claim job, heartbeat), migration và quản trị admin (mặc định: `20`). Tổng kết nối: `API_WORKERS * API_MAX_INFLIGHT + DB_RESERVED_CONNECTIONS <= POSTGRES_MAX_CONNECTIONS`.
 - Docker Compose mặc định chạy 4 process API với `API_MAX_INFLIGHT=20`; cùng 20 kết nối dự phòng, tổng bằng giới hạn 100 kết nối của PostgreSQL. [Bằng chứng tải 247 client ngày 2026-11-28](../docs/evidence/load-247/procs-2026-11-28/README.md).
 - `PROMETHEUS_MULTIPROC_DIR`: Đường dẫn thư mục lưu trữ số liệu thống kê đa tiến trình của Prometheus client (mặc định: không đặt, chạy chế độ single-process registry).
