@@ -42,6 +42,26 @@ def storage(tmp_path: Path) -> LocalStorage:
     return LocalStorage(base_dir=tmp_path)
 
 
+def _wait_for_meeting_lock(db: Session, future) -> None:
+    """Chờ PostgreSQL xác nhận request bị chặn, tránh đoán thứ tự bằng sleep cố định."""
+    deadline = perf_counter() + 3
+    with db.get_bind().connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+        while perf_counter() < deadline:
+            if future.done():
+                raise AssertionError("Request kết thúc trước khi đợi khóa hàng cuộc họp.")
+            waiting = monitor.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock' "
+                    "AND cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE '%meetings%'"
+                )
+            )
+            if waiting:
+                return
+            sleep(0.01)
+    raise AssertionError("Không quan sát được request đợi khóa hàng cuộc họp.")
+
+
 @pytest.fixture
 def make_client(db_session: Session, storage: LocalStorage) -> Generator[object, None, None]:
     app = create_app()
@@ -382,8 +402,7 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
             rerun_future = pool.submit(
                 rerun_client.post, f"{base}/jobs", json={"from_stage": "asr"}
             )
-            sleep(0.2)
-            assert not rerun_future.done(), "Request chạy lại không đợi khóa cuộc họp."
+            _wait_for_meeting_lock(db_session, rerun_future)
             allow_edit_commit.set()
             edited = edit_future.result(timeout=5)
             rerun = rerun_future.result(timeout=5)
@@ -490,8 +509,7 @@ def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
                 f"{base}/segments/{segment.id}",
                 json={"text": "bản sửa chen vào lúc job sắp tạo", "version": 1},
             )
-            sleep(0.3)
-            edit_waited = not edit_future.done()
+            _wait_for_meeting_lock(db_session, edit_future)
             allow_rerun_commit.set()
             rerun = rerun_future.result(timeout=5)
             edited = edit_future.result(timeout=5)
@@ -501,7 +519,6 @@ def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
             edit_client.close()
 
     assert rerun.status_code == 202, rerun.text[:300]
-    assert edit_waited, f"Request sửa không đợi khóa cuộc họp: {edited.status_code}"
     assert edited.status_code == 409, edited.text[:300]
     assert edited.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
 
