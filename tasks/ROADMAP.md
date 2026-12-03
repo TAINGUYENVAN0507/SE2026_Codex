@@ -485,3 +485,29 @@ Bắt đầu từ `main` `abe90c8`. Lỗi mới C tái hiện hoặc thấy khi 
 | A | Theo dõi job khi 409; không kẹt khi không đọc được job; trang chi tiết theo job đang chạy; đoạn thoại bị thay; E2E sửa khi đang chạy lại; E2E key upload dùng lại; a11y; ngưỡng coverage; kịch bản demo |
 | B | Dấu gồm tên file; tóm tắt `pending` khi chạy lại toàn bộ; khóa thứ tự giữa sửa và chạy lại; race `Idempotency-Key`; smoke đếm process; trạng thái job trong danh sách; contract 409; ADR 0004; runbook. Đúng 10 commit |
 | C | `xfail` cho hai lỗi giao B; chạy lại mutation; coverage; bảng yêu cầu ROADMAP; 247 client 4/2 process xen kẽ; 40 client; thời gian phản hồi PR; bản đồ bằng chứng; giao việc |
+
+**Kết quả (Đợt 21):**
+- #95 (B, `1f7bd98`): dấu upload gồm tên file làm tiêu đề; tóm tắt `pending` khi có bất kỳ job đang hoạt động; khóa hàng cuộc họp ở `PATCH` đoạn thoại, người nói và `POST /jobs`; nhánh race của `Idempotency-Key` trả 422; smoke Compose đếm process API (CI in 4/4); `latest_job_status` trong danh sách; contract 409; ADR 0004; runbook. Ba `xfail` của C đã bỏ. **15 commit**, đề bài ghi đúng 10. A không review; nhóm trưởng approve sau 15,6 giờ.
+- #94 (A, `f126de2`): tạo lại tóm tắt theo dõi job khi gặp 409; thôi theo dõi khi không đọc được job; trang chi tiết theo dõi job chạy lại và đọc lại kết quả một lần; đoạn thoại bị thay sau khi chạy lại báo rõ và cho tải lại; ba E2E mới trên API thật; ngưỡng coverage 88 / 83. Đúng 10 commit. B không review; nhóm trưởng approve sau 20,9 giờ, **quá 20 giờ**.
+- C gộp hai PR với `main` rồi chạy lại trước khi merge:
+  - Backend trên PostgreSQL 16: 625 passed, 0 skipped, 0 xfailed, không warning.
+  - Frontend: 401 passed.
+  - E2E: 35 test ở 5 kịch bản đều đạt, `--retries=0`.
+  - `main` sau merge giống hệt cây đã chạy.
+- Lỗi C tái hiện khi review #95: chạy lại có `Idempotency-Key` commit giữa lúc khóa và lúc tạo job, nên khóa bị nhả; bản sửa chen vào được (200) rồi job được tạo (202). Bắt bằng `xfail` strict.
+- Gỡ ngược 7 chỗ sửa của #95: 6 bị bắt; bỏ khóa ở `PATCH` người nói không làm test nào đỏ.
+- 247 client ngày 12-03 (4 process, như Compose): 6/6, 1,05 đến 1,29 s. 40 client: 1 process 6/6, 4 process 6/6 (0,24 đến 0,29 s).
+
+### Đợt 22 (giao ngày 2026-12-03: `tasks/2026-12-03/`, sau hạn nộp, mỗi người 10 commit)
+
+Bắt đầu từ `main` `f126de2`. Lỗi mới C tái hiện hoặc thấy khi review:
+- **Chạy lại có `Idempotency-Key` nhả khóa trước khi tạo job** (`xfail` strict, giao B).
+- **Khóa ở đường đổi tên người nói chưa có test** (mutant R04 sống).
+- Đọc code: chờ khóa hàng không có giới hạn; đường lỗi của upload (lưu file, probe, DB) chưa có test.
+- Giao diện: danh sách cuộc họp chưa dùng `latest_job_status`, nên cuộc họp đang chạy lại vẫn hiện "Đã hoàn thành" và danh sách không poll.
+
+| Member | Việc |
+|---|---|
+| A | Danh sách báo đang xử lý lại; danh sách poll theo job; 503 khi chờ khóa giữ bản nháp; E2E danh sách khi chạy lại; a11y; chạy lặp E2E mới 10 lần; bộ lọc "Đang xử lý"; kịch bản demo; coverage |
+| B | Khóa giữ tới khi tạo job khi có key; test khóa đường người nói (7/7 mutant); chờ khóa có giới hạn, 503; đường lỗi upload; nhánh còn thiếu của `segments.py`, `speakers.py`; test song song chạy lặp 20 lần; contract 503; ADR 0004 phần khóa; runbook. Đúng 10 commit |
+| C | Review và merge #94, #95; `xfail` khóa khi có key; gỡ ngược bản sửa của #95; coverage; container Compose 4 process; 247 client; 40 client 1 và 4 process; phản hồi PR; bản đồ bằng chứng; giao việc |
