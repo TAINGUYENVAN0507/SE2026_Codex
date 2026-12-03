@@ -13,6 +13,7 @@ const cases: Record<string, string[]> = {
     'flows/upload-reused-key.spec.ts',
     'flows/edit.spec.ts',
     'flows/rerun-edit-refused.spec.ts',
+    'flows/meeting-list-rerun.spec.ts',
     'flows/summary-edit.spec.ts',
     'flows/evidence-seek.spec.ts',
     'flows/delete.spec.ts',
