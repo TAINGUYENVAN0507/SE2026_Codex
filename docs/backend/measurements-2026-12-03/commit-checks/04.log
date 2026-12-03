@@ -1,0 +1,7 @@
+COMMAND ["-m", "ruff", "check", "app", "tests", "scripts"]
+All checks passed!
+COMMAND ["-m", "ruff", "format", "--check", "app", "tests", "scripts"]
+174 files already formatted
+COMMAND ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/integration/test_idempotency_payload_postgres.py"]
+.........                                                                [100%]
+9 passed in 5.73s

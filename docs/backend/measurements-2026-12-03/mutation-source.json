@@ -1,0 +1,31 @@
+{
+  "snapshot": "reports/dec03/mutation-snapshot",
+  "sha256": {
+    "app/services/meetings/upload.py": "9d04188467fc1cb534b7199941cd0d7d4b8b8379db4d81e93fdd497718f5c519",
+    "app/api/v1/summary.py": "6747c282431197a5e32152e32d8eb257c4b35b31d198ace67453d5d1601e8422",
+    "app/api/v1/segments.py": "dd34eba04ff2273cc256535cea81b355b9b8db6b22eabac6aa9c85320fe76fab",
+    "app/api/v1/speakers.py": "ac8cb2d996b1e34a554621f4ba7c1e649f22bf4abc0905bfdf34a58a53816d7e",
+    "app/api/v1/jobs.py": "18cfc273c1a6495f196c623c9fd0fa9390c05e740331031a9aeb13356b2eb077",
+    "app/services/idempotency/service.py": "feaad5cbb6ed32e97d513f4be343a2876c45997115cf5528790f2d5de5410484",
+    "app/services/meetings/queries.py": "5d40bcec8f3a8a3594ca8fba28134cd96e51e681417fa7084f31c18a1779a4bc"
+  },
+  "normalized_sha256": {
+    "app/services/meetings/upload.py": "fe8b1e5afc865d1093f94012da0b9724240c9186d37ec5de30be188e4eb535a0",
+    "app/api/v1/summary.py": "1df4e4d668786791bd210d370a725daab5d46d46889ee08dec57f7c0a687c325",
+    "app/api/v1/segments.py": "74b005d67e3cc6c9a9e91717d06435d6c53de84ec44c22feb62e958b73db763b",
+    "app/api/v1/speakers.py": "1a5a30006aafdce3b26430fc895c62a3e65029ec0173054bd690e32ca67cf7a4",
+    "app/api/v1/jobs.py": "14de17f1e152dc757a8349a6d90d3ffa552c93d5a97d920b2b18791362463720",
+    "app/services/idempotency/service.py": "feaad5cbb6ed32e97d513f4be343a2876c45997115cf5528790f2d5de5410484",
+    "app/services/meetings/queries.py": "5d40bcec8f3a8a3594ca8fba28134cd96e51e681417fa7084f31c18a1779a4bc"
+  },
+  "restored_normalized_sha256": {
+    "app/services/meetings/upload.py": "fe8b1e5afc865d1093f94012da0b9724240c9186d37ec5de30be188e4eb535a0",
+    "app/api/v1/summary.py": "1df4e4d668786791bd210d370a725daab5d46d46889ee08dec57f7c0a687c325",
+    "app/api/v1/segments.py": "74b005d67e3cc6c9a9e91717d06435d6c53de84ec44c22feb62e958b73db763b",
+    "app/api/v1/speakers.py": "1a5a30006aafdce3b26430fc895c62a3e65029ec0173054bd690e32ca67cf7a4",
+    "app/api/v1/jobs.py": "14de17f1e152dc757a8349a6d90d3ffa552c93d5a97d920b2b18791362463720",
+    "app/services/idempotency/service.py": "feaad5cbb6ed32e97d513f4be343a2876c45997115cf5528790f2d5de5410484",
+    "app/services/meetings/queries.py": "5d40bcec8f3a8a3594ca8fba28134cd96e51e681417fa7084f31c18a1779a4bc"
+  },
+  "all_restored": true
+}

@@ -1,0 +1,7 @@
+COMMAND ["-m", "ruff", "check", "app", "tests", "scripts"]
+All checks passed!
+COMMAND ["-m", "ruff", "format", "--check", "app", "tests", "scripts"]
+176 files already formatted
+COMMAND ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/integration/test_meeting_lock_runbook.py"]
+.                                                                        [100%]
+1 passed in 2.08s

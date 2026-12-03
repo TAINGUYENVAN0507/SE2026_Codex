@@ -1,0 +1,27 @@
+{
+  "commands": [
+    {
+      "args": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "exit_code": 0,
+      "elapsed_sec": 1.572,
+      "output": "\n> vietnamese-meeting-minutes-frontend@0.0.0 gen:api\n> openapi-typescript ../contracts/openapi.json -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts\n\n✨ openapi-typescript 7.13.0\n🚀 ../contracts/openapi.json → src/api/schema.d.ts [85.3ms]\nsrc/api/schema.d.ts 170ms\n"
+    },
+    {
+      "args": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "elapsed_sec": 6.775,
+      "output": "\n> vietnamese-meeting-minutes-frontend@0.0.0 typecheck\n> tsc -b --pretty false\n\n"
+    }
+  ],
+  "schema_before": "67c694848295105d3395d24b3196546814c7747023806d92292041e31468bcc4",
+  "schema_after": "67c694848295105d3395d24b3196546814c7747023806d92292041e31468bcc4",
+  "drift": false
+}

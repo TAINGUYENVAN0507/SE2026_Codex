@@ -1,0 +1,60 @@
+{
+  "passed": 640,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 0,
+  "warnings": 0,
+  "elapsed_sec": 373.56,
+  "coverage": {
+    "covered_lines": 3241,
+    "num_statements": 3445,
+    "percent_covered": 94.07837445573294,
+    "percent_covered_display": "94",
+    "missing_lines": 204,
+    "excluded_lines": 13,
+    "percent_statements_covered": 94.07837445573294,
+    "percent_statements_covered_display": "94"
+  },
+  "files": {
+    "app/api/v1/segments.py": {
+      "covered_lines": 75,
+      "num_statements": 75,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "app/api/v1/speakers.py": {
+      "covered_lines": 64,
+      "num_statements": 64,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "app/services/meetings/locking.py": {
+      "covered_lines": 21,
+      "num_statements": 22,
+      "percent_covered": 95.45454545454545,
+      "percent_covered_display": "95",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.45454545454545,
+      "percent_statements_covered_display": "95"
+    },
+    "app/services/meetings/upload.py": {
+      "covered_lines": 91,
+      "num_statements": 94,
+      "percent_covered": 96.80851063829788,
+      "percent_covered_display": "97",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.80851063829788,
+      "percent_statements_covered_display": "97"
+    }
+  }
+}
