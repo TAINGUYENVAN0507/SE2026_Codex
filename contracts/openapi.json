@@ -760,7 +760,7 @@
             }
           },
           "409": {
-            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
+            "description": "VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript",
             "content": {
               "application/json": {
                 "schema": {
@@ -846,7 +846,7 @@
             }
           },
           "409": {
-            "description": "Xung đột phiên bản hoặc job đang ghi lại transcript",
+            "description": "VERSION_CONFLICT: phiên bản đã đổi; JOB_ALREADY_ACTIVE: job đang ghi transcript",
             "content": {
               "application/json": {
                 "schema": {
@@ -1355,7 +1355,7 @@
             }
           },
           "409": {
-            "description": "Job đang chạy hoặc đã thành công hoặc có chỉnh sửa người dùng",
+            "description": "JOB_ALREADY_ACTIVE: job đang chạy; JOB_ALREADY_SUCCEEDED: job đã thành công; HAS_USER_EDITS: transcript đã được sửa",
             "content": {
               "application/json": {
                 "schema": {
@@ -2954,6 +2954,26 @@
             "title": "Latest Job Id",
             "description": "UUID của job xử lý gần nhất"
           },
+          "latest_job_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "retry_scheduled",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Job Status",
+            "description": "Trạng thái job xử lý gần nhất"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -3160,6 +3180,26 @@
             ],
             "title": "Latest Job Id",
             "description": "UUID của job xử lý gần nhất"
+          },
+          "latest_job_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "retry_scheduled",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Job Status",
+            "description": "Trạng thái job xử lý gần nhất"
           },
           "created_at": {
             "anyOf": [

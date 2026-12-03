@@ -1,0 +1,20 @@
+FF                                                                       [100%]
+================================== FAILURES ===================================
+______ test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock ______
+tests\integration\test_rerun_in_progress_postgres.py:237: in test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock
+    assert not rerun_future.done(), "Request chạy lại không đợi khóa cuộc họp."
+E   AssertionError: Request chạy lại không đợi khóa cuộc họp.
+E   assert not True
+E    +  where True = done()
+E    +    where done = <Future at 0x20812b9e540 state=finished returned Response>.done
+_____ test_concurrent_same_key_with_different_titles_returns_201_and_422 ______
+tests\integration\test_idempotency_payload_postgres.py:236: in test_concurrent_same_key_with_different_titles_returns_201_and_422
+    assert sorted(response.status_code for response in responses) == [201, 422]
+E   assert [201, 409] == [201, 422]
+E
+E     At index 1 diff: 409 != 422
+E     Use -v to get more diff
+=========================== short test summary info ===========================
+FAILED tests/integration/test_rerun_in_progress_postgres.py::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock
+FAILED tests/integration/test_idempotency_payload_postgres.py::test_concurrent_same_key_with_different_titles_returns_201_and_422
+2 failed in 2.97s

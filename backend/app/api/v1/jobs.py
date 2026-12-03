@@ -126,7 +126,11 @@ def get_job(
         404: {"model": ErrorResponse, "description": "Không tìm thấy cuộc họp hoặc tệp âm thanh"},
         409: {
             "model": ErrorResponse,
-            "description": "Job đang chạy hoặc đã thành công hoặc có chỉnh sửa người dùng",
+            "description": (
+                "JOB_ALREADY_ACTIVE: job đang chạy; "
+                "JOB_ALREADY_SUCCEEDED: job đã thành công; "
+                "HAS_USER_EDITS: transcript đã được sửa"
+            ),
         },
         410: {"model": ErrorResponse, "description": "Tệp âm thanh đã hết hạn lưu trữ"},
         422: {"model": ErrorResponse, "description": "Idempotency-Key đã dùng cho nội dung khác"},
@@ -151,7 +155,9 @@ def retry_meeting_job(
     """Chạy lại tiến trình xử lý từ một stage nhất định (hoặc chạy lại toàn bộ)."""
     cleaned_idem_key = validate_idempotency_key(idempotency_key, required=False)
 
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
+    meeting = db.execute(
+        select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+    ).scalar_one_or_none()
     if not meeting or meeting.owner_id != current_user.id:
         raise APIError(
             code="MEETING_NOT_FOUND",

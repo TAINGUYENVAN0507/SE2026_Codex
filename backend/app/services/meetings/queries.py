@@ -125,6 +125,7 @@ def serialize_meeting_summary(
         },
         warnings=[],
         latest_job_id=resolved_job.id if resolved_job else None,
+        latest_job_status=resolved_job.status if resolved_job else None,
         created_at=meeting.created_at,
         updated_at=meeting.updated_at,
         version=meeting.version,

@@ -123,13 +123,18 @@ class IdempotencyService:
                     IdempotencyKey.endpoint == endpoint,
                 )
             ).scalar_one_or_none()
+            if (
+                existing
+                and existing.request_hash
+                and request_hash
+                and existing.request_hash != request_hash
+            ):
+                raise APIError(
+                    code="IDEMPOTENCY_KEY_REUSED",
+                    message="Idempotency-Key đã được dùng cho nội dung yêu cầu khác.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ) from exc
             if existing and existing.status == "completed":
-                if existing.request_hash and request_hash and existing.request_hash != request_hash:
-                    raise APIError(
-                        code="IDEMPOTENCY_KEY_REUSED",
-                        message="Idempotency-Key đã được dùng cho nội dung yêu cầu khác.",
-                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    ) from exc
                 return IdempotencyCheckResult(
                     is_replayed=True,
                     response_code=existing.response_code or 200,

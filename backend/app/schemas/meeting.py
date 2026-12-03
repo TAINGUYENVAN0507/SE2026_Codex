@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.job import JobOut
+from app.schemas.job import JobOut, JobStatus
 
 MeetingStatus = Literal["queued", "processing", "ready", "partial", "failed"]
 MeetingSource = Literal["upload", "recording"]
@@ -78,6 +78,9 @@ class MeetingOut(BaseModel):
     artifacts: MeetingArtifactsOut = Field(..., description="Trạng thái các artifacts được sinh ra")
     warnings: list[str] = Field(default_factory=list, description="Danh sách các cảnh báo xử lý")
     latest_job_id: str | None = Field(default=None, description="UUID của job xử lý gần nhất")
+    latest_job_status: JobStatus | None = Field(
+        default=None, description="Trạng thái job xử lý gần nhất"
+    )
     created_at: datetime | str = Field(..., description="Thời điểm tạo cuộc họp ISO 8601 UTC")
     updated_at: datetime | str = Field(..., description="Thời điểm cập nhật gần nhất ISO 8601 UTC")
     version: int = Field(default=1, description="Phiên bản phục vụ optimistic locking")

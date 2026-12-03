@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import json
 import subprocess
 import sys
 import time
@@ -83,6 +84,39 @@ def create_synthetic_user(email: str, name: str, password: str) -> None:
         print("   -> Đã tạo user qua local database session.")
     except Exception as exc:
         raise RuntimeError(f"Không thể tạo user tổng hợp: {exc}") from exc
+
+
+def check_api_worker_processes() -> None:
+    """Xác nhận số process con của API khớp cấu hình API_WORKERS trong container."""
+    code = "\n".join(
+        (
+            "import json, os",
+            "from pathlib import Path",
+            "from scripts.count_api_workers import count_api_workers",
+            "expected = int(os.environ.get('API_WORKERS', '1'))",
+            "actual = count_api_workers(Path('/proc'), expected)",
+            "print(json.dumps({'expected': expected, 'actual': actual}))",
+        )
+    )
+    try:
+        proc = subprocess.run(
+            ["docker", "compose", "exec", "-T", "api", "python", "-c", code],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Không tìm thấy docker CLI để kiểm tra process API.") from exc
+    if proc.returncode != 0:
+        raise RuntimeError(f"Không đếm được process API trong container: {proc.stderr.strip()}")
+    try:
+        result = json.loads(proc.stdout.strip().splitlines()[-1])
+        expected, actual = result["expected"], result["actual"]
+    except (IndexError, KeyError, ValueError) as exc:
+        raise RuntimeError("Kết quả đếm process API trong container không hợp lệ.") from exc
+    print(f"   -> API workers: {actual}/{expected} process.")
+    if actual != expected:
+        raise RuntimeError(f"API chạy {actual} process nhưng API_WORKERS yêu cầu {expected}.")
 
 
 def run_smoke(base_url: str, timeout_sec: int = 60, skip_docker_logs: bool = False) -> None:
@@ -200,9 +234,10 @@ def run_smoke(base_url: str, timeout_sec: int = 60, skip_docker_logs: bool = Fal
         # 5.2 Kiểm tra log container api và worker không chứa tiêu đề canary (AD-018, BE-16)
         print("   -> Kiểm tra docker compose logs api worker không chứa tiêu đề canary...")
         if skip_docker_logs:
-            print("   [BỎ QUA] Chưa kiểm log container do sử dụng cờ --skip-docker-logs.")
+            print("   [BỎ QUA] Chưa kiểm tra process/log container do dùng --skip-docker-logs.")
         else:
             try:
+                check_api_worker_processes()
                 logs_proc = subprocess.run(
                     ["docker", "compose", "logs", "api", "worker"],
                     capture_output=True,

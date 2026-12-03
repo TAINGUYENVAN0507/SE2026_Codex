@@ -69,7 +69,6 @@ def get_meeting_summary(
             .where(
                 Job.meeting_id == meeting.id,
                 Job.status.in_(("queued", "running", "retry_scheduled")),
-                Job.from_stage == "summarize",
             )
             .limit(1)
         ).scalar_one_or_none()
