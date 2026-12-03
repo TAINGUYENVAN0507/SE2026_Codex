@@ -1,5 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -119,4 +127,44 @@ it('FE-20: polls a ready rerun and stops once its job succeeds', async () => {
   expect(reads).toBe(3)
   await advance(15000)
   expect(reads).toBe(3)
+})
+
+it('FE-20: processing filter uses meeting status and excludes ready reruns', async () => {
+  const base = fixture.items[0] as MeetingList['items'][number]
+  const rerun: MeetingList['items'][number] = {
+    ...base,
+    title: 'Cuộc họp đang chạy lại',
+    status: 'ready' as const,
+    latest_job_status: 'running' as const,
+  }
+  const processing: MeetingList['items'][number] = {
+    ...base,
+    id: '00000000-0000-4000-8000-000000000002',
+    title: 'Cuộc họp xử lý lần đầu',
+    status: 'processing' as const,
+    latest_job_status: 'running' as const,
+  }
+  const requested: (string | null)[] = []
+  setup(rerun)
+  server.use(
+    http.get('*/api/v1/meetings', ({ request }) => {
+      const status = new URL(request.url).searchParams.get('status')
+      requested.push(status)
+      const items = [rerun, processing].filter(
+        (item) => !status || item.status === status,
+      )
+      return HttpResponse.json({ ...fixture, items, total: items.length })
+    }),
+  )
+  await screen.findByText(rerun.title)
+  expect(screen.getByText('Đang xử lý lại')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /^Đang xử lý/ }))
+  await waitFor(() => {
+    expect(requested.at(-1)).toBe('processing')
+    expect(screen.queryByText(rerun.title)).not.toBeInTheDocument()
+  })
+  expect(screen.getByText(processing.title)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /^Tất cả/ }))
+  expect(await screen.findByText(rerun.title)).toBeVisible()
+  expect(screen.getByText('Đang xử lý lại')).toBeVisible()
 })
