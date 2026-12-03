@@ -418,3 +418,88 @@ def test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending(
 
     # Hôm nay: ("failed", "ready").
     assert (while_queued, finished) == ("pending", "ready")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "C review #95 ngày 2026-12-03: POST /jobs có Idempotency-Key commit bản ghi idempotency "
+        "ngay sau khi khóa cuộc họp, commit đó nhả khóa; bản sửa chen vào được và bị job ghi đè. "
+        "Giao B."
+    ),
+)
+def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
+    db_session: Session, storage: LocalStorage, monkeypatch
+) -> None:
+    """Chạy lại có Idempotency-Key đi trước: bản sửa phải đợi khóa rồi nhận 409.
+
+    Chiều ngược với `test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock`:
+    request chạy lại đã qua bước kiểm `HAS_USER_EDITS` nhưng chưa commit job thì dừng lại.
+    Nếu khóa hàng cuộc họp còn giữ, request sửa phải đợi; khi job đã commit, bước kiểm job
+    đang hoạt động của request sửa trả 409 `JOB_ALREADY_ACTIVE`.
+    """
+    user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    engine = db_session.get_bind()
+
+    def make_isolated_client() -> TestClient:
+        app = create_app()
+
+        def get_independent_session():
+            session = Session(engine)
+            try:
+                yield session
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db] = get_independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        return TestClient(app, raise_server_exceptions=False)
+
+    rerun_checked = Event()
+    allow_rerun_commit = Event()
+    from app.api.v1 import jobs as job_routes
+
+    retention_check = job_routes.is_audio_retention_expired
+
+    def pause_after_edit_check(*args, **kwargs):
+        # Được gọi sau bước kiểm HAS_USER_EDITS và trước khi tạo job.
+        result = retention_check(*args, **kwargs)
+        rerun_checked.set()
+        if not allow_rerun_commit.wait(timeout=10):
+            raise TimeoutError("Không nhận được tín hiệu cho phép tạo job.")
+        return result
+
+    monkeypatch.setattr(job_routes, "is_audio_retention_expired", pause_after_edit_check)
+    rerun_client = make_isolated_client()
+    edit_client = make_isolated_client()
+    base = f"/api/v1/meetings/{meeting.id}"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            rerun_future = pool.submit(
+                rerun_client.post,
+                f"{base}/jobs",
+                json={"from_stage": "asr"},
+                headers={"Idempotency-Key": str(uuid.uuid4())},
+            )
+            assert rerun_checked.wait(timeout=5), "Request chạy lại không tới bước tạo job."
+            edit_future = pool.submit(
+                edit_client.patch,
+                f"{base}/segments/{segment.id}",
+                json={"text": "bản sửa chen vào lúc job sắp tạo", "version": 1},
+            )
+            sleep(0.3)
+            edit_waited = not edit_future.done()
+            allow_rerun_commit.set()
+            rerun = rerun_future.result(timeout=5)
+            edited = edit_future.result(timeout=5)
+        finally:
+            allow_rerun_commit.set()
+            rerun_client.close()
+            edit_client.close()
+
+    assert rerun.status_code == 202, rerun.text[:300]
+    assert edit_waited, f"Request sửa không đợi khóa cuộc họp: {edited.status_code}"
+    assert edited.status_code == 409, edited.text[:300]
+    assert edited.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
