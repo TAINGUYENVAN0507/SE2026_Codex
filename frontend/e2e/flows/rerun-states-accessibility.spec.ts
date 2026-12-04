@@ -161,6 +161,25 @@ test('FE-16: Chromium axe checks the following-job, refused-edit and replaced-tr
     ).toHaveValue('Bản nháp tổng hợp kiểm khả năng tiếp cận')
     result.reloadFailureKeepsDraft = true
     await scan('transcript-replaced')
+    // Chỉ giữ trạng thái danh sách bằng response tổng hợp cho axe; test API thật nằm ở spec riêng.
+    const list = await (await page.request.get('/api/v1/meetings')).json()
+    await page.route('**/api/v1/meetings?*', (route) =>
+      route.fulfill({
+        json: {
+          ...list,
+          items: list.items.map((item: { id: string }) =>
+            item.id === id
+              ? { ...item, status: 'ready', latest_job_status: 'running' }
+              : item,
+          ),
+        },
+      }),
+    )
+    await page.goto('/meetings')
+    const row = page.locator(`a.meeting-row[href="/meetings/${id}"]`)
+    await expect(row.getByRole('status')).toHaveText('Đang xử lý lại')
+    await expect(row).toHaveAccessibleDescription(/Đang xử lý lại/)
+    await scan('meeting-list-rerun')
   } finally {
     try {
       if (id) {

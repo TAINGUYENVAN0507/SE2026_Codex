@@ -294,3 +294,11 @@ Sau việc 1–7, 401 test/65 file đạt, 0 skipped; đo lines **89.00%**, bran
 Tạo lại tóm tắt gặp job active từ nơi khác thì theo dõi job đó; lỗi đọc job không tạm thời thôi theo dõi và đọc lại summary. Trang ready/partial theo latest_job active, cập nhật transcript/summary khi kết thúc. Lỗi PATCH 409 đọc lại meeting để biết job ngoài tab; 404 có nút tải lại transcript và giữ nháp cũ để chép. Tải lại thất bại giữ nguyên editor. Chi tiết [FE-12](../docs/frontend/FE-12.md), [FE-20](../docs/frontend/FE-20.md), [FE-16](../docs/frontend/FE-16.md).
 
 [Kịch bản demo và lệnh E2E](../docs/frontend/demo-rerun-2026-12-02.md) ghi ba luồng API thật: summary thành công, sửa bị từ chối trong rerun và upload dùng lại key. Cả ba đạt; axe Chromium với response tổng hợp đạt ba trạng thái 0 serious/critical. [Gate local](../docs/evidence/final/frontend-gates-2026-12-02.json): 401 test/65 file, 0 skipped; lines 89.00%, branches 84.93%, ngưỡng 88/83. Dữ liệu QA đã dọn; chưa push/mở PR hoặc xác nhận CI đợt này, review PR mới của B còn chờ.
+
+## Coverage và danh sách chạy lại — 03/12/2026
+
+Sau việc 1–7, coverage đo lines **89.01%** (1378/1548), branches **85.08%** (1421/1670). Áp dụng max(ngưỡng cũ, floor(số đo - 1)): giữ lines **88%**, nâng branches **83 → 84%**. Không thay include/exclude hoặc bỏ source. [Số đo và công thức](../docs/frontend/coverage-2026-12-03.json); gate cuối ghi kiểm lại với ngưỡng mới.
+
+Danh sách ready/partial có latest_job_status active hiện “Đang xử lý lại”, poll 5 giây đến terminal rồi dừng. Bộ lọc Đang xử lý vẫn gửi status=processing, không bao gồm ready rerun. [FE-20](../docs/frontend/FE-20.md). Bốn ca UI 503/Retry-After:2 xanh sẵn: giữ nháp/version và chỉ gửi lại khi người dùng thao tác. [FE-16](../docs/frontend/FE-16.md).
+
+[Demo và lệnh E2E](../docs/frontend/demo-rerun-2026-12-02.md) đã bổ sung danh sách, phân biệt API thật/worker fake với response tổng hợp dùng cho axe. Review contract PR #97 đã đăng, kết quả kiểm độc lập ghi ở [review](../docs/frontend/reviews/PR-97-2026-12-03.md). Chưa push/mở PR hoặc xác nhận CI đợt này.

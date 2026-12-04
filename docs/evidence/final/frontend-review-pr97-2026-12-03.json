@@ -1,0 +1,83 @@
+{
+  "head": "f5a8287bb77cc6c53eac4f91137728da0d806571",
+  "results": [
+    {
+      "label": "pr97-sync",
+      "command": [
+        "uv",
+        "sync",
+        "--locked"
+      ],
+      "exit_code": 0,
+      "duration_sec": 6.08
+    },
+    {
+      "label": "pr97-targeted",
+      "command": [
+        "uv",
+        "run",
+        "--no-sync",
+        "pytest",
+        "-q",
+        "-ra",
+        "--basetemp",
+        "<qa-temp>",
+        "tests/integration/test_rerun_in_progress_postgres.py",
+        "tests/integration/test_meeting_lock_runbook.py",
+        "tests/integration/test_idempotency_payload_postgres.py",
+        "tests/api/test_patch_segment.py",
+        "tests/api/test_patch_speaker_and_summary.py",
+        "tests/contract/test_error_codes.py",
+        "tests/unit/test_admission_control.py"
+      ],
+      "exit_code": 0,
+      "duration_sec": 51.94
+    },
+    {
+      "label": "pr97-contract",
+      "command": [
+        "uv",
+        "run",
+        "--no-sync",
+        "python",
+        "scripts/generate_openapi.py",
+        "--check"
+      ],
+      "exit_code": 0,
+      "duration_sec": 1.74
+    },
+    {
+      "label": "pr97-lint",
+      "command": [
+        "uv",
+        "run",
+        "--no-sync",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0,
+      "duration_sec": 2.08
+    },
+    {
+      "label": "pr97-format",
+      "command": [
+        "uv",
+        "run",
+        "--no-sync",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0,
+      "duration_sec": 0.2
+    }
+  ],
+  "container_removed": true,
+  "timestamp_utc": "2026-12-03T11:29:38.360713+00:00",
+  "review_url": "https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/97#pullrequestreview-6168956946",
+  "passed": 69,
+  "skipped": 0,
+  "xfailed": 0
+}

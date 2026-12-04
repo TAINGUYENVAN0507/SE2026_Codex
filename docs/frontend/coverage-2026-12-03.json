@@ -1,0 +1,75 @@
+{
+  "measured": {
+    "lines": {
+      "total": 1548,
+      "covered": 1378,
+      "skipped": 0,
+      "pct": 89.01
+    },
+    "statements": {
+      "total": 1722,
+      "covered": 1496,
+      "skipped": 0,
+      "pct": 86.87
+    },
+    "functions": {
+      "total": 530,
+      "covered": 441,
+      "skipped": 0,
+      "pct": 83.2
+    },
+    "branches": {
+      "total": 1670,
+      "covered": 1421,
+      "skipped": 0,
+      "pct": 85.08
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "previous_thresholds": {
+    "lines": 88,
+    "branches": 83
+  },
+  "new_thresholds": {
+    "lines": 88,
+    "branches": 84
+  },
+  "formula": "max(previous, floor(measured percentage - 1))",
+  "measurement": {
+    "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+    "command": [
+      "npm.cmd",
+      "run",
+      "test:coverage"
+    ],
+    "cwd": "frontend",
+    "exit_code": 0,
+    "duration_sec": 64.7,
+    "finished_at_utc": "2026-12-03T11:38:49.456411+00:00"
+  },
+  "skipped_tests": 0,
+  "measurement_source": "Working tree includes tasks 1–7, before coverage threshold/documentation commits. Final evidence records source hashes.",
+  "verification_with_new_thresholds": {
+    "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+    "command": [
+      "npm.cmd",
+      "run",
+      "test:coverage"
+    ],
+    "cwd": "frontend",
+    "exit_code": 0,
+    "duration_sec": 61.13,
+    "finished_at_utc": "2026-12-03T11:40:53.975487+00:00"
+  },
+  "tests": {
+    "passed": 413,
+    "files": 67,
+    "failed": 0,
+    "skipped": 0
+  }
+}

@@ -58,6 +58,22 @@ npx.cmd playwright test e2e/flows/upload-reused-key.spec.ts --retries=0
 
 Kết quả: `upload-reused-key-result.json`.
 
+## 4. Danh sách trong lúc chạy lại — bổ sung 03/12/2026
+
+Kịch bản fake: `slow`. API và worker chạy thật với dữ liệu tổng hợp, không đặt E2E_MANUAL_WORKER.
+
+```powershell
+$env:FAKE_SCENARIO='slow'
+npx.cmd playwright test e2e/flows/meeting-list-rerun.spec.ts --retries=0
+```
+
+1. Upload WAV tổng hợp, chờ ready. Spec gọi POST jobs từ summarize bằng page.request; không có nút chạy lại toàn bộ trên danh sách.
+2. Vào Cuộc họp/Tất cả: dòng ready vẫn mở được và hiện chữ “Đang xử lý lại”. Link tham chiếu nhãn trạng thái để công cụ hỗ trợ đọc được.
+3. Job kết thúc: danh sách tự đọc lại mỗi 5 giây và nhãn về “Đã hoàn thành”, không tải lại trang. Không đổi trạng thái meeting sang processing khi rerun.
+4. Bộ lọc “Đang xử lý” gửi status=processing nên chỉ có cuộc họp xử lý lần đầu. Muốn xem ready đang chạy lại, chọn Tất cả hoặc Hoàn thành. Hành vi bộ lọc được kiểm MSW, không gán thành bước đã kiểm ở spec E2E này.
+
+Kết quả kỹ thuật: meeting-list-rerun-result.json. Spec dùng response API thật, đếm navigation sau khi vào danh sách để xác nhận không reload. Spec axe bên dưới dùng response tổng hợp riêng để giữ nhãn đủ lâu; không nhầm hai loại bằng chứng.
+
 ## Kiểm khả năng tiếp cận
 
 ```powershell
@@ -65,7 +81,7 @@ $env:FAKE_SCENARIO='slow'
 npx.cmd playwright test e2e/flows/rerun-states-accessibility.spec.ts --retries=0
 ```
 
-Axe chạy trên Chromium ở 1280px, bật kiểm tương phản, cho ba trạng thái: đang theo dõi job, lỗi sửa 409 và thông báo transcript đã bị thay. Spec dùng response tổng hợp để giữ các trạng thái đủ lâu cho axe; không dùng nó làm bằng chứng API đúng. Vai trò status/alert được kiểm cùng giao diện.
+Axe chạy trên Chromium ở 1280px, bật kiểm tương phản, cho bốn trạng thái: đang theo dõi job, lỗi sửa 409, thông báo transcript đã bị thay và nhãn danh sách đang xử lý lại (bổ sung 03/12). Link cuộc họp có accessible description tham chiếu nhãn. Spec dùng response tổng hợp để giữ các trạng thái đủ lâu cho axe; không dùng nó làm bằng chứng API đúng. Vai trò status/alert được kiểm cùng giao diện.
 
 ## Dọn sau demo
 

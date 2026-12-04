@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-03",
+  "base_main": "0dd31588f511b820d6bbaa0a6bfa8f1e1a7b45ba",
+  "head_before_documentation": "784e6aa60f7bbdee2532e1e9eb8594a86fb12e61",
+  "implementation_commits": [
+    "874d0f3bf718e5f45ce5e3227ee4ddf84ed7abf6",
+    "40e4edfc7251491c6a7bfee9b0d12bc1b288fea9",
+    "7a0fe9770de240281d0b7e2fcf1e884cd035ccb0",
+    "c2ca4f7e06cd12484c774daf68473d76edead959",
+    "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+    "de3e50b3133474082ba32ddc6cbbb48646feee75",
+    "38c619cf51a897706f2c63e6bfabc3f6cb942d27",
+    "3ab6384ea6d7418087c78f901cedc310491f503e",
+    "784e6aa60f7bbdee2532e1e9eb8594a86fb12e61"
+  ],
+  "checks": [
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 12.83,
+      "finished_at_utc": "2026-12-03T11:41:36.080939+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.32,
+      "finished_at_utc": "2026-12-03T11:42:20.089928+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 8.87,
+      "finished_at_utc": "2026-12-03T11:40:55.083559+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 59.3,
+      "finished_at_utc": "2026-12-03T11:42:20.586964+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 61.13,
+      "finished_at_utc": "2026-12-03T11:40:53.975487+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.08,
+      "finished_at_utc": "2026-12-03T11:41:01.372244+00:00"
+    },
+    {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.75,
+      "finished_at_utc": "2026-12-03T11:39:08.884613+00:00"
+    }
+  ],
+  "tests": {
+    "passed": 413,
+    "files": 67,
+    "failed": 0,
+    "skipped": 0
+  },
+  "coverage": {
+    "measured": {
+      "lines": {
+        "total": 1548,
+        "covered": 1378,
+        "skipped": 0,
+        "pct": 89.01
+      },
+      "statements": {
+        "total": 1722,
+        "covered": 1496,
+        "skipped": 0,
+        "pct": 86.87
+      },
+      "functions": {
+        "total": 530,
+        "covered": 441,
+        "skipped": 0,
+        "pct": 83.2
+      },
+      "branches": {
+        "total": 1670,
+        "covered": 1421,
+        "skipped": 0,
+        "pct": 85.08
+      },
+      "branchesTrue": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "previous_thresholds": {
+      "lines": 88,
+      "branches": 83
+    },
+    "new_thresholds": {
+      "lines": 88,
+      "branches": 84
+    },
+    "formula": "max(previous, floor(measured percentage - 1))",
+    "measurement": {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 64.7,
+      "finished_at_utc": "2026-12-03T11:38:49.456411+00:00"
+    },
+    "skipped_tests": 0,
+    "measurement_source": "Working tree includes tasks 1–7, before coverage threshold/documentation commits. Final evidence records source hashes.",
+    "verification_with_new_thresholds": {
+      "head": "a9c82f5f50435de5b7cda64d11f4436eec46724e",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 61.13,
+      "finished_at_utc": "2026-12-03T11:40:53.975487+00:00"
+    },
+    "tests": {
+      "passed": 413,
+      "files": 67,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "source_hash_sha256_normalized_lf": {
+    "frontend/e2e/flows/meeting-list-rerun.spec.ts": "caa18a245115354478ca8b97ef244eb794dc412cdd7ea6f93e7027485805ae04",
+    "frontend/e2e/flows/rerun-states-accessibility.spec.ts": "755a0ae2001e79e72af28c342b1c0b9b311e1a1681856d12d2047bf54db423bd",
+    "frontend/playwright.config.ts": "ca31709bffe41049067d0914b02bfa812522d8a53dc31cf543dfd7f7d4a58bba",
+    "frontend/src/features/meetings/LockedEdits.test.tsx": "c0ae972428164ce447a73a0a29270afd07176c66475ea140b6057a9de750cf62",
+    "frontend/src/features/meetings/MeetingListRerun.test.tsx": "ae606880dfa29e38c2bf43c13e89b5ab079dbb9226bfef524799b70917738f90",
+    "frontend/src/features/meetings/jobStatus.ts": "4b41451bc0cb5121cbc45e0b7a980d68dbbf5ff2d34f8cbb947bfa5dc920115d",
+    "frontend/src/features/meetings/useMeetingsQuery.ts": "9cc4f8dfbe3d291ac26132894e27506b7b8b9f34105c5481c1e5d61fb801f599",
+    "frontend/src/pages/MeetingListPage.tsx": "6436becc218a139b01c926d1d7b617bb28b6626f690b3991b4289869d141dfc5",
+    "frontend/vite.config.ts": "fb582284d604ceca9178d891169ffde1e4640d85a986ecd6098f934771388938"
+  },
+  "api_type_drift": false,
+  "review_url": "https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/97#pullrequestreview-6168956946",
+  "earlier_failures": {
+    "label_test": {
+      "failed": 3,
+      "passed": 3
+    },
+    "poll_test": {
+      "failed": 1,
+      "passed": 6
+    },
+    "a11y_selector_attempts": 2,
+    "filter_test_development": "One invalid fixture row and one count-based selector corrected; no product change. Typecheck caught JSON fixture literal types; fixture now typed from MeetingList.",
+    "format": "README formatted with Prettier after adding today documentation."
+  },
+  "scope_notes": [
+    "Checks started on a working tree whose HEAD was a9c82f5; later commits package those tested changes. Source hashes identify final code.",
+    "Frontend only; no implementation change to backend/pipeline.",
+    "Real API E2E uses fake worker and synthetic data, not real AI evaluation.",
+    "Local only, no push/PR/merge for this batch."
+  ],
+  "e2e": {
+    "passed": 40,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "scenario": "slow",
+    "repeat_each": 10,
+    "duration_ms": 1225629.651,
+    "evidence": "frontend-rerun-repeat-2026-12-03.json",
+    "appdata_unchanged": true,
+    "temporary_storage_removed": true,
+    "container_removed": true
+  }
+}

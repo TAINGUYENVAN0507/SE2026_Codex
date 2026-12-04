@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
 import { ApiError } from '../api/errors'
 import type { MeetingDetail } from '../api/client'
+import { isActiveJob } from '../features/meetings/jobStatus'
 import { useMeetingsQuery } from '../features/meetings/useMeetingsQuery'
 import { formatDate } from '../features/meetings/model'
 import { MEETING_SEARCH_MAX_LENGTH } from '../features/meetings/limits'
@@ -146,6 +147,9 @@ export function MeetingListPage() {
             </div>
           )}
           {meetings.map((m) => {
+            const rerunning =
+              (m.status === 'ready' || m.status === 'partial') &&
+              isActiveJob(m.latest_job_status)
             const content = (
               <>
                 <span className="meeting-name">
@@ -175,17 +179,21 @@ export function MeetingListPage() {
                 <span className="speaker-avatars">
                   {m.num_speakers_hint ?? <span className="muted">—</span>}
                 </span>
-                <span className={`status-label ${m.status}`}>
+                <span
+                  className={`status-label ${rerunning ? 'processing' : m.status}`}
+                  role="status"
+                  id={`meeting-status-${m.id}`}
+                >
                   <i />
-                  {
-                    {
-                      ready: 'Đã hoàn thành',
-                      processing: 'Đang tạo tóm tắt',
-                      failed: 'Lỗi âm thanh',
-                      queued: 'Chờ xử lý',
-                      partial: 'Hoàn thành một phần',
-                    }[m.status]
-                  }
+                  {rerunning
+                    ? 'Đang xử lý lại'
+                    : {
+                        ready: 'Đã hoàn thành',
+                        processing: 'Đang tạo tóm tắt',
+                        failed: 'Lỗi âm thanh',
+                        queued: 'Chờ xử lý',
+                        partial: 'Hoàn thành một phần',
+                      }[m.status]}
                 </span>
                 <ArrowUpRightIcon className="row-arrow" />
               </>
@@ -195,7 +203,12 @@ export function MeetingListPage() {
                 {content}
               </div>
             ) : (
-              <Link key={m.id} className="meeting-row" to={`/meetings/${m.id}`}>
+              <Link
+                key={m.id}
+                className="meeting-row"
+                to={`/meetings/${m.id}`}
+                aria-describedby={`meeting-status-${m.id}`}
+              >
                 {content}
               </Link>
             )
