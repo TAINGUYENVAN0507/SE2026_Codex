@@ -2383,7 +2383,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version của tóm tắt */
+      /** @description VERSION_CONFLICT: version cũ, trả details.current.version. Worker tạo lại tóm tắt cũng tăng version khi thay content; tải bản hiện tại và đối chiếu bản nháp trước khi lưu lại. */
       409: {
         headers: {
           [name: string]: unknown
@@ -2578,7 +2578,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse']
         }
       }
-      /** @description Xung đột phiên bản version của action item */
+      /** @description VERSION_CONFLICT: version cũ, trả details.current.version. Worker giữ công việc AI đã sửa (version > 1); khi tạo lại tóm tắt, công việc AI chưa sửa có thể được thay bằng ID mới. Tải danh sách hiện tại và đối chiếu bản nháp trước khi lưu lại. */
       409: {
         headers: {
           [name: string]: unknown

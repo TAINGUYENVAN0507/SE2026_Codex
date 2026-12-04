@@ -1,0 +1,130 @@
+{
+  "python": "3.12.13",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "api_workers": 4,
+  "clients": 20,
+  "meetings": 1,
+  "worker_pids": [
+    4080,
+    12544,
+    21952,
+    34784
+  ],
+  "status_counts": {
+    "200": 20,
+    "409": 0,
+    "503": 0,
+    "500": 0
+  },
+  "p50_ms": 535.715,
+  "p95_ms": 737.414,
+  "percentile_method": "nearest-rank",
+  "lock_sql_count": 20,
+  "max_lock_acquisition_ms": 257.444,
+  "lock_time_scope": "FOR UPDATE gồm chờ khóa và round-trip SQL; không tách riêng CPU/network",
+  "edit_events": 20,
+  "all_segments_version_2": true,
+  "requests": [
+    {
+      "index": 0,
+      "status": 200,
+      "elapsed_ms": 575.774
+    },
+    {
+      "index": 1,
+      "status": 200,
+      "elapsed_ms": 403.486
+    },
+    {
+      "index": 2,
+      "status": 200,
+      "elapsed_ms": 587.353
+    },
+    {
+      "index": 3,
+      "status": 200,
+      "elapsed_ms": 755.597
+    },
+    {
+      "index": 4,
+      "status": 200,
+      "elapsed_ms": 377.857
+    },
+    {
+      "index": 5,
+      "status": 200,
+      "elapsed_ms": 491.351
+    },
+    {
+      "index": 6,
+      "status": 200,
+      "elapsed_ms": 684.382
+    },
+    {
+      "index": 7,
+      "status": 200,
+      "elapsed_ms": 737.414
+    },
+    {
+      "index": 8,
+      "status": 200,
+      "elapsed_ms": 535.715
+    },
+    {
+      "index": 9,
+      "status": 200,
+      "elapsed_ms": 627.802
+    },
+    {
+      "index": 10,
+      "status": 200,
+      "elapsed_ms": 416.369
+    },
+    {
+      "index": 11,
+      "status": 200,
+      "elapsed_ms": 714.189
+    },
+    {
+      "index": 12,
+      "status": 200,
+      "elapsed_ms": 316.819
+    },
+    {
+      "index": 13,
+      "status": 200,
+      "elapsed_ms": 346.878
+    },
+    {
+      "index": 14,
+      "status": 200,
+      "elapsed_ms": 516.177
+    },
+    {
+      "index": 15,
+      "status": 200,
+      "elapsed_ms": 462.917
+    },
+    {
+      "index": 16,
+      "status": 200,
+      "elapsed_ms": 653.438
+    },
+    {
+      "index": 17,
+      "status": 200,
+      "elapsed_ms": 513.039
+    },
+    {
+      "index": 18,
+      "status": 200,
+      "elapsed_ms": 548.802
+    },
+    {
+      "index": 19,
+      "status": 200,
+      "elapsed_ms": 612.389
+    }
+  ]
+}

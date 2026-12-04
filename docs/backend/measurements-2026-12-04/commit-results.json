@@ -1,0 +1,144 @@
+[
+  {
+    "number": 1,
+    "hash": "97f00fb6218241328e4576732a68e042eb5f7dbe",
+    "message": "fix(backend): the worker locks the summary it rewrites and bumps its version, so a concurrent edit is kept (BE-10, BE-16)",
+    "files": [
+      "backend/app/worker/persister.py",
+      "backend/tests/integration/test_summary_edit_during_persist_postgres.py",
+      "backend/tests/unit/test_persist_summary.py",
+      "docs/backend/measurements-2026-12-04/01-summary-red.log"
+    ],
+    "focused_passed": 11
+  },
+  {
+    "number": 2,
+    "hash": "bc3dc5e5961e5983d17c432f49aed4e6394e1245",
+    "message": "fix(backend): the worker only removes AI action items that are still unedited when it deletes them (BE-10, BE-16)",
+    "files": [
+      "backend/app/worker/persister.py",
+      "backend/tests/integration/test_summary_edit_during_persist_postgres.py",
+      "backend/tests/unit/test_persist_summary.py",
+      "docs/backend/measurements-2026-12-04/02-action-item-red.log"
+    ],
+    "focused_passed": 14
+  },
+  {
+    "number": 3,
+    "hash": "44e78e94099944c36e68b013eea923b7a35426eb",
+    "message": "test(backend): lock tests carry their own deadline and fail fast when the lock timeout is removed (VT-018)",
+    "files": [
+      "backend/scripts/reverse_mutants.py",
+      "backend/tests/api/test_retry_meeting_job.py",
+      "backend/tests/api/test_upload_idempotency_rt07.py",
+      "backend/tests/integration/conftest.py",
+      "backend/tests/unit/test_worker_queue.py"
+    ],
+    "focused_passed": 24
+  },
+  {
+    "number": 4,
+    "hash": "e5397849e84a78b713ce001a1c91a989152dc510",
+    "message": "test(backend): every non-equivalent reverse mutant of #97 is caught (VT-018)",
+    "files": [
+      "backend/tests/integration/test_idempotency_payload_postgres.py",
+      "backend/tests/integration/test_rerun_in_progress_postgres.py",
+      "docs/backend/measurements-2026-12-04/02-reverse-97-after-b.json",
+      "docs/backend/measurements-2026-12-04/02-reverse-97-after-b.log",
+      "docs/backend/measurements-2026-12-04/Q01.xml",
+      "docs/backend/measurements-2026-12-04/Q02.xml",
+      "docs/backend/measurements-2026-12-04/Q03.xml",
+      "docs/backend/measurements-2026-12-04/Q04.xml",
+      "docs/backend/measurements-2026-12-04/Q05.xml",
+      "docs/backend/measurements-2026-12-04/Q06.xml",
+      "docs/backend/measurements-2026-12-04/Q07.xml",
+      "docs/backend/measurements-2026-12-04/reverse-Q01.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q02.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q03.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q04.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q05.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q06.log",
+      "docs/backend/measurements-2026-12-04/reverse-Q07.log",
+      "docs/backend/measurements-2026-12-04/reverse-baseline.log",
+      "docs/backend/measurements-2026-12-04/reverse-baseline.xml"
+    ],
+    "focused_passed": 5
+  },
+  {
+    "number": 5,
+    "hash": "6c4c060c32e527e2afb1e9487d962794fbae9643",
+    "message": "test(backend): the meeting lock timeout counter is exported in multiprocess mode (BE-16, RE-018)",
+    "files": [
+      "backend/tests/integration/test_lock_metrics_postgres.py",
+      "docs/backend/measurements-2026-12-04/05-multiprocess.log"
+    ],
+    "focused_passed": 1
+  },
+  {
+    "number": 6,
+    "hash": "5f40bdcdacf5c616537f7e2f8395c138b39f82c8",
+    "message": "test(backend): twenty concurrent segment edits on one meeting finish without a 500 and their lock waits are measured (RE-018, BE-16)",
+    "files": [
+      "backend/scripts/measure_segment_contention.py",
+      "docs/backend/measurements-2026-12-04/06-contention-waits.log",
+      "docs/backend/measurements-2026-12-04/06-contention.log",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/api-13600.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/api-32868.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/api-33548.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/api-34224.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/api.log",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/lock-wait-samples.json",
+      "docs/backend/measurements-2026-12-04/contention-4-process-waits/summary.json",
+      "docs/backend/measurements-2026-12-04/contention-4-process/api-12544.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process/api-21952.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process/api-34784.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process/api-4080.jsonl",
+      "docs/backend/measurements-2026-12-04/contention-4-process/api.log",
+      "docs/backend/measurements-2026-12-04/contention-4-process/summary.json"
+    ],
+    "focused_passed": null
+  },
+  {
+    "number": 7,
+    "hash": "c91c4c949e57c236dc19022c1e6c41c2f2e1d5f5",
+    "message": "docs(contracts): summary and action item conflicts document that a rerun can bump the version (BE-16)",
+    "files": [
+      "backend/app/api/v1/action_items.py",
+      "backend/app/api/v1/summary.py",
+      "backend/tests/contract/test_error_codes.py",
+      "contracts/openapi.json",
+      "docs/backend/measurements-2026-12-04/07-frontend.log",
+      "frontend/src/api/schema.d.ts"
+    ],
+    "focused_passed": 50
+  },
+  {
+    "number": 8,
+    "hash": "8e514267c5bd960f5dd06a82bbba714fe1382f55",
+    "message": "docs(adr): record how summary and action item edits survive a rerun (AD-018)",
+    "files": [
+      "docs/adr/0004-meeting-status-during-reruns.md"
+    ],
+    "focused_passed": null
+  },
+  {
+    "number": 9,
+    "hash": "774bebdd33cfe71037693c99bba2f7a3e16c79e6",
+    "message": "docs(backend): runbook entry for a summary edit lost to a rerun (RE-018, BE-19)",
+    "files": [
+      "backend/app/core/logging.py",
+      "backend/app/worker/persister.py",
+      "backend/tests/integration/test_summary_persist_runbook.py",
+      "docs/backend/BE-19.md",
+      "docs/backend/measurements-2026-12-04/09-summary-runbook.log",
+      "docs/backend/measurements-2026-12-04/runbook.json"
+    ],
+    "focused_passed": 15
+  },
+  {
+    "number": 10,
+    "hash": "commit này",
+    "message": "docs(tasks): record 2026-12-04 member B results (G0)",
+    "validation": "Linux 653 passed, 0 skipped/xfailed/warning; Ruff/OpenAPI/gen:api/typecheck đạt"
+  }
+]

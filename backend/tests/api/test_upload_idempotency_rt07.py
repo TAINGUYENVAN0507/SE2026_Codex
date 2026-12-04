@@ -205,8 +205,8 @@ def test_rt07_concurrent_repeated_upload_with_same_key(
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
         future_1 = executor.submit(send_upload, 1)
         future_2 = executor.submit(send_upload, 2)
-        res_1 = future_1.result()
-        res_2 = future_2.result()
+        res_1 = future_1.result(timeout=35)
+        res_2 = future_2.result(timeout=35)
 
     responses = [res_1, res_2]
     status_codes = [r.status_code for r in responses]

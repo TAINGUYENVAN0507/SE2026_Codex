@@ -1,0 +1,169 @@
+backend/.venv/Scripts/python.exe : {"timestamp": "2026-12-04T04:35:08.788446+00:00", "level": "INFO", "logger":
+"alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+At line:2 char:48
++ ... 4_runbook'; backend/.venv/Scripts/python.exe backend/.venv/run_today. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ({"timestamp": "...uest_id": null}:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+{"timestamp": "2026-12-04T04:35:08.788446+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.808387+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.836900+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active
+job index", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.856376+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with
+integrity guards", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.969741+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete
+trigger", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.974261+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on
+meeting cascade", "request_id": null}
+{"timestamp": "2026-12-04T04:35:08.977665+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments",
+"request_id": null}
+{"timestamp": "2026-12-04T04:35:08.985328+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at",
+"request_id": null}
+{"timestamp": "2026-12-04T04:35:08.993769+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu
+idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.132103+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 343800d3-5816-41cf-b2ad-cc3f7c8723e7 từ job
+e1c39c0a-ccb5-4a80-a006-d173b8239da2.", "request_id": null, "event": "summary_persisted", "job_id":
+"e1c39c0a-ccb5-4a80-a006-d173b8239da2", "meeting_id": "343800d3-5816-41cf-b2ad-cc3f7c8723e7", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.174402+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+completed", "request_id": "77d98801-3847-41e1-9c2c-ce67933fb08c", "method": "GET", "path":
+"/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary", "status_code": 200, "duration_ms": 24.29}
+{"timestamp": "2026-12-04T04:35:09.174402+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: GET
+http://testserver/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary \"HTTP/1.1 200 OK\"", "request_id":
+null}
+{"timestamp": "2026-12-04T04:35:09.197876+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+completed", "request_id": "445a015c-e192-4304-830b-8f36dc9b8d73", "method": "PUT", "path":
+"/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary", "status_code": 200, "duration_ms": 20.56}
+{"timestamp": "2026-12-04T04:35:09.197876+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: PUT
+http://testserver/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary \"HTTP/1.1 200 OK\"", "request_id":
+null}
+{"timestamp": "2026-12-04T04:35:09.222335+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 343800d3-5816-41cf-b2ad-cc3f7c8723e7 từ job
+9fabcf6b-d26d-4bd5-9949-227293ecd5d5.", "request_id": null, "event": "summary_persisted", "job_id":
+"9fabcf6b-d26d-4bd5-9949-227293ecd5d5", "meeting_id": "343800d3-5816-41cf-b2ad-cc3f7c8723e7", "summary_version": 2,
+"content_changed": false, "user_edits_preserved": true, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.232413+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+completed", "request_id": "6d3b80c1-7b93-410e-88e0-1e0e653dccae", "method": "GET", "path":
+"/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary", "status_code": 200, "duration_ms": 5.98}
+{"timestamp": "2026-12-04T04:35:09.232413+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: GET
+http://testserver/api/v1/meetings/343800d3-5816-41cf-b2ad-cc3f7c8723e7/summary \"HTTP/1.1 200 OK\"", "request_id":
+null}
+SUMMARY_RUNBOOK_MEASUREMENT={"timings_ms": {"get_summary_ms": 27.969, "save_edit_ms": 23.869, "sql_before_ms": 2.46, "persist_rerun_ms": 20.144, "sql_after_ms": 2.307, "confirm_audit_ms": 4.723, "find_persist_event_ms": 0.087}, "summary_version": 2, "content_matches_ai": false, "audit_count": 1, "event": "summary_persisted", "user_edit_preserved": true}
+{"timestamp": "2026-12-04T04:35:09.274257+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.274257+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.353093+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu
+idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.357725+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at",
+"request_id": null}
+{"timestamp": "2026-12-04T04:35:09.364365+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments",
+"request_id": null}
+{"timestamp": "2026-12-04T04:35:09.368370+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on
+meeting cascade", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.374378+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete
+trigger", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.381617+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with
+integrity guards", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.404666+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique
+active job index", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.411666+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+"Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.467430+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting ae51b6b5-dd8f-4128-a43d-9986dec8c896 từ job
+4e10b6c1-746a-4c77-81fa-6de57c664995.", "request_id": null, "event": "summary_persisted", "job_id":
+"4e10b6c1-746a-4c77-81fa-6de57c664995", "meeting_id": "ae51b6b5-dd8f-4128-a43d-9986dec8c896", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.490505+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting dc2fbe5b-e5df-4e01-96b5-66551ae272a7 từ job
+59b9eada-9c4e-48b9-bf00-0fce880995ac.", "request_id": null, "event": "summary_persisted", "job_id":
+"59b9eada-9c4e-48b9-bf00-0fce880995ac", "meeting_id": "dc2fbe5b-e5df-4e01-96b5-66551ae272a7", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.512097+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 4053d583-63a6-41b8-91ad-be7163ab08ab từ job
+954a4990-cb80-44ce-a8c9-31414bcc74ee.", "request_id": null, "event": "summary_persisted", "job_id":
+"954a4990-cb80-44ce-a8c9-31414bcc74ee", "meeting_id": "4053d583-63a6-41b8-91ad-be7163ab08ab", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.535935+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting aa2199ae-382c-4905-9733-873cafc9c3a9 từ job
+60022e34-04e7-448a-8953-e6f535b3536d.", "request_id": null, "event": "summary_persisted", "job_id":
+"60022e34-04e7-448a-8953-e6f535b3536d", "meeting_id": "aa2199ae-382c-4905-9733-873cafc9c3a9", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.560538+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting eab988c6-1c81-45f8-8d20-632a637753b8 từ job
+13fa9b46-f2ee-4b0f-8edd-0b31cda82841.", "request_id": null, "event": "summary_persisted", "job_id":
+"13fa9b46-f2ee-4b0f-8edd-0b31cda82841", "meeting_id": "eab988c6-1c81-45f8-8d20-632a637753b8", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.563090+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Artifact summarize của job 13fa9b46-f2ee-4b0f-8edd-0b31cda82841 đã được persist trước đó, bỏ qua để đảm bảo
+idempotent.", "request_id": null}
+{"timestamp": "2026-12-04T04:35:09.605424+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 73c2b72a-aee7-4bad-a4e6-bdc42711062d từ job
+09321aeb-9dec-4267-83e8-b3abcaaa6cfe.", "request_id": null, "event": "summary_persisted", "job_id":
+"09321aeb-9dec-4267-83e8-b3abcaaa6cfe", "meeting_id": "73c2b72a-aee7-4bad-a4e6-bdc42711062d", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.645484+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting d94c2e3e-b0c7-476f-a7d3-6b1ed0eedfa5 từ job
+a148c383-a8a8-47b3-88ad-47e90ede6f9b.", "request_id": null, "event": "summary_persisted", "job_id":
+"a148c383-a8a8-47b3-88ad-47e90ede6f9b", "meeting_id": "d94c2e3e-b0c7-476f-a7d3-6b1ed0eedfa5", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.660403+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting d94c2e3e-b0c7-476f-a7d3-6b1ed0eedfa5 từ job
+ffdd8a7a-5a81-4701-b4a1-61a2275dd4c8.", "request_id": null, "event": "summary_persisted", "job_id":
+"ffdd8a7a-5a81-4701-b4a1-61a2275dd4c8", "meeting_id": "d94c2e3e-b0c7-476f-a7d3-6b1ed0eedfa5", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.706246+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 0f0d7e80-3a58-4798-ba91-dd45fc818cbc từ job
+e669a6fa-993a-4db3-b7bf-ba9945b3cd54.", "request_id": null, "event": "summary_persisted", "job_id":
+"e669a6fa-993a-4db3-b7bf-ba9945b3cd54", "meeting_id": "0f0d7e80-3a58-4798-ba91-dd45fc818cbc", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.720366+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 0f0d7e80-3a58-4798-ba91-dd45fc818cbc từ job
+8e6acfb5-29c4-4e0e-9773-0f5e2a6a2a47.", "request_id": null, "event": "summary_persisted", "job_id":
+"8e6acfb5-29c4-4e0e-9773-0f5e2a6a2a47", "meeting_id": "0f0d7e80-3a58-4798-ba91-dd45fc818cbc", "summary_version": 2,
+"content_changed": true, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.761921+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 8d6c5a69-684c-4c77-9ff7-2b1b3ce3ca0d từ job
+ae222546-e147-47a3-8e1c-fdfa64af9ee5.", "request_id": null, "event": "summary_persisted", "job_id":
+"ae222546-e147-47a3-8e1c-fdfa64af9ee5", "meeting_id": "8d6c5a69-684c-4c77-9ff7-2b1b3ce3ca0d", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.774833+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 8d6c5a69-684c-4c77-9ff7-2b1b3ce3ca0d từ job
+8046f908-419a-4c63-ac7e-963f706c2bf7.", "request_id": null, "event": "summary_persisted", "job_id":
+"8046f908-419a-4c63-ac7e-963f706c2bf7", "meeting_id": "8d6c5a69-684c-4c77-9ff7-2b1b3ce3ca0d", "summary_version": 2,
+"content_changed": true, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.815660+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting db130cdf-771f-4a18-9ece-23671e25556d từ job
+83de2211-6c42-41ed-9d69-5d533cfdd905.", "request_id": null, "event": "summary_persisted", "job_id":
+"83de2211-6c42-41ed-9d69-5d533cfdd905", "meeting_id": "db130cdf-771f-4a18-9ece-23671e25556d", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.831665+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting db130cdf-771f-4a18-9ece-23671e25556d từ job
+929e3e1b-6ff8-43c0-a45b-0eb83eb54e64.", "request_id": null, "event": "summary_persisted", "job_id":
+"929e3e1b-6ff8-43c0-a45b-0eb83eb54e64", "meeting_id": "db130cdf-771f-4a18-9ece-23671e25556d", "summary_version": 2,
+"content_changed": false, "user_edits_preserved": true, "removed_ai_items": 0}
+{"timestamp": "2026-12-04T04:35:09.875443+00:00", "level": "INFO", "logger": "backend.worker.persister", "message":
+"Đã persist thành công summary cho meeting 95a5a269-1d53-423f-82e4-b21311d614ed từ job
+6d0280a9-76a3-443a-839f-228f9752e35c.", "request_id": null, "event": "summary_persisted", "job_id":
+"6d0280a9-76a3-443a-839f-228f9752e35c", "meeting_id": "95a5a269-1d53-423f-82e4-b21311d614ed", "summary_version": 1,
+"content_changed": false, "user_edits_preserved": false, "removed_ai_items": 1}
+................
+16 passed in 2.69s

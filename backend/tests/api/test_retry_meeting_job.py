@@ -257,7 +257,7 @@ def test_rt06_concurrent_retry_requests(tmp_path: Path, users: dict[str, User]) 
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
         futures = [executor.submit(send_request, i) for i in range(5)]
-        results = [f.result() for f in futures]
+        results = [f.result(timeout=35) for f in futures]
 
     statuses = [r[0] for r in results]
     assert statuses.count(202) == 1, f"Kỳ vọng đúng 1 request 202, nhận được: {statuses}"

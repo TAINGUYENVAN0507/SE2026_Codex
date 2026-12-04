@@ -172,7 +172,12 @@ def create_meeting_action_item(
         },
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản version của action item",
+            "description": (
+                "VERSION_CONFLICT: version cũ, trả details.current.version. "
+                "Worker giữ công việc AI đã sửa (version > 1); khi tạo lại tóm tắt, "
+                "công việc AI chưa sửa có thể được thay bằng ID mới. "
+                "Tải danh sách hiện tại và đối chiếu bản nháp trước khi lưu lại."
+            ),
         },
     },
     summary="Chỉnh sửa action item",

@@ -1,0 +1,5 @@
+{"pid": 4080, "event": "api_worker_ready"}
+{"pid": 4080, "event": "meeting_lock_sql", "elapsed_ms": 30.316800000946387}
+{"pid": 4080, "event": "meeting_lock_sql", "elapsed_ms": 51.0746999989351}
+{"pid": 4080, "event": "meeting_lock_sql", "elapsed_ms": 66.91830000090704}
+{"pid": 4080, "event": "meeting_lock_sql", "elapsed_ms": 100.57929999857151}

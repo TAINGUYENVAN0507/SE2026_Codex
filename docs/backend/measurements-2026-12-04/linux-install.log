@@ -1,0 +1,37 @@
+Resolved 59 packages in 8ms
+   Building backend @ file:///workspace/backend
+   Building meeting-pipeline @ file:///workspace/pipeline
+Downloading pygments (1.2MiB)
+Downloading ruff (9.9MiB)
+ Downloaded pygments
+ Downloaded ruff
+      Built meeting-pipeline @ file:///workspace/pipeline
+      Built backend @ file:///workspace/backend
+Prepared 22 packages in 2.22s
+Uninstalled 2 packages in 1ms
+Installed 22 packages in 205ms
+Bytecode compiled 1741 files in 479ms
+ + allpairspy==2.5.1
+ + attrs==26.1.0
+ - backend==0.1.0 (from file:///app/backend)
+ + backend==0.1.0 (from file:///workspace/backend)
+ + certifi==2026.10.19
+ + coverage==7.17.2
+ + httpcore==1.0.9
+ + httpcore2==2.16.2
+ + httpx==0.28.1
+ + httpx2==2.16.2
+ + iniconfig==2.3.1
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ - meeting-pipeline==0.1.0 (from file:///app/pipeline)
+ + meeting-pipeline==0.1.0 (from file:///workspace/pipeline)
+ + packaging==26.3
+ + pluggy==1.7.0
+ + pygments==2.21.0
+ + pytest==9.1.1
+ + pytest-cov==7.1.0
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + ruff==0.17.1
+ + truststore==0.10.5

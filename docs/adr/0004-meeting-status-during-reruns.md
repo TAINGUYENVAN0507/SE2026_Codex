@@ -40,7 +40,39 @@ Các test trong [test khóa PostgreSQL](../../backend/tests/integration/test_rer
 
 Phương án không chọn: khóa ở mức bảng làm các cuộc họp độc lập chặn nhau; advisory lock đòi hỏi mọi writer tuân thủ cùng quy ước khóa và cách ánh xạ ID, trong khi hàng meeting đã là tài nguyên chung. Giữ cả việc đăng ký key trong transaction tạo job tránh lần khóa lại nhưng đổi cách công bố trạng thái key đang xử lý; bản sửa này giữ hành vi idempotency hiện có và khóa lại trước mọi kiểm tra quyết định.
 
-## Hệ quả
+## Bổ sung ngày 2026-12-04: giữ bản sửa tóm tắt và công việc
+
+`persist_summary` khóa hàng `summaries` bằng `SELECT ... FOR UPDATE` và nạp lại object
+trước khi so `content` với `ai_content`. Khóa giữ đến commit kết quả summary và action item
+trong cùng transaction. Nếu request sửa commit trước thì worker đọc bản mới và giữ nguyên
+`content`; nếu worker khóa trước và thay nội dung chưa sửa thì tăng `version`, request sửa
+theo version cũ nhận 409 `VERSION_CONFLICT` cùng `details.current.version`. Người dùng đọc
+bản AI mới, đối chiếu bản nháp rồi gửi lại. Không tự áp bản nháp cũ lên nội dung mới.
+
+Khi nội dung không đổi, hoặc worker giữ nội dung do người dùng sửa, không tăng version.
+`ai_content` tiếp tục phản ánh kết quả tạo lại theo hành vi hiện có; các bản gốc từng job
+trong `ai_outputs.payload` vẫn bất biến. Chỉ đổi trạng thái/model hoặc metadata không làm
+tăng version của nội dung. Event `summary_persisted` ghi metadata quyết định sau commit;
+worker không tạo `edit_events` giả cho thao tác của người dùng.
+
+Action item AI cũ chỉ bị xóa bằng `DELETE ... WHERE meeting_id = ... AND source = 'ai'
+AND version = 1`. PostgreSQL kiểm lại điều kiện nếu phải đợi transaction sửa, nên hàng
+đã được người dùng nâng lên version 2 không bị xóa theo danh sách ID đọc trước đó. Công
+việc người dùng tạo và công việc AI đã sửa được giữ; công việc AI chưa sửa có thể được
+thay bằng ID mới. Worker không tăng version của một action item được giữ nguyên.
+
+Phương án không chọn: chặn mọi sửa summary khi có job tóm tắt đang chạy. Summary cũ vẫn
+có ích để chỉnh sửa trong lúc chờ LLM; khóa đúng hàng và kiểm version giải quyết tranh
+chấp ở thời điểm commit mà không khóa thao tác trong toàn bộ thời gian job. Cũng không
+chọn đọc version rồi xóa action item chỉ theo ID vì snapshot đó có thể đã cũ lúc DELETE.
+
+Kiểm chứng: [test tranh chấp hai kết nối](../../backend/tests/integration/test_summary_edit_during_persist_postgres.py)
+ép thứ tự worker trước và bản sửa trước; [test version](../../backend/tests/unit/test_persist_summary.py)
+phủ nội dung đổi/không đổi/disabled/đã sửa; [test runbook](../../backend/tests/integration/test_summary_persist_runbook.py)
+đối chiếu nội dung, phiên bản, JSON event và audit. Log đỏ/xanh ở
+[bằng chứng ngày 12-04](../backend/measurements-2026-12-04/README.md).
+
+## Hệ quả sau bổ sung
 
 - UI có thể tiếp tục hiển thị kết quả đã có trong lúc chạy lại, đồng thời biết summary đang chờ.
 - Khóa hàng meeting tuần tự hóa các thao tác sửa transcript/người nói với việc nhận job chạy lại; request đến sau có thể phải đợi transaction trước.

@@ -113,3 +113,23 @@ def test_conflict_responses_document_all_edit_and_rerun_codes() -> None:
         assert unavailable["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ErrorResponse"
         }
+
+
+def test_summary_and_action_item_conflicts_document_versions_during_a_rerun() -> None:
+    """Version của summary có thể do worker tăng; action item chưa sửa có thể đổi ID."""
+    with (get_contracts_root() / "openapi.json").open(encoding="utf-8") as stream:
+        paths = json.load(stream)["paths"]
+    routes = [
+        ("/api/v1/meetings/{meeting_id}/summary", "put"),
+        ("/api/v1/meetings/{meeting_id}/action-items/{item_id}", "patch"),
+    ]
+    for path, method in routes:
+        conflict = paths[path][method]["responses"]["409"]
+        for expected in ("VERSION_CONFLICT", "details.current.version", "Worker", "tạo lại"):
+            assert expected in conflict["description"]
+        assert conflict["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+    summary_description = paths[routes[0][0]]["put"]["responses"]["409"]["description"]
+    assert "tăng version khi thay content" in summary_description
+    assert "ID mới" in paths[routes[1][0]]["patch"]["responses"]["409"]["description"]
