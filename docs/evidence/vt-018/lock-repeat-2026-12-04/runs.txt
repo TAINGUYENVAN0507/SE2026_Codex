@@ -1,0 +1,21 @@
+r01 16.0s load=4.64 | 9 passed in 14.91s
+r02 16.0s load=3.81 | 9 passed in 14.76s
+r03 17.1s load=3.49 | 9 passed in 15.81s
+r04 15.7s load=3.39 | 9 passed in 14.45s
+r05 17.6s load=4.03 | 9 passed in 15.80s
+r06 18.9s load=3.94 | 9 passed in 16.63s
+r07 15.7s load=3.38 | 9 passed in 14.36s
+r08 17.1s load=3.33 | 9 passed in 15.85s
+r09 16.8s load=3.12 | 9 passed in 15.24s
+r10 16.7s load=2.86 | 9 passed in 15.41s
+r11 16.0s load=2.81 | 9 passed in 14.78s
+r12 17.0s load=2.93 | 9 passed in 15.62s
+r13 16.9s load=2.82 | 9 passed in 15.11s
+r14 17.4s load=3.06 | 9 passed in 15.20s
+r15 16.7s load=3.19 | 9 passed in 15.38s
+r16 16.3s load=3.47 | 9 passed in 15.03s
+r17 16.3s load=3.28 | 9 passed in 14.85s
+r18 16.2s load=3.07 | 9 passed in 14.79s
+r19 15.8s load=3.06 | 9 passed in 14.51s
+r20 17.2s load=2.93 | 9 passed in 15.90s
+DONE
