@@ -361,11 +361,14 @@ def persist_summary(
 
     # Ghi hoặc cập nhật summary của cuộc họp
     existing_summary = db.execute(
-        select(Summary).where(Summary.meeting_id == meeting_id)
+        select(Summary)
+        .where(Summary.meeting_id == meeting_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
+    user_has_edited = False
     if existing_summary is not None:
-        user_has_edited = False
         if existing_summary.content is not None and existing_summary.ai_content is not None:
             user_has_edited = existing_summary.content != existing_summary.ai_content
         elif existing_summary.content is not None and existing_summary.ai_content is None:
@@ -373,8 +376,9 @@ def persist_summary(
 
         existing_summary.status = summary_output.status
         existing_summary.ai_content = content_dict
-        if not user_has_edited:
+        if not user_has_edited and existing_summary.content != content_dict:
             existing_summary.content = content_dict
+            existing_summary.version += 1
         existing_summary.model = summary_output.model
         existing_summary.prompt_version = summary_output.prompt_version
         existing_summary.updated_at = now

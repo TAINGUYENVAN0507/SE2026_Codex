@@ -16,15 +16,16 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
-from time import sleep
+from time import perf_counter, sleep
 
 import pytest
 from fastapi.testclient import TestClient
 from meeting_pipeline.schemas import SummaryOutput
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.db.models.edit_event import EditEvent
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
@@ -64,16 +65,28 @@ def _job(db: Session, meeting_id: str, status: str) -> Job:
     return job
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "C review #97 ngày 2026-12-04: persist_summary đọc rồi ghi summaries.content không khóa "
-        "và không kiểm version; bản sửa commit xen giữa bị ghi đè. Giao B."
-    ),
-)
-def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
-    db_session: Session, tmp_path: Path
-) -> None:
+def _wait_for_summary_lock(db: Session, future) -> None:
+    """Quan sát request thật sự chờ khóa, không đoán thứ tự bằng sleep cố định."""
+    deadline = perf_counter() + 3
+    with db.get_bind().connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+        while perf_counter() < deadline:
+            assert not future.done(), "Request sửa kết thúc trước khi đợi khóa summary."
+            waiting = monitor.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type = 'Lock' AND query ILIKE '%summaries%' "
+                    "AND cardinality(pg_blocking_pids(pid)) > 0"
+                )
+            )
+            if waiting:
+                return
+            sleep(0.01)
+    raise AssertionError("Không quan sát được request đợi khóa summary.")
+
+
+@pytest.fixture
+def summary_case(db_session: Session, tmp_path: Path):
+    """Dữ liệu tổng hợp và job mới, dùng chung cho hai thứ tự tranh chấp."""
     user = User(
         id=str(uuid.uuid4()),
         email=f"summary-race-{uuid.uuid4().hex[:8]}@example.com",
@@ -121,6 +134,14 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     persist_summary(db_session, meeting.id, first.id, _artifact(tmp_path / "s1.json", "AI cũ"))
     db_session.commit()
     rerun = _job(db_session, meeting.id, "running")
+    return user, meeting.id, rerun.id
+
+
+def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
+    db_session: Session, tmp_path: Path, summary_case
+) -> None:
+    """Worker giữ khóa trước: bản sửa cũ nhận 409 rồi lưu lại bằng phiên bản mới."""
+    user, meeting_id, rerun_id = summary_case
 
     engine = db_session.get_bind()
     app = create_app()
@@ -153,10 +174,10 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     artifact = _artifact(tmp_path / "s2.json", "AI mới")
 
     def run_worker() -> None:
-        persist_summary(worker, meeting.id, rerun.id, artifact)
+        persist_summary(worker, meeting_id, rerun_id, artifact)
         worker.commit()
 
-    base = f"/api/v1/meetings/{meeting.id}/summary"
+    base = f"/api/v1/meetings/{meeting_id}/summary"
     with ThreadPoolExecutor(max_workers=2) as pool:
         try:
             future = pool.submit(run_worker)
@@ -171,10 +192,21 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
                     "version": stored["version"],
                 },
             )
-            sleep(0.3)
+            _wait_for_summary_lock(db_session, put_future)
             allow_worker.set()
             future.result(timeout=10)
             edited = put_future.result(timeout=10)
+            assert edited.status_code == 409, edited.text[:300]
+            assert edited.json()["error"]["code"] == "VERSION_CONFLICT"
+            assert edited.json()["error"]["details"]["current"]["version"] == 2
+            assert client.get(base).json()["content"]["overview"] == "AI mới"
+            edited = client.put(
+                base,
+                json={
+                    "content": {**stored["content"], "overview": "Người dùng đã sửa"},
+                    "version": 2,
+                },
+            )
         finally:
             allow_worker.set()
             worker.close()
@@ -184,9 +216,11 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     assert edited.status_code == 200, edited.text[:300]
     db_session.expire_all()
     summary = db_session.execute(
-        select(Summary).where(Summary.meeting_id == meeting.id)
+        select(Summary).where(Summary.meeting_id == meeting_id)
     ).scalar_one()
     assert summary.ai_content["overview"] == "AI mới"
     assert summary.content["overview"] == "Người dùng đã sửa", (
         f"Bản sửa bị ghi đè; version={summary.version}, content={summary.content['overview']!r}"
     )
+    assert summary.version == 3
+    assert len(db_session.scalars(select(EditEvent)).all()) == 1

@@ -14,6 +14,7 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from meeting_pipeline.schemas import SummaryOutput
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -390,3 +391,50 @@ def test_persist_summary_caps_and_deduplicates_point_evidence_while_keeping_raw_
 
     assert ai_out.payload["key_points"][0]["evidence_segment_indices"] == kp_indices
     assert ai_out.payload["decisions"][0]["evidence_segment_indices"] == dec_indices
+
+
+@pytest.mark.parametrize("change", ["same", "different", "disabled", "user-edited"])
+def test_summary_version_changes_only_when_the_worker_replaces_content(
+    test_db: Session, sample_meeting_and_job: tuple[Meeting, Job], tmp_path: Path, change: str
+) -> None:
+    """Version bảo vệ nội dung hiện tại; giữ nguyên khi chỉ cập nhật bản AI hoặc metadata."""
+    meeting, first_job = sample_meeting_and_job
+    artifact = tmp_path / "version.json"
+    artifact.write_text(
+        SummaryOutput(
+            status="ready", overview="AI cũ", model="fake", prompt_version="v1"
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+    persist_summary(test_db, meeting.id, first_job.id, artifact)
+    summary = test_db.scalar(select(Summary).where(Summary.meeting_id == meeting.id))
+    if change == "user-edited":
+        summary.content = {**summary.content, "overview": "Bản sửa"}
+        summary.version = 2
+    first_job.status = "succeeded"
+    test_db.commit()
+    original_payload = test_db.scalar(select(AIOutput)).payload
+    new_job = Job(id=str(uuid.uuid4()), meeting_id=meeting.id, status="running", stage="summarize")
+    test_db.add(new_job)
+    test_db.commit()
+    output = SummaryOutput(
+        status="disabled" if change == "disabled" else "ready",
+        overview=None if change == "disabled" else "AI cũ" if change == "same" else "AI mới",
+        model="fake",
+        prompt_version="v1",
+    )
+    artifact.write_text(output.model_dump_json(), encoding="utf-8")
+    persist_summary(test_db, meeting.id, new_job.id, artifact)
+    test_db.refresh(summary)
+    assert summary.version == (1 if change == "same" else 2)
+    if change == "user-edited":
+        assert summary.content["overview"] == "Bản sửa"
+        assert summary.ai_content["overview"] == "AI mới"
+    elif change == "disabled":
+        assert summary.content is None
+    else:
+        assert summary.content["overview"] == output.overview
+    assert (
+        test_db.scalar(select(AIOutput).where(AIOutput.job_id == first_job.id)).payload
+        == original_payload
+    )
