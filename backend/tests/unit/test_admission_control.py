@@ -7,6 +7,7 @@ nhỏ hơn số thread và số kết nối thì vòng chờ này không xảy r
 """
 
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -127,7 +128,7 @@ def bucket(name: str, le: str, **labels: str) -> float | None:
 
 
 @pytest.mark.anyio
-async def test_admission_wait_is_measured_for_admitted_requests():
+async def test_admission_wait_is_measured_for_admitted_requests(monkeypatch):
     """RE-018, AD-018: tách thời gian chờ ở hàng đợi khỏi thời gian xử lý.
 
     Ở 247 client, độ trễ upload đo phía client gộp cả hai; không tách thì không biết nên
@@ -136,13 +137,58 @@ async def test_admission_wait_is_measured_for_admitted_requests():
     count0 = sample("api_admission_wait_seconds_count")
     sum0 = sample("api_admission_wait_seconds_sum")
     fast0 = bucket("api_admission_wait_seconds_bucket", "0.1") or 0.0
-    app, _ = make_app(max_inflight=1, queue_timeout_sec=5, sleep=0.2)
-    responses = await run_many(app, 3)
+    # Điều khiển cả thời điểm vào hàng đợi lẫn lúc nhả semaphore; tải máy không đổi số đo.
+    from app.core import admission
+
+    clock = 0.0
+    started_tasks = set()
+    all_started = asyncio.Event()
+    entered = [asyncio.Event() for _ in range(3)]
+    release = [asyncio.Event() for _ in range(3)]
+
+    def read_clock():
+        started_tasks.add(asyncio.current_task())
+        if len(started_tasks) == 3:
+            all_started.set()
+        return clock
+
+    monkeypatch.setattr(admission, "time", SimpleNamespace(perf_counter=read_clock))
+    app = FastAPI()
+    current = 0
+
+    @app.get("/work")
+    async def work():
+        nonlocal current
+        index = current
+        current += 1
+        entered[index].set()
+        await release[index].wait()
+        return {"ok": True}
+
+    app.add_middleware(AdmissionControlMiddleware, max_inflight=1, queue_timeout_sec=5)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        tasks = [asyncio.create_task(client.get("/work")) for _ in range(3)]
+        try:
+            await asyncio.wait_for(all_started.wait(), timeout=3)
+            await asyncio.wait_for(entered[0].wait(), timeout=3)
+            clock = 0.2
+            release[0].set()
+            await asyncio.wait_for(entered[1].wait(), timeout=3)
+            clock = 0.4
+            release[1].set()
+            await asyncio.wait_for(entered[2].wait(), timeout=3)
+            release[2].set()
+            responses = await asyncio.wait_for(asyncio.gather(*tasks), timeout=3)
+        finally:
+            for event in release:
+                event.set()
+            await asyncio.gather(*tasks, return_exceptions=True)
     assert [r.status_code for r in responses] == [200] * 3
     assert sample("api_admission_wait_seconds_count") == count0 + 3
-    # Một request vào ngay; hai request còn lại chờ khoảng 0,2 s và 0,4 s.
+    # Một request vào ngay; hai request còn lại chờ chính xác 0,2 s và 0,4 s trên đồng hồ giả.
     assert bucket("api_admission_wait_seconds_bucket", "0.1") == fast0 + 1
-    assert 0.5 <= sample("api_admission_wait_seconds_sum") - sum0 < 1.0
+    assert sample("api_admission_wait_seconds_sum") - sum0 == pytest.approx(0.6)
 
 
 def test_latency_targets_are_bucket_bounds():

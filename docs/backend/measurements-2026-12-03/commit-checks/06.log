@@ -1,0 +1,7 @@
+COMMAND ["-m", "ruff", "check", "app", "tests", "scripts"]
+All checks passed!
+COMMAND ["-m", "ruff", "format", "--check", "app", "tests", "scripts"]
+175 files already formatted
+COMMAND ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/unit/test_admission_control.py", "tests/integration/test_rerun_in_progress_postgres.py::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock", "tests/integration/test_rerun_in_progress_postgres.py::test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed", "tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait", "tests/integration/test_rerun_in_progress_postgres.py::test_key_is_released_if_relocking_after_idempotency_commit_times_out"]
+.................                                                        [100%]
+17 passed in 8.03s

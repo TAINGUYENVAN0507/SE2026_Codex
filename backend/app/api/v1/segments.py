@@ -27,6 +27,7 @@ from app.schemas.transcript import (
 )
 from app.services.audit import record_edit
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
+from app.services.meetings.locking import acquire_meeting_lock
 
 router = APIRouter()
 
@@ -36,6 +37,13 @@ router = APIRouter()
     response_model=TranscriptSegmentOut,
     status_code=status.HTTP_200_OK,
     responses={
+        503: {
+            "model": ErrorResponse,
+            "description": "SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After",
+            "headers": {
+                "Retry-After": {"schema": {"type": "string"}, "description": "Số giây chờ"}
+            },
+        },
         404: {"model": ErrorResponse, "description": "Không tìm thấy đoạn thoại"},
         409: {
             "model": ErrorResponse,
@@ -55,11 +63,12 @@ def patch_meeting_segment(
     request: Request,
 ) -> TranscriptSegmentOut:
     """Chỉnh sửa đoạn transcript với optimistic locking qua trường version."""
-    meeting = db.execute(
+    meeting_query = (
         select(Meeting)
         .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
         .with_for_update()
-    ).scalar_one_or_none()
+    )
+    meeting = acquire_meeting_lock(db, meeting_query)
     if meeting is None:
         raise APIError(
             code="NOT_FOUND",
@@ -105,18 +114,6 @@ def patch_meeting_segment(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
         cleaned = payload.text.strip()
-        if not cleaned:
-            raise APIError(
-                code="TEXT_EMPTY",
-                message="Nội dung đoạn thoại không được để trống.",
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            )
-        if len(cleaned) > 5000:
-            raise APIError(
-                code="TEXT_TOO_LONG",
-                message="Nội dung vượt quá độ dài tối đa cho phép.",
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            )
         new_text = cleaned
 
     new_speaker_id = segment.speaker_id

@@ -1,0 +1,14 @@
+............................................................             [100%]
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.13-final-0 _______________
+
+Name                               Stmts   Miss  Cover   Missing
+----------------------------------------------------------------
+app\api\v1\segments.py                75      0   100%
+app\api\v1\speakers.py                64      0   100%
+app\services\meetings\locking.py      22      1    95%   29
+app\services\meetings\upload.py       94     13    86%   35-37, 116-120, 137-141
+----------------------------------------------------------------
+TOTAL                                255     14    95%
+Coverage JSON written to file ../reports/dec03/coverage-targeted.json
+60 passed in 53.01s

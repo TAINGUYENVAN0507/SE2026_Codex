@@ -1,0 +1,195 @@
+{
+  "python": "3.12.13",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "head": "0dd31588f511b820d6bbaa0a6bfa8f1e1a7b45ba",
+  "requested_runs": 20,
+  "tests": [
+    "tests/integration/test_rerun_in_progress_postgres.py::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock",
+    "tests/integration/test_rerun_in_progress_postgres.py::test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed",
+    "tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait",
+    "tests/integration/test_rerun_in_progress_postgres.py::test_key_is_released_if_relocking_after_idempotency_commit_times_out",
+    "tests/integration/test_idempotency_payload_postgres.py::test_concurrent_same_key_with_different_titles_returns_201_and_422"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "elapsed_sec": 8.648,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-01.log"
+    },
+    {
+      "run": 2,
+      "elapsed_sec": 8.493,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-02.log"
+    },
+    {
+      "run": 3,
+      "elapsed_sec": 8.18,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-03.log"
+    },
+    {
+      "run": 4,
+      "elapsed_sec": 8.478,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-04.log"
+    },
+    {
+      "run": 5,
+      "elapsed_sec": 8.834,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-05.log"
+    },
+    {
+      "run": 6,
+      "elapsed_sec": 9.135,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-06.log"
+    },
+    {
+      "run": 7,
+      "elapsed_sec": 9.589,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-07.log"
+    },
+    {
+      "run": 8,
+      "elapsed_sec": 8.958,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-08.log"
+    },
+    {
+      "run": 9,
+      "elapsed_sec": 9.205,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-09.log"
+    },
+    {
+      "run": 10,
+      "elapsed_sec": 9.385,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-10.log"
+    },
+    {
+      "run": 11,
+      "elapsed_sec": 9.175,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-11.log"
+    },
+    {
+      "run": 12,
+      "elapsed_sec": 9.0,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-12.log"
+    },
+    {
+      "run": 13,
+      "elapsed_sec": 9.115,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-13.log"
+    },
+    {
+      "run": 14,
+      "elapsed_sec": 9.217,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-14.log"
+    },
+    {
+      "run": 15,
+      "elapsed_sec": 9.411,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-15.log"
+    },
+    {
+      "run": 16,
+      "elapsed_sec": 10.119,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-16.log"
+    },
+    {
+      "run": 17,
+      "elapsed_sec": 9.245,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-17.log"
+    },
+    {
+      "run": 18,
+      "elapsed_sec": 9.144,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-18.log"
+    },
+    {
+      "run": 19,
+      "elapsed_sec": 8.607,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-19.log"
+    },
+    {
+      "run": 20,
+      "elapsed_sec": 9.181,
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "skipped_or_xfailed": 0,
+      "log": "repeat-20.log"
+    }
+  ]
+}

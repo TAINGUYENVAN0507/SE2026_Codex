@@ -113,6 +113,7 @@ def handle_meeting_upload(
             stream=file.file,
         )
     except FileTooLargeError as exc:
+        storage.delete_meeting_files(meeting_id)
         if idem_res.record_id:
             idempotency_service.fail(session=db, record_id=idem_res.record_id)
             db.commit()
@@ -122,6 +123,7 @@ def handle_meeting_upload(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
         ) from exc
     except Exception:
+        storage.delete_meeting_files(meeting_id)
         if idem_res.record_id:
             idempotency_service.fail(session=db, record_id=idem_res.record_id)
             db.commit()

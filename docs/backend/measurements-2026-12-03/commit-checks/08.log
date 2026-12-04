@@ -1,0 +1,4 @@
+COMMAND ["-m", "ruff", "check", "app", "tests", "scripts"]
+All checks passed!
+COMMAND ["-m", "ruff", "format", "--check", "app", "tests", "scripts"]
+175 files already formatted

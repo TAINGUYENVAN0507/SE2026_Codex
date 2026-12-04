@@ -23,6 +23,23 @@
 | Chỉ báo summary `pending` cho job có `from_stage=summarize` | Job chạy lại toàn bộ hoặc từ ASR vẫn có thể tạo summary, nhưng UI hiển thị `failed` và cho bấm một thao tác đang bị 409 từ chối. |
 | Chỉ kiểm tra trạng thái job mà không khóa meeting | Request sửa và request chạy lại có thể cùng qua kiểm tra; worker có thể ghi đè chỉnh sửa vừa commit. |
 
+## Bổ sung ngày 2026-12-03: thứ tự và thời gian giữ khóa
+
+Ba đường sửa đoạn thoại, đổi tên người nói và tạo job đều khóa hàng `meetings` trước khi đọc job, kiểm tra bản sửa và cập nhật entity con. Khóa cùng hàng giúp các thao tác trong một cuộc họp tuần tự hóa; các cuộc họp khác vẫn xử lý độc lập. Giữ khóa tới commit bản sửa kèm audit hoặc commit job mới.
+
+`check_or_start` cần commit bản ghi idempotency để request khác nhận biết key đang xử lý. Commit này cũng nhả khóa cuộc họp. Vì vậy `POST /jobs` phải khóa lại và nạp lại trạng thái meeting ngay sau commit đó, rồi mới kiểm tra `HAS_USER_EDITS`, audio và tạo job. Không được dùng kết quả kiểm tra trước commit để quyết định sau commit. Nếu transaction khác đã sửa trong khoảng giữa hai lần khóa, lần kiểm tra sau thấy bản sửa; nếu job đã khóa trước, request sửa chờ rồi nhận `JOB_ALREADY_ACTIVE`. Nếu khóa lại hết hạn, rollback transaction lỗi và giải phóng key đã commit để gửi lại được.
+
+Giới hạn khởi tạo `DB_LOCK_TIMEOUT_MS=5000` dùng `set_config('lock_timeout', ..., true)`, tương đương `SET LOCAL`: chỉ có hiệu lực trong transaction PostgreSQL hiện tại và được đặt lại sau commit idempotency. PostgreSQL trả SQLSTATE `55P03` thì rollback, trả 503 `SERVICE_UNAVAILABLE` kèm `Retry-After: 2`. Lỗi DB khác giữ nguyên luồng xử lý lỗi. SQLite bỏ qua thiết lập này. Đây là giới hạn khởi tạo, chưa phải kết quả tối ưu dưới tải.
+
+Các test trong [test khóa PostgreSQL](../../backend/tests/integration/test_rerun_in_progress_postgres.py):
+
+- `test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed`: job có key đi trước, bản sửa đợi rồi bị 409.
+- `test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock`: sửa segment hoặc speaker đi trước, job đợi rồi bị `HAS_USER_EDITS`.
+- `test_busy_meeting_lock_returns_503_with_a_bounded_wait`: bốn đường request hết hạn hữu hạn, không thay đổi dữ liệu.
+- `test_key_is_released_if_relocking_after_idempotency_commit_times_out`: giải phóng key khi lần khóa lại hết hạn, gửi lại nhận 202.
+
+Phương án không chọn: khóa ở mức bảng làm các cuộc họp độc lập chặn nhau; advisory lock đòi hỏi mọi writer tuân thủ cùng quy ước khóa và cách ánh xạ ID, trong khi hàng meeting đã là tài nguyên chung. Giữ cả việc đăng ký key trong transaction tạo job tránh lần khóa lại nhưng đổi cách công bố trạng thái key đang xử lý; bản sửa này giữ hành vi idempotency hiện có và khóa lại trước mọi kiểm tra quyết định.
+
 ## Hệ quả
 
 - UI có thể tiếp tục hiển thị kết quả đã có trong lúc chạy lại, đồng thời biết summary đang chờ.

@@ -1,0 +1,7 @@
+COMMAND ["-m", "ruff", "check", "app", "tests", "scripts"]
+All checks passed!
+COMMAND ["-m", "ruff", "format", "--check", "app", "tests", "scripts"]
+174 files already formatted
+COMMAND ["-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/api/test_patch_segment.py", "tests/api/test_patch_speaker_and_summary.py"]
+...............................                                          [100%]
+31 passed in 2.51s

@@ -101,6 +101,62 @@ def test_same_key_and_same_upload_replays_the_first_meeting(
     assert _meetings(db_session) == 1
 
 
+@pytest.mark.parametrize("failure", ["storage", "probe", "commit"])
+def test_upload_failure_cleans_files_and_allows_the_same_key_again(
+    client: TestClient, db_session: Session, storage: LocalStorage, monkeypatch, failure: str
+) -> None:
+    """Ép lỗi sau khi ghi file, rồi gửi đúng key và nội dung để kiểm chứng phục hồi RT-10."""
+    from app.db.models.idempotency import IdempotencyKey
+
+    key, audio = str(uuid.uuid4()), _wav()
+    with monkeypatch.context() as failing:
+        if failure == "storage":
+            save_upload = storage.save_upload
+
+            def save_then_fail(*args, **kwargs):
+                save_upload(*args, **kwargs)
+                raise OSError("Lỗi lưu trữ tổng hợp")
+
+            failing.setattr(storage, "save_upload", save_then_fail)
+        elif failure == "probe":
+
+            def probe_failure(**kwargs):
+                raise RuntimeError("Lỗi probe tổng hợp")
+
+            failing.setattr("app.api.v1.meetings.probe_audio", probe_failure)
+        else:
+            commit = db_session.commit
+            calls = 0
+
+            def fail_second_commit():
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise RuntimeError("Lỗi commit tổng hợp")
+                return commit()
+
+            failing.setattr(db_session, "commit", fail_second_commit)
+        response = _create(client, key, audio=audio)
+    assert response.status_code == (422 if failure == "probe" else 500), response.text
+    audio_root = storage.base_dir / "audio"
+    assert not audio_root.exists() or list(audio_root.iterdir()) == []
+    assert _meetings(db_session) == 0
+    assert (
+        db_session.scalar(
+            select(IdempotencyKey).where(
+                IdempotencyKey.key == key, IdempotencyKey.status == "processing"
+            )
+        )
+        is None
+    )
+    retried = _create(client, key, audio=audio)
+    assert retried.status_code == 201, retried.text
+    assert _meetings(db_session) == 1
+    replayed = _create(client, key, audio=audio)
+    assert replayed.status_code == 201
+    assert replayed.json()["meeting"]["id"] == retried.json()["meeting"]["id"]
+
+
 @pytest.mark.parametrize(
     "second",
     [

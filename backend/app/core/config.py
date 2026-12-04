@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 20
     DB_MAX_OVERFLOW: int = 30
     DB_POOL_TIMEOUT_SEC: int = 10
+    # Giới hạn khởi tạo cho khóa cuộc họp; hiệu chỉnh qua bằng chứng RE-018.
+    DB_LOCK_TIMEOUT_MS: int = Field(default=5000, ge=1, le=60000)
     # Số request xử lý cùng lúc trong MỖI process API. Phải nhỏ hơn số thread của threadpool (40)
     # và số kết nối của pool, xem app/core/admission.py. 0 = tắt giới hạn.
     API_MAX_INFLIGHT: int = 40

@@ -2228,6 +2228,17 @@ export interface operations {
           'application/json': components['schemas']['HTTPValidationError']
         }
       }
+      /** @description SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After */
+      503: {
+        headers: {
+          /** @description Số giây chờ */
+          'Retry-After'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
     }
   }
   patch_meeting_speaker_api_v1_meetings__meeting_id__speakers__speaker_id__patch: {
@@ -2282,6 +2293,17 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After */
+      503: {
+        headers: {
+          /** @description Số giây chờ */
+          'Retry-After'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
         }
       }
     }
@@ -2633,6 +2655,17 @@ export interface operations {
       /** @description Idempotency-Key đã dùng cho nội dung khác */
       422: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After */
+      503: {
+        headers: {
+          /** @description Số giây chờ */
+          'Retry-After'?: string
           [name: string]: unknown
         }
         content: {

@@ -1,0 +1,13 @@
+{
+  "timings_ms": {
+    "hold_lock_ms": 24.5,
+    "diagnose_sql_ms": 16.636,
+    "request_timeout_ms": 740.968,
+    "release_and_retry_ms": 40.051,
+    "read_metrics_ms": 50.944
+  },
+  "blocked_rows": 1,
+  "timeout_status": 503,
+  "retry_status": 200,
+  "counter_delta": 1
+}

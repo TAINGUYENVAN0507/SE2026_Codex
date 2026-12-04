@@ -42,6 +42,26 @@ def storage(tmp_path: Path) -> LocalStorage:
     return LocalStorage(base_dir=tmp_path)
 
 
+def _wait_for_meeting_lock(db: Session, future) -> None:
+    """Chờ PostgreSQL xác nhận request bị chặn, tránh đoán thứ tự bằng sleep cố định."""
+    deadline = perf_counter() + 3
+    with db.get_bind().connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+        while perf_counter() < deadline:
+            if future.done():
+                raise AssertionError("Request kết thúc trước khi đợi khóa hàng cuộc họp.")
+            waiting = monitor.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock' "
+                    "AND cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE '%meetings%'"
+                )
+            )
+            if waiting:
+                return
+            sleep(0.01)
+    raise AssertionError("Không quan sát được request đợi khóa hàng cuộc họp.")
+
+
 @pytest.fixture
 def make_client(db_session: Session, storage: LocalStorage) -> Generator[object, None, None]:
     app = create_app()
@@ -322,11 +342,14 @@ def test_an_edit_while_a_transcript_rerun_is_queued_is_refused(
     assert "bản sửa của người dùng" not in texts and "Chị Lan" not in names
 
 
+@pytest.mark.parametrize("edit", ["segment", "speaker"])
 def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
-    db_session: Session, storage: LocalStorage, monkeypatch
+    db_session: Session, storage: LocalStorage, monkeypatch, edit: str
 ) -> None:
     """Kết nối riêng buộc job đợi transaction sửa rồi phải thấy bản sửa đã commit."""
-    user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    user, meeting, speaker, segment = _meeting_with_transcript(
+        db_session, storage, "ready", "succeeded"
+    )
     engine = db_session.get_bind()
 
     def make_isolated_client() -> TestClient:
@@ -347,8 +370,10 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
     edit_checked = Event()
     allow_edit_commit = Event()
     from app.api.v1 import segments as segment_routes
+    from app.api.v1 import speakers as speaker_routes
 
-    record_edit = segment_routes.record_edit
+    edit_routes = segment_routes if edit == "segment" else speaker_routes
+    record_edit = edit_routes.record_edit
 
     def pause_after_edit(*args, **kwargs):
         result = record_edit(*args, **kwargs)
@@ -357,7 +382,7 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
             raise TimeoutError("Không nhận được tín hiệu cho phép commit bản sửa.")
         return result
 
-    monkeypatch.setattr(segment_routes, "record_edit", pause_after_edit)
+    monkeypatch.setattr(edit_routes, "record_edit", pause_after_edit)
     edit_client = make_isolated_client()
     rerun_client = make_isolated_client()
     base = f"/api/v1/meetings/{meeting.id}"
@@ -366,15 +391,18 @@ def test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock(
         try:
             edit_future = pool.submit(
                 edit_client.patch,
-                f"{base}/segments/{segment.id}",
-                json={"text": "bản sửa đã được khóa", "version": 1},
+                f"{base}/segments/{segment.id}"
+                if edit == "segment"
+                else f"{base}/speakers/{speaker.id}",
+                json={"text": "bản sửa đã được khóa", "version": 1}
+                if edit == "segment"
+                else {"display_name": "Người nói đã sửa", "version": 1},
             )
             assert edit_checked.wait(timeout=5), "Request sửa không tới bước ghi audit."
             rerun_future = pool.submit(
                 rerun_client.post, f"{base}/jobs", json={"from_stage": "asr"}
             )
-            sleep(0.2)
-            assert not rerun_future.done(), "Request chạy lại không đợi khóa cuộc họp."
+            _wait_for_meeting_lock(db_session, rerun_future)
             allow_edit_commit.set()
             edited = edit_future.result(timeout=5)
             rerun = rerun_future.result(timeout=5)
@@ -420,14 +448,6 @@ def test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending(
     assert (while_queued, finished) == ("pending", "ready")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "C review #95 ngày 2026-12-03: POST /jobs có Idempotency-Key commit bản ghi idempotency "
-        "ngay sau khi khóa cuộc họp, commit đó nhả khóa; bản sửa chen vào được và bị job ghi đè. "
-        "Giao B."
-    ),
-)
 def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
     db_session: Session, storage: LocalStorage, monkeypatch
 ) -> None:
@@ -489,8 +509,7 @@ def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
                 f"{base}/segments/{segment.id}",
                 json={"text": "bản sửa chen vào lúc job sắp tạo", "version": 1},
             )
-            sleep(0.3)
-            edit_waited = not edit_future.done()
+            _wait_for_meeting_lock(db_session, edit_future)
             allow_rerun_commit.set()
             rerun = rerun_future.result(timeout=5)
             edited = edit_future.result(timeout=5)
@@ -500,6 +519,139 @@ def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
             edit_client.close()
 
     assert rerun.status_code == 202, rerun.text[:300]
-    assert edit_waited, f"Request sửa không đợi khóa cuộc họp: {edited.status_code}"
     assert edited.status_code == 409, edited.text[:300]
     assert edited.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
+
+
+@pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+    db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+) -> None:
+    """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+    from app.core.config import get_settings
+    from app.db.models.idempotency import IdempotencyKey
+
+    monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+    get_settings.cache_clear()
+    user, meeting, speaker, segment = _meeting_with_transcript(
+        db_session, storage, "ready", "succeeded"
+    )
+    engine = db_session.get_bind()
+    meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+    db_session.rollback()
+    app = create_app()
+
+    def independent_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = independent_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_storage] = lambda: storage
+    base = f"/api/v1/meetings/{meeting_id}"
+    key = str(uuid.uuid4())
+    caplog.set_level(logging.WARNING)
+    try:
+        with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+            blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+            # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+            from sqlalchemy import event
+
+            def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                if "FOR UPDATE" in statement:
+                    cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+            event.listen(engine, "before_cursor_execute", bound_old_code)
+            try:
+                started = perf_counter()
+                if route == "segment":
+                    response = client.patch(
+                        f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                    )
+                elif route == "speaker":
+                    response = client.patch(
+                        f"{base}/speakers/{speaker_id}",
+                        json={"display_name": "Người nói mới", "version": 1},
+                    )
+                else:
+                    response = client.post(
+                        f"{base}/jobs",
+                        json={"from_stage": "asr"},
+                        headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                    )
+                elapsed = perf_counter() - started
+            finally:
+                event.remove(engine, "before_cursor_execute", bound_old_code)
+            assert response.status_code == 503, response.text
+            assert response.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+            assert response.headers["Retry-After"] == "2"
+            assert elapsed < 1.15
+            assert any(
+                getattr(record, "event", None) == "meeting_lock_timeout"
+                for record in caplog.records
+            )
+            blocker.rollback()
+            retried = client.patch(
+                f"{base}/segments/{segment_id}", json={"text": "bản sửa sau khóa", "version": 1}
+            )
+            assert retried.status_code == 200
+        assert (
+            db_session.scalar(
+                select(IdempotencyKey).where(
+                    IdempotencyKey.key == key, IdempotencyKey.status == "processing"
+                )
+            )
+            is None
+        )
+        assert db_session.get(Speaker, speaker_id).version == 1
+        print(
+            "LOCK_TIMEOUT_MEASUREMENT=" + json.dumps({"route": route, "elapsed_ms": elapsed * 1000})
+        )
+    finally:
+        get_settings.cache_clear()
+
+
+def test_key_is_released_if_relocking_after_idempotency_commit_times_out(
+    db_session: Session, storage: LocalStorage, make_client, monkeypatch
+) -> None:
+    """Transaction chen giữa hai lần khóa không được để key vĩnh viễn ở processing."""
+    from app.api.v1 import jobs as job_routes
+    from app.core.config import get_settings
+    from app.db.models.idempotency import IdempotencyKey
+
+    monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "100")
+    get_settings.cache_clear()
+    user, meeting, _, _ = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    meeting_id = meeting.id
+    acquire = job_routes.acquire_meeting_lock
+    calls = 0
+    key = str(uuid.uuid4())
+    try:
+        with Session(db_session.get_bind()) as blocker, make_client(user) as client:
+
+            def lock_between_transactions(db, statement):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    blocker.execute(
+                        select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+                    )
+                return acquire(db, statement)
+
+            monkeypatch.setattr(job_routes, "acquire_meeting_lock", lock_between_transactions)
+            base = f"/api/v1/meetings/{meeting_id}/jobs"
+            response = client.post(
+                base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
+            )
+            assert response.status_code == 503, response.text
+            assert response.headers["Retry-After"] == "2"
+            assert (
+                db_session.scalar(select(IdempotencyKey).where(IdempotencyKey.key == key)) is None
+            )
+            blocker.rollback()
+            retried = client.post(
+                base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
+            )
+            assert retried.status_code == 202, retried.text
+    finally:
+        get_settings.cache_clear()

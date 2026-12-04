@@ -1,0 +1,31 @@
+[
+  {
+    "args": [
+      "-m",
+      "ruff",
+      "check",
+      "."
+    ],
+    "exit_code": 0,
+    "output": "All checks passed!\n"
+  },
+  {
+    "args": [
+      "-m",
+      "ruff",
+      "format",
+      "--check",
+      "."
+    ],
+    "exit_code": 0,
+    "output": "186 files already formatted\n"
+  },
+  {
+    "args": [
+      "scripts/generate_openapi.py",
+      "--check"
+    ],
+    "exit_code": 0,
+    "output": "OpenAPI drift check passed: contracts/openapi.json matches codebase schema.\r\n"
+  }
+]

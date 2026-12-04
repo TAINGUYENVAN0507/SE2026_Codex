@@ -1,0 +1,169 @@
+./.venv/Scripts/python.exe : {"timestamp": "2026-12-03T06:56:54.995407+00:00", "level": "INFO", "logger":
+
+"alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+
+At line:2 char:216
+
++ ... _20261203'; ./.venv/Scripts/python.exe -m pytest tests/integration/te ...
+
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    + CategoryInfo          : NotSpecified: ({"timestamp": "...uest_id": null}:String) [], RemoteException
+
+    + FullyQualifiedErrorId : NativeCommandError
+
+
+
+{"timestamp": "2026-12-03T06:56:54.995407+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Will assume transactional DDL.", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.026903+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.058899+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active
+
+job index", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.078140+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with
+
+integrity guards", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.204867+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete
+
+trigger", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.208619+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on
+
+meeting cascade", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.210747+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments",
+
+"request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.218869+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at",
+
+"request_id": null}
+
+{"timestamp": "2026-12-03T06:56:55.224664+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu
+
+idempotency (BE-05, RT-10).", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.095819+00:00", "level": "WARNING", "logger": "app.services.meetings.locking",
+
+"message": "Hết hạn chờ khóa cuộc họp", "request_id": "fa9efaa7-c90a-4b46-b307-fc168be9cfd3", "event":
+
+"meeting_lock_timeout"}
+
+{"timestamp": "2026-12-03T06:56:56.096344+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+
+completed", "request_id": "fa9efaa7-c90a-4b46-b307-fc168be9cfd3", "method": "PATCH", "path":
+
+"/api/v1/meetings/3012052e-1a41-47ce-9a51-0b3b483a4e6a/segments/1ca92665-82f8-4a1d-a2a1-715f4611d160", "status_code":
+
+503, "duration_ms": 734.76}
+
+{"timestamp": "2026-12-03T06:56:56.096876+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: PATCH
+
+http://testserver/api/v1/meetings/3012052e-1a41-47ce-9a51-0b3b483a4e6a/segments/1ca92665-82f8-4a1d-a2a1-715f4611d160
+
+\"HTTP/1.1 503 Service Unavailable\"", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.134180+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+
+completed", "request_id": "6cb9d7e3-3aff-4949-b493-a044f5692fbd", "method": "PATCH", "path":
+
+"/api/v1/meetings/3012052e-1a41-47ce-9a51-0b3b483a4e6a/segments/1ca92665-82f8-4a1d-a2a1-715f4611d160", "status_code":
+
+200, "duration_ms": 32.23}
+
+{"timestamp": "2026-12-03T06:56:56.134714+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: PATCH
+
+http://testserver/api/v1/meetings/3012052e-1a41-47ce-9a51-0b3b483a4e6a/segments/1ca92665-82f8-4a1d-a2a1-715f4611d160
+
+\"HTTP/1.1 200 OK\"", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.185836+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request
+
+completed", "request_id": "690fc278-c1fb-4ead-b883-e6afcf4700ef", "method": "GET", "path": "/metrics", "status_code":
+
+200, "duration_ms": 45.13}
+
+{"timestamp": "2026-12-03T06:56:56.186940+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: GET
+
+http://testserver/metrics \"HTTP/1.1 200 OK\"", "request_id": null}
+
+LOCK_RUNBOOK_MEASUREMENT={"timings_ms": {"hold_lock_ms": 24.5, "diagnose_sql_ms": 16.636, "request_timeout_ms": 740.968, "release_and_retry_ms": 40.051, "read_metrics_ms": 50.944}, "blocked_rows": 1, "timeout_status": 503, "retry_status": 200, "counter_delta": 1}
+
+{"timestamp": "2026-12-03T06:56:56.215614+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Context impl PostgresqlImpl.", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.215614+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Will assume transactional DDL.", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.233683+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu
+
+idempotency (BE-05, RT-10).", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.239558+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at",
+
+"request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.247545+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments",
+
+"request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.250775+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on
+
+meeting cascade", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.255545+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete
+
+trigger", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.260896+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with
+
+integrity guards", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.280302+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique
+
+active job index", "request_id": null}
+
+{"timestamp": "2026-12-03T06:56:56.287801+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message":
+
+"Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+
+.
+
+1 passed in 2.20s

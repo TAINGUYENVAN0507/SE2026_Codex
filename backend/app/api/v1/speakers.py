@@ -25,6 +25,7 @@ from app.schemas.meeting import SpeakerOut
 from app.schemas.transcript import SpeakerPatch
 from app.services.audit import record_edit
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
+from app.services.meetings.locking import acquire_meeting_lock
 
 router = APIRouter()
 
@@ -78,6 +79,13 @@ def serialize_speaker(spk: Speaker, db: Session, meeting_id: str) -> SpeakerOut:
     response_model=SpeakerOut,
     status_code=status.HTTP_200_OK,
     responses={
+        503: {
+            "model": ErrorResponse,
+            "description": "SERVICE_UNAVAILABLE: hết hạn chờ khóa; thử lại sau Retry-After",
+            "headers": {
+                "Retry-After": {"schema": {"type": "string"}, "description": "Số giây chờ"}
+            },
+        },
         404: {"model": ErrorResponse, "description": "Không tìm thấy người nói"},
         409: {
             "model": ErrorResponse,
@@ -97,11 +105,12 @@ def patch_meeting_speaker(
     request: Request,
 ) -> SpeakerOut:
     """Cập nhật tên hiển thị người nói với kiểm tra optimistic concurrency control."""
-    meeting = db.execute(
+    meeting_query = (
         select(Meeting)
         .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
         .with_for_update()
-    ).scalar_one_or_none()
+    )
+    meeting = acquire_meeting_lock(db, meeting_query)
     if meeting is None:
         raise APIError(
             code="NOT_FOUND",
@@ -133,12 +142,6 @@ def patch_meeting_speaker(
         )
 
     cleaned_name = payload.display_name.strip()
-    if not cleaned_name:
-        raise APIError(
-            code="VALIDATION_ERROR",
-            message="Tên người nói không được để trống.",
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        )
 
     # Nếu cùng tên hiển thị -> No-op update: không tăng version, không ghi edit_events
     if cleaned_name == speaker.display_name:

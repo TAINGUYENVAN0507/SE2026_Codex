@@ -1,0 +1,101 @@
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 33%]
+........................................................................ [ 45%]
+........................................................................ [ 56%]
+........................................................................ [ 67%]
+........................................................................ [ 78%]
+........................................................................ [ 90%]
+................................................................         [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.16-final-0 _______________
+
+Name                                   Stmts   Miss  Cover   Missing
+--------------------------------------------------------------------
+app/__init__.py                            1      0   100%
+app/api/__init__.py                        0      0   100%
+app/api/deps.py                           20      0   100%
+app/api/v1/__init__.py                     0      0   100%
+app/api/v1/action_items.py               106     14    87%   207, 235, 239-245, 249, 284-293, 414-422
+app/api/v1/audio.py                       82      7    91%   51, 80, 115, 140, 157, 163, 171
+app/api/v1/auth.py                        40      0   100%
+app/api/v1/config.py                      15      1    93%   22
+app/api/v1/edits.py                       46      2    96%   90-91
+app/api/v1/export.py                      29      1    97%   72
+app/api/v1/health.py                      14      0   100%
+app/api/v1/jobs.py                       119      2    98%   213-214
+app/api/v1/meetings.py                   107      4    96%   295-300
+app/api/v1/segments.py                    75      0   100%
+app/api/v1/speakers.py                    64      0   100%
+app/api/v1/summary.py                     62      5    92%   156, 225-230
+app/api/v1/transcript.py                  32      0   100%
+app/core/__init__.py                       0      0   100%
+app/core/admission.py                     43      0   100%
+app/core/config.py                        49      1    98%   83
+app/core/database.py                      24      9    62%   29, 32-33, 40-46
+app/core/errors.py                        76      1    99%   56
+app/core/logging.py                       37      2    95%   55-56
+app/core/metrics.py                      105     16    85%   171-181, 209, 212-213, 224, 232-234
+app/core/middleware.py                    25      0   100%
+app/core/security.py                      27      0   100%
+app/core/validators.py                    37      3    92%   18, 44, 73
+app/db/base.py                             3      0   100%
+app/db/models/__init__.py                 11      0   100%
+app/db/models/action_item.py              27      0   100%
+app/db/models/ai_output.py                20      0   100%
+app/db/models/edit_event.py               24      0   100%
+app/db/models/idempotency.py              20      0   100%
+app/db/models/job.py                      33      0   100%
+app/db/models/meeting.py                  30      0   100%
+app/db/models/summary.py                  20      0   100%
+app/db/models/transcript.py               39      0   100%
+app/db/models/user.py                     14      0   100%
+app/db/session.py                         23      1    96%   19
+app/main.py                               38      0   100%
+app/schemas/__init__.py                    0      0   100%
+app/schemas/action_item.py                55      0   100%
+app/schemas/auth.py                       16      0   100%
+app/schemas/common.py                     11      0   100%
+app/schemas/config.py                      8      0   100%
+app/schemas/edit.py                       25      0   100%
+app/schemas/job.py                        30      0   100%
+app/schemas/meeting.py                    65      0   100%
+app/schemas/summary.py                    39      0   100%
+app/schemas/transcript.py                 45      1    98%   100
+app/scripts/__init__.py                    0      0   100%
+app/scripts/cleanup.py                    18      1    94%   44
+app/scripts/create_user.py                49      4    92%   27, 29, 78, 102
+app/scripts/seed.py                       92     13    86%   38, 196-208, 212
+app/services/__init__.py                   0      0   100%
+app/services/action_items.py              47      2    96%   61, 74
+app/services/audio_validator.py           60      7    88%   106-107, 122-123, 132, 144-145
+app/services/audit/__init__.py             2      0   100%
+app/services/audit/service.py             11      1    91%   32
+app/services/erasure/__init__.py           2      0   100%
+app/services/erasure/service.py           62      5    92%   34, 36, 40-41, 128
+app/services/export/__init__.py            3      0   100%
+app/services/export/__main__.py           16     16     0%   3-29
+app/services/export/models.py             79      1    99%   49
+app/services/export/serializers.py        79      1    99%   21
+app/services/idempotency/__init__.py       2      0   100%
+app/services/idempotency/service.py       59      4    93%   99-101, 144
+app/services/meeting_export.py            80      6    92%   44-45, 57, 63, 138, 222
+app/services/meetings/__init__.py          0      0   100%
+app/services/meetings/edit_guard.py        9      0   100%
+app/services/meetings/locking.py          22      1    95%   29
+app/services/meetings/queries.py          52      1    98%   81
+app/services/meetings/upload.py           94      3    97%   35-37
+app/services/retention.py                 55      3    95%   37, 75, 133
+app/services/storage/__init__.py           7      0   100%
+app/services/storage/base.py              23      0   100%
+app/services/storage/local.py             88      4    95%   46, 128, 139, 146
+app/worker/__init__.py                     0      0   100%
+app/worker/persister.py                  156     14    91%   85, 99, 146, 155-156, 281, 290-291, 299, 307-309, 371-372
+app/worker/queue.py                       95      0   100%
+app/worker/reaper.py                      48      0   100%
+app/worker/retry.py                        9      0   100%
+app/worker/runner.py                     295     47    84%   107, 143, 170, 216, 220, 230-233, 249-256, 311-312, 548-582, 670-672, 688-690, 700-706, 720-722, 726-727
+--------------------------------------------------------------------
+TOTAL                                   3445    204    94%
+Coverage JSON written to file /results/coverage-linux.json
+640 passed in 373.56s (0:06:13)
