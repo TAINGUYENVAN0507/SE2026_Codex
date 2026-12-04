@@ -1,0 +1,54 @@
+{
+  "_note": "Mutant gỡ ngược từng bản sửa của #97 (B, 2026-12-03), đặt trước khi chạy. Mỗi mutant đưa một chỗ về hành vi trước #97. `old` xuất hiện đúng 1 lần.",
+  "mutants": [
+    {
+      "id": "Q01",
+      "file": "app/api/v1/jobs.py",
+      "old": "            meeting = acquire_meeting_lock(\n                db,\n                select(Meeting)\n                .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)\n                .with_for_update(),\n            )",
+      "new": "            meeting = meeting",
+      "what": "không khóa lại sau commit Idempotency-Key (bỏ việc 1 của #97)"
+    },
+    {
+      "id": "Q02",
+      "file": "app/services/meetings/locking.py",
+      "old": "if db.get_bind().dialect.name == \"postgresql\":",
+      "new": "if False:",
+      "what": "không đặt lock_timeout, chờ khóa vô hạn (bỏ việc 3)"
+    },
+    {
+      "id": "Q03",
+      "file": "app/services/meetings/locking.py",
+      "old": "if getattr(exc.orig, \"sqlstate\", None) != \"55P03\":",
+      "new": "if True:",
+      "what": "hết hạn chờ khóa thành lỗi 500 thay vì 503 (bỏ việc 3)"
+    },
+    {
+      "id": "Q04",
+      "file": "app/services/meetings/locking.py",
+      "old": "        db.rollback()\n",
+      "new": "",
+      "what": "không rollback sau khi hết hạn chờ khóa (bỏ việc 3)"
+    },
+    {
+      "id": "Q05",
+      "file": "app/services/meetings/locking.py",
+      "old": "statement.execution_options(populate_existing=True)",
+      "new": "statement",
+      "what": "đọc cuộc họp từ identity map cũ sau khi khóa lại (bỏ populate_existing)"
+    },
+    {
+      "id": "Q06",
+      "file": "app/services/meetings/upload.py",
+      "old": "    except FileTooLargeError as exc:\n        storage.delete_meeting_files(meeting_id)\n",
+      "new": "    except FileTooLargeError as exc:\n",
+      "what": "file quá lớn không dọn thư mục (bỏ việc 4)"
+    },
+    {
+      "id": "Q07",
+      "file": "app/services/meetings/upload.py",
+      "old": "    except Exception:\n        storage.delete_meeting_files(meeting_id)\n",
+      "new": "    except Exception:\n",
+      "what": "lưu file lỗi không dọn thư mục (bỏ việc 4)"
+    }
+  ]
+}

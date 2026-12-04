@@ -1,0 +1,8 @@
+baseline: 68 test, 0 fail sẵn: []
+Q01 KILLED (2 test) không khóa lại sau commit Idempotency-Key (bỏ việc 1 của #97)
+Q02 KILLED (6 test) không đặt lock_timeout, chờ khóa vô hạn (bỏ việc 3)
+Q03 KILLED (6 test) hết hạn chờ khóa thành lỗi 500 thay vì 503 (bỏ việc 3)
+Q04 KILLED (1 test) không rollback sau khi hết hạn chờ khóa (bỏ việc 3)
+Q05 SURVIVED (0 test) đọc cuộc họp từ identity map cũ sau khi khóa lại (bỏ populate_existing)
+Q06 SURVIVED (0 test) file quá lớn không dọn thư mục (bỏ việc 4)
+Q07 KILLED (1 test) lưu file lỗi không dọn thư mục (bỏ việc 4)

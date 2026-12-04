@@ -1,0 +1,161 @@
+{
+  "tests": [
+    "tests/integration/test_rerun_in_progress_postgres.py",
+    "tests/integration/test_idempotency_payload_postgres.py",
+    "tests/integration/test_meeting_lock_runbook.py",
+    "tests/api/test_patch_segment.py",
+    "tests/api/test_patch_speaker_and_summary.py",
+    "tests/api/test_upload_idempotency_rt07.py",
+    "tests/unit/test_admission_control.py"
+  ],
+  "baseline": {
+    "tests.integration.test_rerun_in_progress_postgres::test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_runbook_rerun_steps_on_postgres[summary_pending]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_runbook_rerun_steps_on_postgres[transcript_edit]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_an_edit_while_a_transcript_rerun_is_queued_is_refused[segment-text]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_an_edit_while_a_transcript_rerun_is_queued_is_refused[speaker-name]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[segment]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[speaker]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_summary_rerun_does_not_block_transcript_edit": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[None]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[asr]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]": "passed",
+    "tests.integration.test_rerun_in_progress_postgres::test_key_is_released_if_relocking_after_idempotency_commit_times_out": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_and_same_upload_replays_the_first_meeting": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_upload_failure_cleans_files_and_allows_the_same_key_again[storage]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_upload_failure_cleans_files_and_allows_the_same_key_again[probe]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_upload_failure_cleans_files_and_allows_the_same_key_again[commit]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_upload_answers_422[other-title]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_upload_answers_422[other-audio]": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_from_stage_answers_422": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_same_key_with_another_filename_and_no_title_answers_422": "passed",
+    "tests.integration.test_idempotency_payload_postgres::test_concurrent_same_key_with_different_titles_returns_201_and_422": "passed",
+    "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_text_success": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_speaker_success": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_both_text_and_speaker": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_no_op_does_not_bump_version": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_version_conflict_409": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_speaker_not_in_meeting_422": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_text_empty_422": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_text_too_long_422": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_owner_scoping_404": "passed",
+    "tests.api.test_patch_segment::test_patch_segment_not_found_404": "passed",
+    "tests.api.test_patch_segment::test_atomic_optimistic_locking_two_requests_same_version": "passed",
+    "tests.api.test_patch_segment::test_explicit_null_text_is_rejected_without_editing": "passed",
+    "tests.api.test_patch_segment::test_segment_can_clear_its_speaker_without_losing_flags": "passed",
+    "tests.api.test_patch_segment::test_failed_conditional_segment_update_rolls_back_without_an_audit": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_success": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_no_op_does_not_bump_version": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_duplicate_name_422": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_case_insensitive_same_speaker_is_allowed": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_empty_name_422": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_name_too_long_422": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_version_conflict_409": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_owner_scoping_404": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_patch_speaker_not_found_404": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_failed_conditional_speaker_update_rolls_back_without_an_audit": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_put_summary_success": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_put_summary_no_op_does_not_bump_version": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_put_summary_version_conflict_409": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_put_summary_owner_scoping_404": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_put_summary_not_found_404": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_atomic_optimistic_locking_speaker_concurrent": "passed",
+    "tests.api.test_patch_speaker_and_summary::test_atomic_optimistic_locking_summary_concurrent": "passed",
+    "tests.api.test_upload_idempotency_rt07::test_rt07_sequential_repeated_upload_with_same_key": "passed",
+    "tests.api.test_upload_idempotency_rt07::test_rt07_concurrent_repeated_upload_with_same_key": "passed",
+    "tests.unit.test_admission_control::test_never_more_than_max_inflight_run_at_once_and_all_finish[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_waiting_longer_than_queue_timeout_returns_503_with_retry_after[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_health_is_not_queued_behind_busy_requests[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_zero_disables_the_limit[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_rejections_and_inflight_are_exposed_as_metrics[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_admission_wait_is_measured_for_admitted_requests[asyncio]": "passed",
+    "tests.unit.test_admission_control::test_default_max_inflight_fits_threadpool_and_db_pool": "passed",
+    "tests.unit.test_admission_control::test_inflight_above_db_pool_is_rejected_at_startup": "passed",
+    "tests.unit.test_admission_control::test_latency_targets_are_bucket_bounds": "passed"
+  },
+  "baseline_failed": [],
+  "mutants": [
+    {
+      "id": "Q01",
+      "file": "app/api/v1/jobs.py",
+      "old": "            meeting = acquire_meeting_lock(\n                db,\n                select(Meeting)\n                .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)\n                .with_for_update(),\n            )",
+      "new": "            meeting = meeting",
+      "what": "không khóa lại sau commit Idempotency-Key (bỏ việc 1 của #97)",
+      "killed_by": [
+        "tests.integration.test_rerun_in_progress_postgres::test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed",
+        "tests.integration.test_rerun_in_progress_postgres::test_key_is_released_if_relocking_after_idempotency_commit_times_out"
+      ]
+    },
+    {
+      "id": "Q02",
+      "file": "app/services/meetings/locking.py",
+      "old": "if db.get_bind().dialect.name == \"postgresql\":",
+      "new": "if False:",
+      "what": "không đặt lock_timeout, chờ khóa vô hạn (bỏ việc 3)",
+      "killed_by": [
+        "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]",
+        "tests.integration.test_rerun_in_progress_postgres::test_key_is_released_if_relocking_after_idempotency_commit_times_out"
+      ]
+    },
+    {
+      "id": "Q03",
+      "file": "app/services/meetings/locking.py",
+      "old": "if getattr(exc.orig, \"sqlstate\", None) != \"55P03\":",
+      "new": "if True:",
+      "what": "hết hạn chờ khóa thành lỗi 500 thay vì 503 (bỏ việc 3)",
+      "killed_by": [
+        "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]",
+        "tests.integration.test_rerun_in_progress_postgres::test_key_is_released_if_relocking_after_idempotency_commit_times_out"
+      ]
+    },
+    {
+      "id": "Q04",
+      "file": "app/services/meetings/locking.py",
+      "old": "        db.rollback()\n",
+      "new": "",
+      "what": "không rollback sau khi hết hạn chờ khóa (bỏ việc 3)",
+      "killed_by": [
+        "tests.integration.test_rerun_in_progress_postgres::test_key_is_released_if_relocking_after_idempotency_commit_times_out"
+      ]
+    },
+    {
+      "id": "Q05",
+      "file": "app/services/meetings/locking.py",
+      "old": "statement.execution_options(populate_existing=True)",
+      "new": "statement",
+      "what": "đọc cuộc họp từ identity map cũ sau khi khóa lại (bỏ populate_existing)",
+      "killed_by": []
+    },
+    {
+      "id": "Q06",
+      "file": "app/services/meetings/upload.py",
+      "old": "    except FileTooLargeError as exc:\n        storage.delete_meeting_files(meeting_id)\n",
+      "new": "    except FileTooLargeError as exc:\n",
+      "what": "file quá lớn không dọn thư mục (bỏ việc 4)",
+      "killed_by": []
+    },
+    {
+      "id": "Q07",
+      "file": "app/services/meetings/upload.py",
+      "old": "    except Exception:\n        storage.delete_meeting_files(meeting_id)\n",
+      "new": "    except Exception:\n",
+      "what": "lưu file lỗi không dọn thư mục (bỏ việc 4)",
+      "killed_by": [
+        "tests.integration.test_idempotency_payload_postgres::test_upload_failure_cleans_files_and_allows_the_same_key_again[storage]"
+      ]
+    }
+  ]
+}
