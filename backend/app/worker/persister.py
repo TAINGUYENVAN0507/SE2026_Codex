@@ -397,20 +397,15 @@ def persist_summary(
         )
         db.add(new_summary)
 
-    # Xóa các action item AI cũ chưa bị người dùng chỉnh sửa
-    old_ai_items = (
-        db.execute(
-            select(ActionItem).where(
-                ActionItem.meeting_id == meeting_id,
-                ActionItem.source == "ai",
-                ActionItem.version == 1,
-            )
+    # PostgreSQL kiểm lại điều kiện sau khi đợi bản sửa commit; không xóa theo id
+    # lấy từ một snapshot cũ vì người dùng có thể vừa tăng version lên 2.
+    db.execute(
+        delete(ActionItem).where(
+            ActionItem.meeting_id == meeting_id,
+            ActionItem.source == "ai",
+            ActionItem.version == 1,
         )
-        .scalars()
-        .all()
     )
-    for old_item in old_ai_items:
-        db.delete(old_item)
 
     # Ghi action items
     for item in summary_output.action_items:

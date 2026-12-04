@@ -438,3 +438,35 @@ def test_summary_version_changes_only_when_the_worker_replaces_content(
         test_db.scalar(select(AIOutput).where(AIOutput.job_id == first_job.id)).payload
         == original_payload
     )
+
+
+def test_rerun_only_removes_unedited_ai_action_items(
+    test_db: Session, sample_meeting_and_job: tuple[Meeting, Job], tmp_path: Path
+) -> None:
+    """Giữ công việc người dùng tạo và AI đã sửa, kể cả khi không có công việc AI mới."""
+    meeting, job = sample_meeting_and_job
+    records = {}
+    for source, version in (("ai", 1), ("ai", 2), ("user", 1)):
+        item = ActionItem(
+            id=str(uuid.uuid4()),
+            meeting_id=meeting.id,
+            description="Công việc tổng hợp",
+            source=source,
+            version=version,
+            status="open",
+            evidence_segment_ids=[],
+            needs_review=False,
+        )
+        test_db.add(item)
+        records[(source, version)] = item.id
+    test_db.commit()
+    artifact = tmp_path / "no-items.json"
+    artifact.write_text(
+        SummaryOutput(
+            status="ready", model="fake", prompt_version="v1", overview="AI mới"
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+    persist_summary(test_db, meeting.id, job.id, artifact)
+    remaining = set(test_db.scalars(select(ActionItem.id)).all())
+    assert remaining == {records[("ai", 2)], records[("user", 1)]}

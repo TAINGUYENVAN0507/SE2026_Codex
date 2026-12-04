@@ -25,6 +25,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.db.models.action_item import ActionItem
 from app.db.models.edit_event import EditEvent
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -223,4 +224,95 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
         f"Bản sửa bị ghi đè; version={summary.version}, content={summary.content['overview']!r}"
     )
     assert summary.version == 3
+    assert len(db_session.scalars(select(EditEvent)).all()) == 1
+
+
+@pytest.mark.parametrize("entity", ["summary", "action-item"])
+def test_an_edit_committed_before_the_worker_write_is_kept(
+    db_session: Session, tmp_path: Path, summary_case, entity: str
+) -> None:
+    """Ép bản sửa commit sau khi worker chọn dữ liệu nhưng trước khi ghi/xóa."""
+    user, meeting_id, rerun_id = summary_case
+    item_id = str(uuid.uuid4())
+    if entity == "action-item":
+        db_session.add(
+            ActionItem(
+                id=item_id,
+                meeting_id=meeting_id,
+                description="AI cũ",
+                source="ai",
+                status="open",
+                version=1,
+                evidence_segment_ids=[],
+                needs_review=False,
+                ai_original={"description": "AI cũ"},
+            )
+        )
+        db_session.commit()
+    app = create_app()
+    engine = db_session.get_bind()
+
+    def independent_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = independent_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    selected, allow_write = Event(), Event()
+    table = "summaries" if entity == "summary" else "action_items"
+    artifact = _artifact(tmp_path / "new.json", "AI mới")
+
+    def run_worker():
+        with Session(engine) as worker:
+            execute = worker.execute
+
+            def pause(statement, *args, **kwargs):
+                # Khóa tóm tắt phải được lấy sau bản sửa; action item cần tái hiện
+                # đúng lỗi chọn version=1 rồi xóa theo id trong code cũ.
+                target = f"FROM {table}" in str(statement) and not selected.is_set()
+                before_write = entity == "summary" or getattr(statement, "is_delete", False)
+                if target and before_write:
+                    selected.set()
+                    assert allow_write.wait(timeout=5)
+                result = execute(statement, *args, **kwargs)
+                if target and not before_write:
+                    selected.set()
+                    assert allow_write.wait(timeout=5)
+                return result
+
+            worker.execute = pause
+            persist_summary(worker, meeting_id, rerun_id, artifact)
+
+    with TestClient(app, raise_server_exceptions=False) as client, ThreadPoolExecutor(1) as pool:
+        future = pool.submit(run_worker)
+        try:
+            assert selected.wait(timeout=5)
+            base = f"/api/v1/meetings/{meeting_id}"
+            if entity == "summary":
+                response = client.put(
+                    f"{base}/summary",
+                    json={
+                        "content": {"overview": "Bản sửa", "key_points": [], "decisions": []},
+                        "version": 1,
+                    },
+                )
+            else:
+                response = client.patch(
+                    f"{base}/action-items/{item_id}",
+                    json={"description": "Bản sửa", "version": 1},
+                )
+            assert response.status_code == 200, response.text
+        finally:
+            allow_write.set()
+        future.result(timeout=10)
+    db_session.expire_all()
+    if entity == "summary":
+        summary = db_session.scalar(select(Summary).where(Summary.meeting_id == meeting_id))
+        assert summary.content["overview"] == "Bản sửa"
+        assert summary.ai_content["overview"] == "AI mới"
+        assert summary.version == 2
+    else:
+        item = db_session.get(ActionItem, item_id)
+        assert item is not None, "Worker đã xóa công việc vừa được sửa từ version 1 lên 2."
+        assert item.description == "Bản sửa" and item.version == 2
     assert len(db_session.scalars(select(EditEvent)).all()) == 1
