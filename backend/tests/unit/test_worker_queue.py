@@ -244,8 +244,8 @@ def test_two_workers_claim_parallel_no_duplicate(
     with ThreadPoolExecutor(max_workers=2) as executor:
         f1 = executor.submit(worker_claim, "worker-A")
         f2 = executor.submit(worker_claim, "worker-B")
-        f1.result()
-        f2.result()
+        f1.result(timeout=35)
+        f2.result(timeout=35)
 
     # Chỉ duy nhất 1 worker claim được job này
     assert len(claimed_ids) == 1
