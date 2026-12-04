@@ -1,0 +1,408 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="70" time="57.699" timestamp="2026-12-04T11:31:06.949947+07:00"><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends" time="1.363" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_runbook_rerun_steps_on_postgres[summary_pending]" time="4.057" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_runbook_rerun_steps_on_postgres[transcript_edit]" time="4.262" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_an_edit_while_a_transcript_rerun_is_queued_is_refused[segment-text]" time="4.189" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_an_edit_while_a_transcript_rerun_is_queued_is_refused[speaker-name]" time="4.472" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[segment]" time="0.913" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[speaker]" time="0.709" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_summary_rerun_does_not_block_transcript_edit" time="0.581" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[None]" time="4.167" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[asr]" time="4.332" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed" time="0.964" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]" time="1.582"><failure message="AssertionError: {&quot;error&quot;:{&quot;code&quot;:&quot;INTERNAL_SERVER_ERROR&quot;,&quot;message&quot;:&quot;Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.&quot;,&quot;details&quot;:null,&quot;request_id&quot;:&quot;77a4b067-206a-4470-8f67-834135f6e0a7&quot;}}&#10;assert 500 == 503&#10; +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x0000021985098FB0&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x0000021985053F50&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000219850504D0&gt;
+route = 'segment'
+caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x000002198367A210&gt;
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -&gt; None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"77a4b067-206a-4470-8f67-834135f6e0a7"}}
+E               assert 500 == 503
+E                +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:585: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]" time="1.639"><failure message="AssertionError: {&quot;error&quot;:{&quot;code&quot;:&quot;INTERNAL_SERVER_ERROR&quot;,&quot;message&quot;:&quot;Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.&quot;,&quot;details&quot;:null,&quot;request_id&quot;:&quot;a11b1c8f-f2f8-4955-86d6-444dde52782f&quot;}}&#10;assert 500 == 503&#10; +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x00000219850B7EF0&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x0000021983739970&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000021984D28890&gt;
+route = 'speaker'
+caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x00000219834B5640&gt;
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -&gt; None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"a11b1c8f-f2f8-4955-86d6-444dde52782f"}}
+E               assert 500 == 503
+E                +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:585: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]" time="1.640"><failure message="AssertionError: {&quot;error&quot;:{&quot;code&quot;:&quot;INTERNAL_SERVER_ERROR&quot;,&quot;message&quot;:&quot;Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.&quot;,&quot;details&quot;:null,&quot;request_id&quot;:&quot;b7accaac-fb43-4d2b-ad4f-3d643a145c07&quot;}}&#10;assert 500 == 503&#10; +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x00000219834EB350&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x0000021984E29A90&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000021984E28410&gt;
+route = 'rerun'
+caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x0000021983510320&gt;
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -&gt; None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"b7accaac-fb43-4d2b-ad4f-3d643a145c07"}}
+E               assert 500 == 503
+E                +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:585: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]" time="1.609"><failure message="AssertionError: {&quot;error&quot;:{&quot;code&quot;:&quot;INTERNAL_SERVER_ERROR&quot;,&quot;message&quot;:&quot;Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.&quot;,&quot;details&quot;:null,&quot;request_id&quot;:&quot;b54e51a1-c9fd-4a6e-b079-00a98a025454&quot;}}&#10;assert 500 == 503&#10; +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x0000021983884F80&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x00000219852E38F0&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x00000219852E23F0&gt;
+route = 'keyed-rerun'
+caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x00000219852E2480&gt;
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -&gt; None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"b54e51a1-c9fd-4a6e-b079-00a98a025454"}}
+E               assert 500 == 503
+E                +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:585: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_key_is_released_if_relocking_after_idempotency_commit_times_out" time="3.732"><failure message="AssertionError: {&quot;error&quot;:{&quot;code&quot;:&quot;INTERNAL_SERVER_ERROR&quot;,&quot;message&quot;:&quot;Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.&quot;,&quot;details&quot;:null,&quot;request_id&quot;:&quot;3d9a0a15-e243-4653-897e-f006de25d046&quot;}}&#10;assert 500 == 503&#10; +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x00000219853DB1D0&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x00000219853AFDA0&gt;
+make_client = &lt;function make_client.&lt;locals&gt;._make at 0x00000219853C0EA0&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x0000021985357800&gt;
+
+    def test_key_is_released_if_relocking_after_idempotency_commit_times_out(
+        db_session: Session, storage: LocalStorage, make_client, monkeypatch
+    ) -&gt; None:
+        """Transaction chen giữa hai lần khóa không được để key vĩnh viễn ở processing."""
+        from app.api.v1 import jobs as job_routes
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "100")
+        get_settings.cache_clear()
+        user, meeting, _, _ = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+        meeting_id = meeting.id
+        acquire = job_routes.acquire_meeting_lock
+        calls = 0
+        key = str(uuid.uuid4())
+        try:
+            with Session(db_session.get_bind()) as blocker, make_client(user) as client:
+
+                def lock_between_transactions(db, statement):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 2:
+                        blocker.execute(
+                            select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+                        )
+                    return acquire(db, statement)
+
+                monkeypatch.setattr(job_routes, "acquire_meeting_lock", lock_between_transactions)
+                base = f"/api/v1/meetings/{meeting_id}/jobs"
+                response = client.post(
+                    base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
+                )
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"3d9a0a15-e243-4653-897e-f006de25d046"}}
+E               assert 500 == 503
+E                +  where 500 = &lt;Response [500 Internal Server Error]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:646: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_relocking_refreshes_a_meeting_loaded_after_the_idempotency_commit" time="0.920" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_and_same_upload_replays_the_first_meeting" time="0.756" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[storage]" time="0.680" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[too-large]" time="0.611" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[probe]" time="0.672" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[commit]" time="0.903" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_upload_answers_422[other-title]" time="0.632" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_upload_answers_422[other-audio]" time="0.586" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_from_stage_answers_422" time="0.705" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_filename_and_no_title_answers_422" time="0.599" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_concurrent_same_key_with_different_titles_returns_201_and_422" time="0.567" /><testcase classname="tests.integration.test_meeting_lock_runbook" name="test_runbook_finds_the_blocker_and_confirms_timeout_recovery" time="3.737"><failure message="TimeoutError">db_session = &lt;sqlalchemy.orm.session.Session object at 0x000002198566C980&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x00000219856E0680&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000002198562E900&gt;
+caplog = &lt;_pytest.logging.LogCaptureFixture object at 0x000002198562F770&gt;
+
+    def test_runbook_finds_the_blocker_and_confirms_timeout_recovery(
+        db_session: Session, storage, monkeypatch, caplog
+    ) -&gt; None:
+        """Tìm khóa khi request đang chờ, đọc event/metric rồi xác nhận sửa lại thành công."""
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "700")
+        get_settings.cache_clear()
+        caplog.set_level(logging.WARNING)
+        timings = {}
+        user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+        meeting_id, segment_id = meeting.id, segment.id
+        engine = db_session.get_bind()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        url = f"/api/v1/meetings/{meeting_id}/segments/{segment_id}"
+        counter_before = LOCK_TIMEOUTS._value.get()
+        try:
+            with Session(engine) as blocker, TestClient(app) as client, ThreadPoolExecutor() as pool:
+                started = perf_counter()
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                timings["hold_lock_ms"] = (perf_counter() - started) * 1000
+                started = perf_counter()
+                pending = pool.submit(
+                    client.patch, url, json={"text": "Bản sửa tổng hợp", "version": 1}
+                )
+                _wait_for_meeting_lock(db_session, pending)
+                query_started = perf_counter()
+                with engine.connect() as monitor:
+                    rows = monitor.execute(text(BLOCKING_TRANSACTIONS_SQL)).mappings().all()
+                timings["diagnose_sql_ms"] = (perf_counter() - query_started) * 1000
+                assert rows and all(row["wait_event_type"] == "Lock" for row in rows)
+                assert any(row["blocking_state"] == "idle in transaction" for row in rows)
+&gt;               response = pending.result(timeout=2)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_meeting_lock_runbook.py:84:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = None, timeout = 2
+
+    def result(self, timeout=None):
+        """Return the result of the call that the future represents.
+
+        Args:
+            timeout: The number of seconds to wait for the result if the future
+                isn't done. If None, then there is no limit on the wait time.
+
+        Returns:
+            The result of the call that the future represents.
+
+        Raises:
+            CancelledError: If the future was cancelled.
+            TimeoutError: If the future didn't finish executing before the given
+                timeout.
+            Exception: If the call raised then that exception will be raised.
+        """
+        try:
+            with self._condition:
+                if self._state in [CANCELLED, CANCELLED_AND_NOTIFIED]:
+                    raise CancelledError()
+                elif self._state == FINISHED:
+                    return self.__get_result()
+
+                self._condition.wait(timeout)
+
+                if self._state in [CANCELLED, CANCELLED_AND_NOTIFIED]:
+                    raise CancelledError()
+                elif self._state == FINISHED:
+                    return self.__get_result()
+                else:
+&gt;                   raise TimeoutError()
+E                   TimeoutError
+
+&lt;user-profile&gt;\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\concurrent\futures\_base.py:458: TimeoutError</failure></testcase><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_success" time="0.343" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_speaker_success" time="0.073" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_both_text_and_speaker" time="0.080" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_no_op_does_not_bump_version" time="0.073" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_version_conflict_409" time="0.081" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_speaker_not_in_meeting_422" time="0.103" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_empty_422" time="0.102" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_too_long_422" time="0.084" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_owner_scoping_404" time="0.073" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_not_found_404" time="0.077" /><testcase classname="tests.api.test_patch_segment" name="test_atomic_optimistic_locking_two_requests_same_version" time="0.103" /><testcase classname="tests.api.test_patch_segment" name="test_explicit_null_text_is_rejected_without_editing" time="0.072" /><testcase classname="tests.api.test_patch_segment" name="test_segment_can_clear_its_speaker_without_losing_flags" time="0.074" /><testcase classname="tests.api.test_patch_segment" name="test_failed_conditional_segment_update_rolls_back_without_an_audit" time="0.070" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_success" time="0.083" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_no_op_does_not_bump_version" time="0.078" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_duplicate_name_422" time="0.282" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_case_insensitive_same_speaker_is_allowed" time="0.107" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_empty_name_422" time="0.066" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_name_too_long_422" time="0.074" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_version_conflict_409" time="0.076" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_owner_scoping_404" time="0.071" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_not_found_404" time="0.070" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_failed_conditional_speaker_update_rolls_back_without_an_audit" time="0.082" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_success" time="0.082" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_no_op_does_not_bump_version" time="0.072" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_version_conflict_409" time="0.069" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_owner_scoping_404" time="0.074" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_not_found_404" time="0.066" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_atomic_optimistic_locking_speaker_concurrent" time="0.087" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_atomic_optimistic_locking_summary_concurrent" time="0.095" /><testcase classname="tests.api.test_upload_idempotency_rt07" name="test_rt07_sequential_repeated_upload_with_same_key" time="0.150" /><testcase classname="tests.api.test_upload_idempotency_rt07" name="test_rt07_concurrent_repeated_upload_with_same_key" time="0.153" /><testcase classname="tests.unit.test_admission_control" name="test_never_more_than_max_inflight_run_at_once_and_all_finish[asyncio]" time="0.264" /><testcase classname="tests.unit.test_admission_control" name="test_waiting_longer_than_queue_timeout_returns_503_with_retry_after[asyncio]" time="0.418" /><testcase classname="tests.unit.test_admission_control" name="test_health_is_not_queued_behind_busy_requests[asyncio]" time="0.327" /><testcase classname="tests.unit.test_admission_control" name="test_zero_disables_the_limit[asyncio]" time="0.079" /><testcase classname="tests.unit.test_admission_control" name="test_rejections_and_inflight_are_exposed_as_metrics[asyncio]" time="0.325" /><testcase classname="tests.unit.test_admission_control" name="test_admission_wait_is_measured_for_admitted_requests[asyncio]" time="0.028" /><testcase classname="tests.unit.test_admission_control" name="test_default_max_inflight_fits_threadpool_and_db_pool" time="0.006" /><testcase classname="tests.unit.test_admission_control" name="test_inflight_above_db_pool_is_rejected_at_startup" time="0.008" /><testcase classname="tests.unit.test_admission_control" name="test_latency_targets_are_bucket_bounds" time="0.025" /></testsuite></testsuites>
