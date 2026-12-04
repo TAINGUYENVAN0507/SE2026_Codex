@@ -1,0 +1,5 @@
+{"pid": 12544, "event": "api_worker_ready"}
+{"pid": 12544, "event": "meeting_lock_sql", "elapsed_ms": 3.6510000009002397}
+{"pid": 12544, "event": "meeting_lock_sql", "elapsed_ms": 78.74669999910111}
+{"pid": 12544, "event": "meeting_lock_sql", "elapsed_ms": 112.52910000075644}
+{"pid": 12544, "event": "meeting_lock_sql", "elapsed_ms": 111.08410000088043}

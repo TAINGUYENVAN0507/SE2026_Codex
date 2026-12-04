@@ -1,0 +1,6 @@
+{"pid": 21952, "event": "api_worker_ready"}
+{"pid": 21952, "event": "meeting_lock_sql", "elapsed_ms": 6.945000000996515}
+{"pid": 21952, "event": "meeting_lock_sql", "elapsed_ms": 36.00199999891629}
+{"pid": 21952, "event": "meeting_lock_sql", "elapsed_ms": 68.53399999999965}
+{"pid": 21952, "event": "meeting_lock_sql", "elapsed_ms": 90.81820000028529}
+{"pid": 21952, "event": "meeting_lock_sql", "elapsed_ms": 109.09759999958624}
