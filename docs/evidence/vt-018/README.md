@@ -86,6 +86,28 @@ Cả bộ, không chỉ phần retry:
 | Backend trên PostgreSQL 16 | `uv run pytest --cov=app --cov-branch` (`backend/appdata` tạm cất đi) | 612 passed, 3 xfailed (giao B ngày 12-02) | **90 %** `app/` (3412 dòng, 768 nhánh) |
 | Pipeline unit | `uv run --with pytest-cov pytest tests/unit --cov=meeting_pipeline --cov-branch` (pipeline chưa khai báo `pytest-cov`) | 318 passed | **94 %** (2093 dòng); `stages/preprocess.py` 57 % vì phần gọi ffmpeg thật chỉ chạy ở test model |
 
+### Đo lại trên `main` `a704f48` (2026-12-04, sau #97 và #98)
+
+Cả bộ, cùng lệnh như ngày 12-03:
+
+| Bộ test | Kết quả | Cover |
+|---|---|---|
+| Backend trên PostgreSQL 16 (`--cov=app --cov-branch`, `backend/appdata` tạm cất đi) | 640 passed, 1 xfailed (bản sửa tóm tắt bị worker ghi đè, giao B ngày 12-04) | **92 %** `app/` (3445 dòng, 768 nhánh) |
+| Frontend (`npx vitest run --coverage`, trên cây gộp trước khi merge) | 413 passed / 67 file | dòng **89,01 %**, nhánh **85,08 %**; ngưỡng mới của A (#98) là 88 / 84 |
+| Pipeline | không đổi từ 12-02 (#97, #98 không sửa `pipeline/`) | 94 % |
+
+Các file #97 sửa hoặc liên quan:
+
+| File | 12-03 | 12-04 | Ghi chú |
+|---|---|---|---|
+| `api/v1/segments.py` | 86 % | 100 % | việc 5 của B: thêm test, bỏ ba chỗ kiểm không chạy tới được |
+| `api/v1/speakers.py` | 90 % | 99 % | |
+| `api/v1/jobs.py` | 99 % | 97 % | thêm nhánh khóa lại sau commit idempotency |
+| `services/meetings/upload.py` | 72 % | 91 % | việc 4 của B; vẫn còn mutant Q06 (file quá lớn) sống |
+| `services/meetings/locking.py` | mới | 92 % | mutant Q05 sống |
+| `worker/persister.py` | | 88 % | dòng ghi tóm tắt được chạy, nhưng lỗi ghi đè bản sửa chỉ lộ ra khi ép thứ tự hai kết nối |
+| `api/v1/summary.py` | 91 % | 91 % | |
+
 ### Đo lại trên `main` `f126de2` (2026-12-03, sau #95 và #94)
 
 Cả bộ, cùng lệnh như ngày 12-02:
