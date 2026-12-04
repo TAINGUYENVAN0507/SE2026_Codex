@@ -1,0 +1,16 @@
+{
+  "timings_ms": {
+    "get_summary_ms": 27.969,
+    "save_edit_ms": 23.869,
+    "sql_before_ms": 2.46,
+    "persist_rerun_ms": 20.144,
+    "sql_after_ms": 2.307,
+    "confirm_audit_ms": 4.723,
+    "find_persist_event_ms": 0.087
+  },
+  "summary_version": 2,
+  "content_matches_ai": false,
+  "audit_count": 1,
+  "event": "summary_persisted",
+  "user_edit_preserved": true
+}
