@@ -511,3 +511,29 @@ Bắt đầu từ `main` `f126de2`. Lỗi mới C tái hiện hoặc thấy khi 
 | A | Danh sách báo đang xử lý lại; danh sách poll theo job; 503 khi chờ khóa giữ bản nháp; E2E danh sách khi chạy lại; a11y; chạy lặp E2E mới 10 lần; bộ lọc "Đang xử lý"; kịch bản demo; coverage |
 | B | Khóa giữ tới khi tạo job khi có key; test khóa đường người nói (7/7 mutant); chờ khóa có giới hạn, 503; đường lỗi upload; nhánh còn thiếu của `segments.py`, `speakers.py`; test song song chạy lặp 20 lần; contract 503; ADR 0004 phần khóa; runbook. Đúng 10 commit |
 | C | Review và merge #94, #95; `xfail` khóa khi có key; gỡ ngược bản sửa của #95; coverage; container Compose 4 process; 247 client; 40 client 1 và 4 process; phản hồi PR; bản đồ bằng chứng; giao việc |
+
+**Kết quả (Đợt 22):**
+- #97 (B, `171bab7`): chạy lại có `Idempotency-Key` khóa lại sau commit key; test khóa đường người nói (ma trận gỡ ngược #95 lên 7/7); chờ khóa có giới hạn (`DB_LOCK_TIMEOUT_MS`, 503 kèm `Retry-After`); đường lỗi upload dọn thư mục và nhả key; `segments.py` 100 %, `speakers.py` 99 %; test hai kết nối chạy 20 lượt; contract 503; ADR 0004; runbook. Đúng 10 commit. A review chéo sau 3,6 giờ; nhóm trưởng approve sau 18,7 giờ.
+- #98 (A, `a704f48`): danh sách báo "Đang xử lý lại" và poll theo `latest_job_status`; 503 khi sửa giữ bản nháp; E2E danh sách khi chạy lại; a11y; chạy lặp E2E mới 10 lần; bộ lọc "Đang xử lý" ghi rõ; ngưỡng coverage 88 / 84. Đúng 10 commit. B không review; nhóm trưởng approve sau 14,6 giờ.
+- C gộp hai PR với `main` rồi chạy lại trước khi merge:
+  - Backend trên PostgreSQL 16: 640 passed, 0 skipped, 0 xfailed.
+  - Frontend: 413 passed.
+  - E2E: 36 test ở 5 kịch bản đều đạt, `--retries=0`.
+  - `main` sau merge giống hệt cây đã chạy.
+- Lỗi C tái hiện khi review #97 (có từ trước): worker ghi tóm tắt mới đè bản sửa tóm tắt lưu cùng lúc. Bắt bằng `xfail` strict.
+- Gỡ ngược 7 chỗ sửa của #97: 5 bị bắt; Q05 (`populate_existing`), Q06 (file quá lớn) sống; bỏ `lock_timeout` làm test treo thay vì fail.
+- 247 client ngày 12-04 (4 process): 4/6; A/B với bản trước #97 không thấy khác biệt, máy chậm hơn hôm trước. 40 client: 1 process 6/6, 4 process 6/6.
+
+### Đợt 23 (giao ngày 2026-12-04: `tasks/2026-12-04/`, sau hạn nộp, mỗi người 10 commit)
+
+Bắt đầu từ `main` `a704f48`. Lỗi mới C tái hiện hoặc thấy khi review:
+- **Worker ghi đè bản sửa tóm tắt lưu cùng lúc** (`xfail` strict, giao B).
+- Đọc code: worker có thể xóa công việc người dùng vừa sửa (cùng dạng lỗi, chưa tái hiện).
+- Test khóa không có hạn giờ riêng; hai mutant của #97 sống.
+- Giao diện: mỗi dòng danh sách là một vùng thông báo; nhãn trạng thái có thể bị đọc hai lần.
+
+| Member | Việc |
+|---|---|
+| A | Một vùng thông báo cho danh sách; nhãn không đọc hai lần; tiêu điểm khi danh sách poll; tóm tắt 409 sau khi chạy lại; công việc bị thay sau khi chạy lại; E2E bản sửa tóm tắt còn sau khi tạo lại; chạy lặp E2E; demo; coverage |
+| B | Worker khóa và tăng `version` tóm tắt; worker không xóa công việc vừa sửa; test khóa có hạn giờ; mutant còn sống của #97; metric hết hạn khóa nhiều process; đo tranh chấp khóa; contract; ADR 0004; runbook. Đúng 10 commit |
+| C | Review và merge #97, #98; `xfail` ghi đè tóm tắt; gỡ ngược bản sửa của #97; coverage; 247 client và A/B trước/sau #97; 40 client; chạy lại test khóa 20 lượt trên Linux; phản hồi PR; bản đồ bằng chứng; giao việc |
