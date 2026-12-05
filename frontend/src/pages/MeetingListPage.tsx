@@ -71,7 +71,12 @@ export function MeetingListPage() {
       <Topbar />
       <main className="list-page">
         <p
-          className="sr-only"
+          className={
+            meetingsQuery.isPlaceholderData ? 'list-loading' : 'sr-only'
+          }
+          aria-label={
+            meetingsQuery.isPending ? 'Đang tải danh sách cuộc họp…' : undefined
+          }
           role="status"
           aria-live="polite"
           aria-atomic="true"
@@ -128,9 +133,6 @@ export function MeetingListPage() {
             />
           </label>
         </div>
-        {meetingsQuery.isPlaceholderData && (
-          <p className="list-loading">Đang tải trang {page}…</p>
-        )}
         <div
           className="meeting-table"
           aria-busy={meetingsQuery.isPlaceholderData}

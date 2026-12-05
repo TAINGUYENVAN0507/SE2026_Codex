@@ -138,7 +138,9 @@ it('FE-16/20: keyboard focus stays on the third row during polling and completio
       })
     }),
   )
-  const row = screen.getByRole('link', { name: /^Cuộc họp số 3.*Đang xử lý lại$/ })
+  const row = screen.getByRole('link', {
+    name: /^Cuộc họp số 3.*Đang xử lý lại$/,
+  })
   row.focus()
   expect(row).toHaveFocus()
   await act(() => vi.advanceTimersByTimeAsync(5100))
@@ -152,4 +154,42 @@ it('FE-16/20: keyboard focus stays on the third row during polling and completio
   await act(() => vi.advanceTimersByTimeAsync(15000))
   expect(reads).toBe(2)
   expect(row).toHaveFocus()
+})
+
+it('FE-16: another rerun of the same meeting announces its next completion too', async () => {
+  const client = setup(items)
+  let status = 'succeeded'
+  server.use(
+    http.get('*/api/v1/meetings', () =>
+      HttpResponse.json({
+        ...fixture,
+        items: items.map((item) => ({
+          ...item,
+          latest_job_status:
+            item.id === items[2].id ? status : item.latest_job_status,
+        })),
+        total: 20,
+        page_size: 20,
+      }),
+    ),
+  )
+  const live = screen.getByRole('status')
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['meetings'] })
+  })
+  await waitFor(() =>
+    expect(live).toHaveTextContent('Cuộc họp số 3 đã xử lý lại xong.'),
+  )
+  status = 'running'
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['meetings'] })
+  })
+  await waitFor(() => expect(live).toBeEmptyDOMElement())
+  status = 'succeeded'
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['meetings'] })
+  })
+  await waitFor(() =>
+    expect(live).toHaveTextContent('Cuộc họp số 3 đã xử lý lại xong.'),
+  )
 })

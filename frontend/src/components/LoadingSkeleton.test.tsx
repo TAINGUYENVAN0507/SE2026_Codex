@@ -27,7 +27,7 @@ describe('FE-16 loading skeletons', () => {
       defaultOptions: { queries: { retry: false } },
     })
     client.setQueryData(['me'], userMe)
-    render(
+    const view = render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <DemoStore>
@@ -38,7 +38,9 @@ describe('FE-16 loading skeletons', () => {
     )
     expect(
       screen.getByRole('status', { name: 'Đang tải danh sách cuộc họp…' }),
-    ).toHaveClass('loading-list')
+    ).toHaveTextContent('Đang tải danh sách cuộc họp…')
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(view.container.querySelector('.loading-list')).toBeVisible()
     expect(await screen.findByText('Chưa có cuộc họp')).toBeInTheDocument()
   })
   it('renders a busy transcript skeleton until transcription completes', () => {

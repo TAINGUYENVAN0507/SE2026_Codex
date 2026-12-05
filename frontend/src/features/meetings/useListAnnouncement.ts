@@ -27,6 +27,10 @@ export function useListAnnouncement(
             return old && rerunning(old) && !isActiveJob(item.latest_job_status)
           })
         : []
+    const started = data?.items.some((item) => {
+      const old = previous.get(item.id)
+      return old && !rerunning(old) && rerunning(item)
+    })
     const message = ended.length
       ? ended
           .map(
@@ -34,7 +38,7 @@ export function useListAnnouncement(
               `${item.title} ${item.latest_job_status === 'succeeded' ? 'đã xử lý lại xong' : 'đã kết thúc lần xử lý lại'}.`,
           )
           .join(' ')
-      : scope !== observed.scope
+      : scope !== observed.scope || started
         ? ''
         : observed.message
     setObserved({ data, scope, message })

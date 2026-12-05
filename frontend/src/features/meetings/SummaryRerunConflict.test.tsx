@@ -59,7 +59,18 @@ it('FE-12/16: a newer AI summary refuses the old version without losing the draf
       return HttpResponse.json(changed ? current : { ...ready, version: 1 })
     }),
     http.put('*/api/v1/meetings/:id/summary', async ({ request }) => {
-      bodies.push(await request.json())
+      const payload = (await request.json()) as {
+        version: number
+        content: typeof ready.content
+      }
+      bodies.push(payload)
+      if (payload.version === 2)
+        return HttpResponse.json({
+          ...current,
+          version: 3,
+          content: payload.content,
+          is_edited: true,
+        })
       return HttpResponse.json(
         {
           error: {
@@ -94,6 +105,25 @@ it('FE-12/16: a newer AI summary refuses the old version without losing the draf
   await user.click(within(dialog).getByRole('button', { name: 'Để sau' }))
   expect(field).toHaveValue('Bản nháp của tôi cần giữ')
   expect(field).not.toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  const next = await screen.findByRole('alertdialog')
+  expect(bodies).toEqual([
+    expect.objectContaining({ version: 1 }),
+    expect.objectContaining({ version: 1 }),
+  ])
+  await user.click(within(next).getByRole('button', { name: 'Xem bản mới' }))
+  await within(next).findByText(current.content.overview)
+  await user.click(
+    within(next).getByRole('button', { name: 'Tiếp tục với bản nháp' }),
+  )
+  expect(bodies).toHaveLength(2)
+  await user.click(screen.getByRole('button', { name: 'Lưu' }))
+  expect(await screen.findByText('Bản nháp của tôi cần giữ')).toBeVisible()
+  expect(bodies).toEqual([
+    expect.objectContaining({ version: 1 }),
+    expect.objectContaining({ version: 1 }),
+    expect.objectContaining({ version: 2 }),
+  ])
 })
 
 it('FE-12/16: a failed read of the newer summary keeps the draft for another attempt', async () => {
