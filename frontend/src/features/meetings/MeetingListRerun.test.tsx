@@ -1,3 +1,4 @@
+import { computeAccessibleName } from 'dom-accessibility-api'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   act,
@@ -72,7 +73,10 @@ it.each([
       name: new RegExp(item.title),
     })
     expect(within(row).getByText(label)).toBeVisible()
-    expect(row).toHaveAccessibleDescription(label)
+    expect(row).toHaveAccessibleName(new RegExp(`${item.title}.*${label}`))
+    expect(row).toHaveAccessibleDescription('')
+    expect(row).not.toHaveAttribute('aria-describedby')
+    expect(computeAccessibleName(row).split(label)).toHaveLength(2)
     if (label === 'Đang xử lý lại')
       expect(within(row).queryByText('Đã hoàn thành')).not.toBeInTheDocument()
   },
