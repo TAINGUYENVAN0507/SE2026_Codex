@@ -46,6 +46,10 @@ export function RemoteTasks({
     queryFn: () => listActionItems(meeting.id),
   })
   const [editing, setEditing] = useState<string | null>(null)
+  const [editingItem, setEditingItem] = useState<ActionItemData | null>(null)
+  const [recoverable, setRecoverable] = useState(false)
+  const [reloading, setReloading] = useState(false)
+  const [reloadError, setReloadError] = useState('')
   const [draft, setDraft] = useState<Draft>(() => draftFrom())
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -64,9 +68,15 @@ export function RemoteTasks({
   }
 
   function showError(cause: unknown) {
-    if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
+    if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') {
+      setRecoverable(true)
       setConflict(true)
-    else
+    } else if (cause instanceof ApiError && cause.status === 404) {
+      setRecoverable(true)
+      setError(
+        'Công việc không còn trong danh sách hiện tại, có thể đã được thay khi xử lý lại. Bản nháp vẫn được giữ.',
+      )
+    } else
       setError(
         isServiceBusy(cause)
           ? serviceBusyMessage(cause)
@@ -74,6 +84,33 @@ export function RemoteTasks({
             ? cause.message
             : 'Không thể lưu công việc. Hãy thử lại.',
       )
+  }
+
+  async function reloadTasks() {
+    setReloading(true)
+    setReloadError('')
+    try {
+      const current = await listActionItems(meeting.id)
+      queryClient.setQueryData(queryKey, current)
+      setConflict(false)
+      setError('')
+      setRecoverable(false)
+      // Không đổi version của bản nháp hoặc áp lên id mới sau khi đọc lại.
+    } catch {
+      setReloadError(
+        'Không tải lại được công việc. Bản nháp vẫn được giữ; hãy thử lại.',
+      )
+    } finally {
+      setReloading(false)
+    }
+  }
+
+  function reloadButton() {
+    return (
+      <button disabled={reloading} onClick={() => void reloadTasks()}>
+        Tải lại danh sách công việc
+      </button>
+    )
   }
 
   async function create() {
@@ -115,7 +152,8 @@ export function RemoteTasks({
         assignee_name: draft.assigneeName.trim() || null,
         assignee_speaker_id: draft.speakerId || null,
         due_date: draft.dueDate || null,
-        version: item.version,
+        version:
+          editingItem?.id === item.id ? editingItem.version : item.version,
       })
       await queryClient.invalidateQueries({ queryKey })
       setEditing(null)
@@ -238,6 +276,8 @@ export function RemoteTasks({
           {error}
         </p>
       )}
+      {reloadError && !conflict && <p role="alert">{reloadError}</p>}
+      {recoverable && !conflict && reloadButton()}
       {conflict && (
         <Dialog
           title="Công việc đã thay đổi"
@@ -245,9 +285,8 @@ export function RemoteTasks({
           onClose={() => setConflict(false)}
         >
           <p>Công việc đã thay đổi ở nơi khác. Bản nháp vẫn được giữ.</p>
-          <button onClick={() => window.location.reload()}>
-            Tải lại trang
-          </button>
+          {reloadButton()}
+          {reloadError && <p role="alert">{reloadError}</p>}
           <button onClick={() => setConflict(false)}>Để sau</button>
         </Dialog>
       )}
@@ -306,6 +345,9 @@ export function RemoteTasks({
                     aria-label={`Sửa công việc ${item.id}`}
                     onClick={() => {
                       setEditing(item.id)
+                      setEditingItem(item)
+                      setRecoverable(false)
+                      setReloadError('')
                       setDraft(draftFrom(item))
                       setError('')
                     }}
@@ -324,6 +366,26 @@ export function RemoteTasks({
           </div>
         ))}
       </div>
+      {editing && !items.some((item) => item.id === editing) && (
+        <section className="note-section" aria-label="Bản nháp từ công việc cũ">
+          <h3>Công việc cũ đã được thay</h3>
+          <p>
+            Chép lại bản nháp nếu cần. Nội dung này chưa được lưu và không tự áp
+            lên công việc mới.
+          </p>
+          <textarea
+            className="summary-editor"
+            aria-label="Bản nháp công việc cũ"
+            readOnly
+            value={draft.description}
+          />
+          <p>
+            Người phụ trách: {draft.assigneeName || 'Chưa giao'} · Hạn:{' '}
+            {draft.dueDate || 'Chưa có hạn'}
+          </p>
+          <button onClick={() => setEditing(null)}>Đóng bản nháp cũ</button>
+        </section>
+      )}
       {!editing && (
         <form
           className="add-task"
