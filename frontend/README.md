@@ -302,3 +302,13 @@ Sau việc 1–7, coverage đo lines **89.01%** (1378/1548), branches **85.08%**
 Danh sách ready/partial có latest_job_status active hiện “Đang xử lý lại”, poll 5 giây đến terminal rồi dừng. Bộ lọc Đang xử lý vẫn gửi status=processing, không bao gồm ready rerun. [FE-20](../docs/frontend/FE-20.md). Bốn ca UI 503/Retry-After:2 xanh sẵn: giữ nháp/version và chỉ gửi lại khi người dùng thao tác. [FE-16](../docs/frontend/FE-16.md).
 
 [Demo và lệnh E2E](../docs/frontend/demo-rerun-2026-12-02.md) đã bổ sung danh sách, phân biệt API thật/worker fake với response tổng hợp dùng cho axe. Review contract PR #97 đã đăng, kết quả kiểm độc lập ghi ở [review](../docs/frontend/reviews/PR-97-2026-12-03.md). Chưa push/mở PR hoặc xác nhận CI đợt này.
+
+## Chỉnh sửa qua các lượt chạy lại — đợt 04/12, thực hiện 05/12/2026
+
+Danh sách dùng một vùng thông báo polite chung, chỉ báo khi lượt chạy lại kết thúc; nhãn nằm đúng một lần trong tên link. Focus giữ qua poll. Tải trang dùng cùng vùng thông báo, khung skeleton vẫn hiển thị. [FE-16](../docs/frontend/FE-16.md).
+
+Tóm tắt 409 giữ nháp/version gốc, xem riêng bản mới để đối chiếu; chỉ nhận version mới sau xác nhận và vẫn cần bấm Lưu. Công việc cũ 404/409 có tải riêng danh sách, nháp id cũ giữ để chép. GET lỗi không làm mất nháp. [FE-12](../docs/frontend/FE-12.md), [demo và lệnh kiểm](../docs/frontend/demo-rerun-2026-12-04.md).
+
+Sau việc 1–7: **423 passed/70 file, 0 skipped**; coverage lines **89.59%** (1438/1605), branches **85.21%** (1481/1738). Theo max(ngưỡng cũ, floor(số đo - 1)), giữ **88/84**. Không thay include/exclude. [Số đo](../docs/frontend/coverage-2026-12-05.json).
+
+Review chéo [PR #100](../docs/frontend/reviews/PR-100-2026-12-05.md) đã đăng, 86 test PostgreSQL chọn đạt; review muộn hơn hạn 18 giờ. E2E lưu trước rồi chạy lại kiểm trên main; không dùng nó thay cho test race lưu đồng thời của B. Pipeline fake không đánh giá chất lượng AI. Các kết quả local ghi trước push; CI PR đợt này chưa chạy.

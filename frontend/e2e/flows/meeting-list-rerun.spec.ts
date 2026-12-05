@@ -57,7 +57,7 @@ test('FE-17/20: the meeting list shows an active rerun then finishes without a r
     await page.goto('/meetings')
     track = true
     const row = page.locator(`a.meeting-row[href="/meetings/${id}"]`)
-    await expect(row.getByRole('status')).toHaveText('Đang xử lý lại')
+    await expect(row.locator('.status-label')).toHaveText('Đang xử lý lại')
     result.activeLabel = true
     await expect
       .poll(
@@ -67,7 +67,7 @@ test('FE-17/20: the meeting list shows an active rerun then finishes without a r
         { timeout: 90000 },
       )
       .toBe('succeeded')
-    await expect(row.getByRole('status')).toHaveText('Đã hoàn thành')
+    await expect(row.locator('.status-label')).toHaveText('Đã hoàn thành')
     result.completedLabel = true
     expect(result.navigationsAfterList).toBe(0)
     expect(result.pageErrors).toEqual([])

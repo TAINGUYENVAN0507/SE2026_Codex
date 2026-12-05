@@ -72,7 +72,12 @@ it.each([
       name: new RegExp(item.title),
     })
     expect(within(row).getByText(label)).toBeVisible()
-    expect(row).toHaveAccessibleDescription(label)
+    expect(row).toHaveAccessibleName(new RegExp(`${item.title}.*${label}`))
+    expect(row).toHaveAccessibleDescription('')
+    expect(row).not.toHaveAttribute('aria-describedby')
+    expect(row).toHaveAccessibleName(
+      new RegExp(`^(?!.*${label}.*${label}).*${label}.*$`),
+    )
     if (label === 'Đang xử lý lại')
       expect(within(row).queryByText('Đã hoàn thành')).not.toBeInTheDocument()
   },

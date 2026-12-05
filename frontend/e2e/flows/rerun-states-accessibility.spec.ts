@@ -35,7 +35,11 @@ test('FE-16: Chromium axe checks the following-job, refused-edit and replaced-tr
           targets: v.nodes.map((n) => n.target),
         }))
     })
-    result.states.push({ state, width: 1280, seriousCritical: impacts.length })
+    result.states.push({
+      state,
+      width: page.viewportSize()?.width ?? 1280,
+      seriousCritical: impacts.length,
+    })
     expect(impacts).toEqual([])
   }
   try {
@@ -177,9 +181,126 @@ test('FE-16: Chromium axe checks the following-job, refused-edit and replaced-tr
     )
     await page.goto('/meetings')
     const row = page.locator(`a.meeting-row[href="/meetings/${id}"]`)
-    await expect(row.getByRole('status')).toHaveText('Đang xử lý lại')
-    await expect(row).toHaveAccessibleDescription(/Đang xử lý lại/)
+    await expect(row.locator('.status-label')).toHaveText('Đang xử lý lại')
+    await expect(row).toHaveAccessibleName(/Đang xử lý lại/)
     await scan('meeting-list-rerun')
+    await page.unrouteAll({ behavior: 'wait' })
+    await page.goto(`/meetings/${id}`)
+    await page.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click()
+    await page
+      .getByRole('textbox', { name: 'Chỉnh sửa tổng quan' })
+      .fill('Nháp tổng hợp để đối chiếu bản mới')
+    await page.route(`**${base}/summary`, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({
+            status: 409,
+            json: {
+              error: { code: 'VERSION_CONFLICT', message: 'CANARY_PRIVATE' },
+            },
+          })
+        : route.fulfill({
+            json: {
+              ...readySummary,
+              version: readySummary.version + 1,
+              content: {
+                ...readySummary.content,
+                overview: 'Bản AI tổng hợp mới sau chạy lại',
+              },
+            },
+          }),
+    )
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+    const summaryConflict = page.getByRole('alertdialog', {
+      name: 'Tóm tắt đã thay đổi',
+    })
+    await summaryConflict.getByRole('button', { name: 'Xem bản mới' }).click()
+    await expect(
+      summaryConflict.getByText('Bản AI tổng hợp mới sau chạy lại', {
+        exact: true,
+      }),
+    ).toBeVisible()
+    await scan('summary-rerun-conflict')
+    await page.screenshot({
+      path: info.outputPath('summary-conflict-desktop.png'),
+    })
+    await summaryConflict.getByRole('button', { name: 'Để sau' }).click()
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page
+      .getByRole('navigation', { name: 'Nội dung cuộc họp' })
+      .getByRole('button', { name: 'Tóm tắt', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Xem bản mới' })
+      .click()
+    await expect(
+      page
+        .getByRole('alertdialog')
+        .getByText('Bản AI tổng hợp mới sau chạy lại', { exact: true }),
+    ).toBeVisible()
+    await scan('summary-rerun-conflict-mobile')
+    await page.screenshot({
+      path: info.outputPath('summary-conflict-mobile.png'),
+    })
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Để sau' })
+      .click()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const taskList = await (
+      await page.request.get(`${base}/action-items`)
+    ).json()
+    const oldTask = taskList.items[0]
+    let taskReplaced = false
+    const freshTask = {
+      ...oldTask,
+      id: randomUUID(),
+      description: 'Công việc AI tổng hợp mới',
+    }
+    await page.route(`**${base}/action-items`, (route) =>
+      route.fulfill({
+        json: { ...taskList, items: [taskReplaced ? freshTask : oldTask] },
+      }),
+    )
+    await page.route(`**${base}/action-items/${oldTask.id}`, (route) => {
+      taskReplaced = true
+      return route.fulfill({
+        status: 404,
+        json: { error: { code: 'NOT_FOUND', message: 'CANARY_PRIVATE' } },
+      })
+    })
+    await page
+      .locator('.notes-tabs')
+      .getByRole('button', { name: /^Công việc/ })
+      .click()
+    await page
+      .getByRole('button', { name: `Sửa công việc ${oldTask.id}` })
+      .click()
+    await page
+      .getByRole('textbox', { name: 'Sửa nội dung' })
+      .fill('Nháp công việc tổng hợp cần giữ')
+    await page.getByRole('button', { name: 'Lưu công việc' }).click()
+    await page
+      .getByRole('button', { name: 'Tải lại danh sách công việc' })
+      .click()
+    await expect(
+      page.getByRole('textbox', { name: 'Bản nháp công việc cũ' }),
+    ).toHaveValue('Nháp công việc tổng hợp cần giữ')
+    await scan('task-replaced-draft')
+    await page.screenshot({
+      path: info.outputPath('task-replaced-desktop.png'),
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page
+      .getByRole('navigation', { name: 'Nội dung cuộc họp' })
+      .getByRole('button', { name: 'Công việc', exact: true })
+      .click()
+    await expect(
+      page.getByRole('textbox', { name: 'Bản nháp công việc cũ' }),
+    ).toBeVisible()
+    await scan('task-replaced-draft-mobile')
+    await page.screenshot({ path: info.outputPath('task-replaced-mobile.png') })
   } finally {
     try {
       if (id) {

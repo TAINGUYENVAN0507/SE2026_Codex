@@ -48,6 +48,12 @@ export function RemoteSummary({
       !retryJobId && current.state.data?.status === 'pending' ? 5000 : false,
   })
   const [draft, setDraft] = useState<Content | null>(null)
+  const [draftVersion, setDraftVersion] = useState<number | null>(null)
+  const [conflictCurrent, setConflictCurrent] = useState<SummaryData | null>(
+    null,
+  )
+  const [readingCurrent, setReadingCurrent] = useState(false)
+  const [readError, setReadError] = useState('')
   const [error, setError] = useState('')
   const [busyAction, setBusyAction] = useState<'save' | 'retry' | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -140,15 +146,17 @@ export function RemoteSummary({
     try {
       const saved = await putSummary(meeting.id, {
         content,
-        version: query.data.version,
+        version: draftVersion ?? query.data.version,
       })
       queryClient.setQueryData(queryKey, saved)
       setDraft(null)
     } catch (cause) {
       setBusyAction(isServiceBusy(cause) ? 'save' : null)
-      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT')
+      if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') {
+        setConflictCurrent(null)
+        setReadError('')
         setConflict(true)
-      else
+      } else
         setError(
           isServiceBusy(cause)
             ? serviceBusyMessage(cause)
@@ -272,7 +280,10 @@ export function RemoteSummary({
         ) : (
           <button
             className="button quiet small"
-            onClick={() => setDraft(editableContent(summary.content!))}
+            onClick={() => {
+              setDraft(editableContent(summary.content!))
+              setDraftVersion(summary.version)
+            }}
           >
             Chỉnh sửa
           </button>
@@ -286,9 +297,53 @@ export function RemoteSummary({
           onClose={() => setConflict(false)}
         >
           <p>Tóm tắt đã thay đổi ở nơi khác. Chữ đang sửa vẫn được giữ.</p>
-          <button onClick={() => window.location.reload()}>
-            Tải lại trang
+          <button
+            disabled={readingCurrent}
+            onClick={async () => {
+              setReadingCurrent(true)
+              setConflictCurrent(null)
+              setReadError('')
+              try {
+                setConflictCurrent(await getSummary(meeting.id))
+              } catch {
+                setReadError(
+                  'Không tải được bản mới. Bản nháp vẫn được giữ; hãy thử lại.',
+                )
+              } finally {
+                setReadingCurrent(false)
+              }
+            }}
+          >
+            Xem bản mới
           </button>
+          {readError && <p role="alert">{readError}</p>}
+          {conflictCurrent?.content && (
+            <section aria-label="Bản tóm tắt hiện tại">
+              <p>
+                Phiên bản {conflictCurrent.version}. Đối chiếu bản mới với chữ
+                đang sửa trước khi tiếp tục.
+              </p>
+              <p>{conflictCurrent.content.overview}</p>
+              {[
+                ...(conflictCurrent.content.key_points ?? []),
+                ...(conflictCurrent.content.decisions ?? []),
+              ].map((point, index) => (
+                <p key={index}>{point.text}</p>
+              ))}
+              <p>
+                Tiếp tục giữ nguyên bản nháp. Chỉ khi bấm Lưu sau đó, bản nháp
+                mới thay bản hiện tại.
+              </p>
+              <button
+                onClick={() => {
+                  setDraftVersion(conflictCurrent.version)
+                  setConflict(false)
+                }}
+              >
+                Tiếp tục với bản nháp
+              </button>
+            </section>
+          )}
           <button onClick={() => setConflict(false)}>Để sau</button>
         </Dialog>
       )}

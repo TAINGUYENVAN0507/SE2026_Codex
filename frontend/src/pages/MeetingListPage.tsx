@@ -12,6 +12,7 @@ import { ApiError } from '../api/errors'
 import type { MeetingDetail } from '../api/client'
 import { isActiveJob } from '../features/meetings/jobStatus'
 import { useMeetingsQuery } from '../features/meetings/useMeetingsQuery'
+import { useListAnnouncement } from '../features/meetings/useListAnnouncement'
 import { formatDate } from '../features/meetings/model'
 import { MEETING_SEARCH_MAX_LENGTH } from '../features/meetings/limits'
 
@@ -44,6 +45,11 @@ export function MeetingListPage() {
     status: filter === 'all' ? undefined : filter,
     q: search,
   })
+  const announcement = useListAnnouncement(
+    meetingsQuery.data,
+    `${page}:${filter}:${search}`,
+    meetingsQuery.isPlaceholderData,
+  )
   const meetings = meetingsQuery.data?.items ?? []
   const lastPage = Math.max(
     1,
@@ -64,6 +70,23 @@ export function MeetingListPage() {
     <>
       <Topbar />
       <main className="list-page">
+        <p
+          className={
+            meetingsQuery.isPlaceholderData ? 'list-loading' : 'sr-only'
+          }
+          aria-label={
+            meetingsQuery.isPending ? 'Đang tải danh sách cuộc họp…' : undefined
+          }
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {meetingsQuery.isPending
+            ? 'Đang tải danh sách cuộc họp…'
+            : meetingsQuery.isPlaceholderData
+              ? `Đang tải trang ${page}…`
+              : announcement}
+        </p>
         <div className="page-heading">
           <div className="title-line">
             <h1>Cuộc họp</h1>
@@ -110,11 +133,6 @@ export function MeetingListPage() {
             />
           </label>
         </div>
-        {meetingsQuery.isPlaceholderData && (
-          <p className="list-loading" role="status">
-            Đang tải trang {page}…
-          </p>
-        )}
         <div
           className="meeting-table"
           aria-busy={meetingsQuery.isPlaceholderData}
@@ -128,7 +146,11 @@ export function MeetingListPage() {
             <span />
           </div>
           {meetingsQuery.isPending && (
-            <LoadingSkeleton kind="list" label="Đang tải danh sách cuộc họp…" />
+            <LoadingSkeleton
+              announce={false}
+              kind="list"
+              label="Đang tải danh sách cuộc họp…"
+            />
           )}
           {meetingsQuery.isError && (
             <div className="empty-state" role="alert">
@@ -181,8 +203,6 @@ export function MeetingListPage() {
                 </span>
                 <span
                   className={`status-label ${rerunning ? 'processing' : m.status}`}
-                  role="status"
-                  id={`meeting-status-${m.id}`}
                 >
                   <i />
                   {rerunning
@@ -203,12 +223,7 @@ export function MeetingListPage() {
                 {content}
               </div>
             ) : (
-              <Link
-                key={m.id}
-                className="meeting-row"
-                to={`/meetings/${m.id}`}
-                aria-describedby={`meeting-status-${m.id}`}
-              >
+              <Link key={m.id} className="meeting-row" to={`/meetings/${m.id}`}>
                 {content}
               </Link>
             )
