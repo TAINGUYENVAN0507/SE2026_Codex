@@ -118,3 +118,38 @@ it('FE-16: unchanged rows do not announce a completion', async () => {
   expect(screen.getAllByRole('status')).toHaveLength(1)
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
 })
+
+it('FE-16/20: keyboard focus stays on the third row during polling and completion', async () => {
+  vi.useFakeTimers()
+  setup(items)
+  let ended = false,
+    reads = 0
+  server.use(
+    http.get('*/api/v1/meetings', () => {
+      reads++
+      return HttpResponse.json({
+        ...fixture,
+        items: items.map((item) => ({
+          ...item,
+          latest_job_status: ended ? 'succeeded' : item.latest_job_status,
+        })),
+        total: 20,
+        page_size: 20,
+      })
+    }),
+  )
+  const row = screen.getByRole('link', { name: /^Cuộc họp số 3.*Đang xử lý lại$/ })
+  row.focus()
+  expect(row).toHaveFocus()
+  await act(() => vi.advanceTimersByTimeAsync(5100))
+  expect(reads).toBe(1)
+  expect(row).toHaveFocus()
+  ended = true
+  await act(() => vi.advanceTimersByTimeAsync(5100))
+  expect(reads).toBe(2)
+  expect(row).toHaveAccessibleName(/Đã hoàn thành/)
+  expect(row).toHaveFocus()
+  await act(() => vi.advanceTimersByTimeAsync(15000))
+  expect(reads).toBe(2)
+  expect(row).toHaveFocus()
+})
