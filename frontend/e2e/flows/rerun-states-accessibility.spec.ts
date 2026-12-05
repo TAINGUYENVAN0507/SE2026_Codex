@@ -177,7 +177,7 @@ test('FE-16: Chromium axe checks the following-job, refused-edit and replaced-tr
     )
     await page.goto('/meetings')
     const row = page.locator(`a.meeting-row[href="/meetings/${id}"]`)
-    await expect(row.getByRole('status')).toHaveText('Đang xử lý lại')
+    await expect(row.locator('.status-label')).toHaveText('Đang xử lý lại')
     await expect(row).toHaveAccessibleDescription(/Đang xử lý lại/)
     await scan('meeting-list-rerun')
   } finally {
