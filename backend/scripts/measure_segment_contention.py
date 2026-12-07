@@ -21,6 +21,8 @@ import httpx
 from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
+LOCK_TABLES = {"segments": "meetings", "summary": "summaries", "action-items": "action_items"}
+
 
 def create_measured_app():
     """Factory chỉ dùng cho phép đo: ghi thời gian SQL lấy khóa, không log nội dung."""
@@ -30,6 +32,8 @@ def create_measured_app():
     from app.main import create_app
 
     log = Path(os.environ["CONTENTION_LOCK_LOG"]) / f"api-{os.getpid()}.jsonl"
+    kind = os.environ.get("CONTENTION_KIND", "segments")
+    lock_table = LOCK_TABLES[kind]
     log_lock = threading.Lock()
 
     def write(event):
@@ -38,14 +42,18 @@ def create_measured_app():
 
     @event.listens_for(Engine, "before_cursor_execute")
     def before(connection, cursor, statement, parameters, context, executemany):
-        if "FROM meetings" in statement and "FOR UPDATE" in statement:
+        if kind == "segments":
+            locks_row = "FROM meetings" in statement and "FOR UPDATE" in statement
+        else:
+            locks_row = statement.startswith(f"UPDATE {lock_table} ")
+        if locks_row:
             context.contention_started = perf_counter()
 
     @event.listens_for(Engine, "after_cursor_execute")
     def after(connection, cursor, statement, parameters, context, executemany):
         started = getattr(context, "contention_started", None)
         if started is not None:
-            write({"event": "meeting_lock_sql", "elapsed_ms": (perf_counter() - started) * 1000})
+            write({"event": "lock_sql", "elapsed_ms": (perf_counter() - started) * 1000})
 
     app = create_app()
     write({"event": "api_worker_ready"})
@@ -61,6 +69,7 @@ def main() -> int:
     """Từ chối database có bảng ứng dụng; chỉ tạo dữ liệu tổng hợp, không xóa DB."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--kind", choices=LOCK_TABLES, default="segments")
     args = parser.parse_args()
     backend = Path(__file__).resolve().parents[1]
     out = args.out.resolve()
@@ -82,13 +91,15 @@ def main() -> int:
     cfg.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
     command.upgrade(cfg, "head")
     from app.core.security import create_access_token
+    from app.db.models.action_item import ActionItem
     from app.db.models.edit_event import EditEvent
     from app.db.models.meeting import Meeting
+    from app.db.models.summary import Summary
     from app.db.models.transcript import Segment
     from app.db.models.user import User
 
     uid, mid = str(uuid.uuid4()), str(uuid.uuid4())
-    segments = [str(uuid.uuid4()) for _ in range(20)]
+    resource_ids = [str(uuid.uuid4()) for _ in range(20)]
     with Session(engine) as db:
         db.add(
             User(id=uid, email="contention@example.com", display_name="Đo khóa", password_hash="x")
@@ -98,19 +109,28 @@ def main() -> int:
             Meeting(id=mid, owner_id=uid, title="Dữ liệu tổng hợp", source="upload", status="ready")
         )
         db.flush()
-        db.add_all(
-            Segment(
-                id=sid,
-                meeting_id=mid,
-                idx=i,
-                start_sec=i,
-                end_sec=i + 1,
-                text="Bản AI tổng hợp",
-                ai_text="Bản AI tổng hợp",
-                version=1,
+        if args.kind == "segments":
+            db.add_all(
+                Segment(
+                    id=resource_id,
+                    meeting_id=mid,
+                    idx=i,
+                    start_sec=i,
+                    end_sec=i + 1,
+                    text="Bản AI tổng hợp",
+                    ai_text="Bản AI tổng hợp",
+                    version=1,
+                )
+                for i, resource_id in enumerate(resource_ids)
             )
-            for i, sid in enumerate(segments)
-        )
+        elif args.kind == "action-items":
+            db.add_all(
+                ActionItem(id=resource_id, meeting_id=mid, description="Công việc tổng hợp")
+                for resource_id in resource_ids
+            )
+        else:
+            content = {"overview": "Tóm tắt tổng hợp", "key_points": [], "decisions": []}
+            db.add(Summary(meeting_id=mid, status="ready", content=content, ai_content=content))
         db.commit()
         postgres = db.scalar(text("SHOW server_version"))
     token = create_access_token(uid)
@@ -130,6 +150,7 @@ def main() -> int:
             "STORAGE_DIR": str(storage),
             "PROMETHEUS_MULTIPROC_DIR": str(prom),
             "CONTENTION_LOCK_LOG": str(out),
+            "CONTENTION_KIND": args.kind,
             "DB_LOCK_TIMEOUT_MS": "5000",
         }
         log = (out / "api.log").open("wb")
@@ -192,9 +213,10 @@ def main() -> int:
                                     text(
                                         "SELECT pid, query_start FROM pg_stat_activity "
                                         "WHERE datname = current_database() "
-                                        "AND wait_event_type = 'Lock' AND query ILIKE '%meetings%' "
+                                        "AND wait_event_type = 'Lock' AND query ILIKE :table "
                                         "AND cardinality(pg_blocking_pids(pid)) > 0"
-                                    )
+                                    ),
+                                    {"table": f"%{LOCK_TABLES[args.kind]}%"},
                                 )
                             )
                             observed = perf_counter()
@@ -220,14 +242,31 @@ def main() -> int:
                     base_url=base, cookies={"session_token": token}, timeout=15
                 ) as client:
                     barrier.wait(timeout=10)
+                    base_path = f"/api/v1/meetings/{mid}"
+                    updated = f"Bản sửa tổng hợp {index}"
                     started = perf_counter()
-                    response = client.patch(
-                        f"/api/v1/meetings/{mid}/segments/{segments[index]}",
-                        json={"text": f"Bản sửa tổng hợp {index}", "version": 1},
-                    )
+                    if args.kind == "summary":
+                        response = client.put(
+                            f"{base_path}/summary",
+                            json={
+                                "version": 1,
+                                "content": {"overview": updated, "key_points": [], "decisions": []},
+                            },
+                        )
+                    else:
+                        field = "text" if args.kind == "segments" else "description"
+                        response = client.patch(
+                            f"{base_path}/{args.kind}/{resource_ids[index]}",
+                            json={field: updated, "version": 1},
+                        )
                     return {
                         "index": index,
                         "status": response.status_code,
+                        "error_code": (
+                            response.json().get("error", {}).get("code")
+                            if response.status_code == 409
+                            else None
+                        ),
                         "elapsed_ms": round((perf_counter() - started) * 1000, 3),
                     }
 
@@ -258,17 +297,21 @@ def main() -> int:
         for path in out.glob("api-*.jsonl")
         for line in path.read_text().splitlines()
     ]
-    locks = [row for row in rows if row["event"] == "meeting_lock_sql"]
+    locks = [row for row in rows if row["event"] == "lock_sql"]
+    model = {"segments": Segment, "summary": Summary, "action-items": ActionItem}[args.kind]
     with Session(engine) as db:
         edits = len(db.scalars(select(EditEvent).where(EditEvent.meeting_id == mid)).all())
-        versions = db.scalars(select(Segment.version).where(Segment.meeting_id == mid)).all()
+        versions = db.scalars(select(model.version).where(model.meeting_id == mid)).all()
     counts = Counter(row["status"] for row in requests)
+    expected_ok = 1 if args.kind == "summary" else 20
+    expected_conflicts = 20 - expected_ok
     elapsed = [row["elapsed_ms"] for row in requests]
     report = {
         "python": platform.python_version(),
         "platform": platform.platform(),
         "postgres": postgres,
         "api_workers": 4,
+        "kind": args.kind,
         "clients": 20,
         "meetings": 1,
         "worker_pids": sorted({row["pid"] for row in rows if row["event"] == "api_worker_ready"}),
@@ -277,7 +320,7 @@ def main() -> int:
         "p95_ms": percentile(elapsed, 0.95),
         "percentile_method": "nearest-rank",
         "lock_sql_count": len(locks),
-        "max_lock_acquisition_ms": round(max(row["elapsed_ms"] for row in locks), 3),
+        "max_lock_acquisition_ms": round(max((row["elapsed_ms"] for row in locks), default=0), 3),
         "max_observed_lock_wait_ms": max(
             (row["observed_wait_ms"] for row in wait_samples), default=0
         ),
@@ -287,12 +330,15 @@ def main() -> int:
             "cận dưới do lấy mẫu cách ít nhất 2ms"
         ),
         "lock_time_scope": (
-            "FOR UPDATE gồm chờ khóa và round-trip SQL; không tách riêng CPU/network"
+            f"{'FOR UPDATE' if args.kind == 'segments' else 'UPDATE'} trên "
+            f"{LOCK_TABLES[args.kind]} gồm chờ khóa và round-trip SQL"
         ),
         "edit_events": edits,
-        "all_segments_version_2": versions == [2] * 20,
+        "all_edited_rows_version_2": versions == [2] * expected_ok,
         "requests": requests,
     }
+    if args.kind == "segments":
+        report["all_segments_version_2"] = report["all_edited_rows_version_2"]
     (out / "summary.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -302,11 +348,12 @@ def main() -> int:
     engine.dispose()
     print(json.dumps({k: v for k, v in report.items() if k != "requests"}, ensure_ascii=False))
     return int(
-        counts[500] != 0
-        or counts[200] != 20
-        or edits != 20
-        or len(locks) != 20
-        or not report["all_segments_version_2"]
+        counts[200] != expected_ok
+        or counts[409] != expected_conflicts
+        or any(row["status"] == 409 and row["error_code"] != "VERSION_CONFLICT" for row in requests)
+        or edits != expected_ok
+        or not expected_ok <= len(locks) <= 20
+        or not report["all_edited_rows_version_2"]
         or len(report["worker_pids"]) != 4
     )
 
