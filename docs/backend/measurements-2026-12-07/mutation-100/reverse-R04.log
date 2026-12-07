@@ -1,0 +1,57 @@
+......F.......................................................           [100%]
+================================== FAILURES ===================================
+__ test_summary_version_changes_only_when_the_worker_replaces_content[same] ___
+
+test_db = <sqlalchemy.orm.session.Session object at 0x0000016A047B3FB0>
+sample_meeting_and_job = (<app.db.models.meeting.Meeting object at 0x0000016A046FF080>, <app.db.models.job.Job object at 0x0000016A047EF7A0>)
+tmp_path = WindowsPath('C:/Users/AD/AppData/Local/Temp/mutant-r9ohn47t/pytest/test_summary_version_changes_o0')
+change = 'same'
+
+    @pytest.mark.parametrize("change", ["same", "different", "disabled", "user-edited"])
+    def test_summary_version_changes_only_when_the_worker_replaces_content(
+        test_db: Session, sample_meeting_and_job: tuple[Meeting, Job], tmp_path: Path, change: str
+    ) -> None:
+        """Version bảo vệ nội dung hiện tại; giữ nguyên khi chỉ cập nhật bản AI hoặc metadata."""
+        meeting, first_job = sample_meeting_and_job
+        artifact = tmp_path / "version.json"
+        artifact.write_text(
+            SummaryOutput(
+                status="ready", overview="AI cũ", model="fake", prompt_version="v1"
+            ).model_dump_json(),
+            encoding="utf-8",
+        )
+        persist_summary(test_db, meeting.id, first_job.id, artifact)
+        summary = test_db.scalar(select(Summary).where(Summary.meeting_id == meeting.id))
+        if change == "user-edited":
+            summary.content = {**summary.content, "overview": "Bản sửa"}
+            summary.version = 2
+        first_job.status = "succeeded"
+        test_db.commit()
+        original_payload = test_db.scalar(select(AIOutput)).payload
+        new_job = Job(id=str(uuid.uuid4()), meeting_id=meeting.id, status="running", stage="summarize")
+        test_db.add(new_job)
+        test_db.commit()
+        output = SummaryOutput(
+            status="disabled" if change == "disabled" else "ready",
+            overview=None if change == "disabled" else "AI cũ" if change == "same" else "AI mới",
+            model="fake",
+            prompt_version="v1",
+        )
+        artifact.write_text(output.model_dump_json(), encoding="utf-8")
+        persist_summary(test_db, meeting.id, new_job.id, artifact)
+        test_db.refresh(summary)
+>       assert summary.version == (1 if change == "same" else 2)
+E       assert 2 == 1
+E        +  where 2 = <app.db.models.summary.Summary object at 0x0000016A0487D190>.version
+
+tests\unit\test_persist_summary.py:429: AssertionError
+---------------------------- Captured stderr call -----------------------------
+{"timestamp": "2026-12-07T13:09:21.728653+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 514f1ee2-6e5b-4bf8-80b5-ba08915c9306 từ job f1a19187-e4d9-49c7-af70-8f761fa0f03c.", "request_id": null, "event": "summary_persisted", "job_id": "f1a19187-e4d9-49c7-af70-8f761fa0f03c", "meeting_id": "514f1ee2-6e5b-4bf8-80b5-ba08915c9306", "summary_version": 1, "content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+{"timestamp": "2026-12-07T13:09:21.740287+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 514f1ee2-6e5b-4bf8-80b5-ba08915c9306 từ job 7ee5f511-a519-4fac-a00c-f4f5ba6aa1c1.", "request_id": null, "event": "summary_persisted", "job_id": "7ee5f511-a519-4fac-a00c-f4f5ba6aa1c1", "meeting_id": "514f1ee2-6e5b-4bf8-80b5-ba08915c9306", "summary_version": 2, "content_changed": true, "user_edits_preserved": false, "removed_ai_items": 0}
+------------------------------ Captured log call ------------------------------
+INFO     backend.worker.persister:persister.py:463 Đã persist thành công summary cho meeting 514f1ee2-6e5b-4bf8-80b5-ba08915c9306 từ job f1a19187-e4d9-49c7-af70-8f761fa0f03c.
+INFO     backend.worker.persister:persister.py:463 Đã persist thành công summary cho meeting 514f1ee2-6e5b-4bf8-80b5-ba08915c9306 từ job 7ee5f511-a519-4fac-a00c-f4f5ba6aa1c1.
+=========================== short test summary info ===========================
+FAILED tests/unit/test_persist_summary.py::test_summary_version_changes_only_when_the_worker_replaces_content[same] - assert 2 == 1
+ +  where 2 = <app.db.models.summary.Summary object at 0x0000016A0487D190>.version
+1 failed, 61 passed in 37.38s

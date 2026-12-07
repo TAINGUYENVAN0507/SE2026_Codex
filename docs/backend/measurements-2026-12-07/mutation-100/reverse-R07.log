@@ -1,0 +1,289 @@
+.............FF...............................................           [100%]
+================================== FAILURES ===================================
+_____ test_an_edit_committed_before_the_worker_write_is_kept[action-item] _____
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001241DC555E0>
+tmp_path = WindowsPath('C:/Users/AD/AppData/Local/Temp/mutant-fr10rma2/pytest/test_an_edit_committed_before_1')
+summary_case = (<app.db.models.user.User object at 0x000001241DC88AA0>, '9111feab-7aa2-42ac-94e2-e2543afda542', 'dcbb2a41-36c0-4508-9dac-df73a3a58339')
+entity = 'action-item'
+
+    @pytest.mark.parametrize("entity", ["summary", "action-item"])
+    def test_an_edit_committed_before_the_worker_write_is_kept(
+        db_session: Session, tmp_path: Path, summary_case, entity: str
+    ) -> None:
+        """Ép bản sửa commit sau khi worker chọn dữ liệu nhưng trước khi ghi/xóa."""
+        user, meeting_id, rerun_id = summary_case
+        item_id = str(uuid.uuid4())
+        if entity == "action-item":
+            db_session.add(
+                ActionItem(
+                    id=item_id,
+                    meeting_id=meeting_id,
+                    description="AI cũ",
+                    source="ai",
+                    status="open",
+                    version=1,
+                    evidence_segment_ids=[],
+                    needs_review=False,
+                    ai_original={"description": "AI cũ"},
+                )
+            )
+            db_session.commit()
+        app = create_app()
+        engine = db_session.get_bind()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        selected, allow_write = Event(), Event()
+        table = "summaries" if entity == "summary" else "action_items"
+        artifact = _artifact(tmp_path / "new.json", "AI mới")
+
+        def run_worker():
+            with Session(engine) as worker:
+                execute = worker.execute
+
+                def pause(statement, *args, **kwargs):
+                    # Khóa tóm tắt phải được lấy sau bản sửa; action item cần tái hiện
+                    # đúng lỗi chọn version=1 rồi xóa theo id trong code cũ.
+                    target = f"FROM {table}" in str(statement) and not selected.is_set()
+                    before_write = entity == "summary" or getattr(statement, "is_delete", False)
+                    if target and before_write:
+                        selected.set()
+                        assert allow_write.wait(timeout=5)
+                    result = execute(statement, *args, **kwargs)
+                    if target and not before_write:
+                        selected.set()
+                        assert allow_write.wait(timeout=5)
+                    return result
+
+                worker.execute = pause
+                persist_summary(worker, meeting_id, rerun_id, artifact)
+
+        with TestClient(app, raise_server_exceptions=False) as client, ThreadPoolExecutor(1) as pool:
+            future = pool.submit(run_worker)
+            try:
+                assert selected.wait(timeout=5)
+                base = f"/api/v1/meetings/{meeting_id}"
+                if entity == "summary":
+                    response = client.put(
+                        f"{base}/summary",
+                        json={
+                            "content": {"overview": "Bản sửa", "key_points": [], "decisions": []},
+                            "version": 1,
+                        },
+                    )
+                else:
+                    response = client.patch(
+                        f"{base}/action-items/{item_id}",
+                        json={"description": "Bản sửa", "version": 1},
+                    )
+                assert response.status_code == 200, response.text
+            finally:
+                allow_write.set()
+            future.result(timeout=10)
+        db_session.expire_all()
+        if entity == "summary":
+            summary = db_session.scalar(select(Summary).where(Summary.meeting_id == meeting_id))
+            assert summary.content["overview"] == "Bản sửa"
+            assert summary.ai_content["overview"] == "AI mới"
+            assert summary.version == 2
+        else:
+            item = db_session.get(ActionItem, item_id)
+>           assert item is not None, "Worker đã xóa công việc vừa được sửa từ version 1 lên 2."
+E           AssertionError: Worker đã xóa công việc vừa được sửa từ version 1 lên 2.
+E           assert None is not None
+
+tests\integration\test_summary_edit_during_persist_postgres.py:318: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:11:31.721603+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:31.722137+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:31.744150+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:11:31.786307+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:11:31.814817+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:11:31.994320+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.004880+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.012534+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.027541+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.042508+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.217853+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 9111feab-7aa2-42ac-94e2-e2543afda542 từ job 5970eeec-25a3-4088-885d-cbe0bb286cab.", "request_id": null, "event": "summary_persisted", "job_id": "5970eeec-25a3-4088-885d-cbe0bb286cab", "meeting_id": "9111feab-7aa2-42ac-94e2-e2543afda542", "summary_version": 1, "content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     backend.worker.persister:persister.py:469 Đã persist thành công summary cho meeting 9111feab-7aa2-42ac-94e2-e2543afda542 từ job 5970eeec-25a3-4088-885d-cbe0bb286cab.
+---------------------------- Captured stderr call -----------------------------
+{"timestamp": "2026-12-07T13:11:32.412522+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request completed", "request_id": "3ff59a2e-3324-4e72-bd8c-b3c5212b2f95", "method": "PATCH", "path": "/api/v1/meetings/9111feab-7aa2-42ac-94e2-e2543afda542/action-items/8caf01b2-efcb-4e46-ad0d-76d1af416bc4", "status_code": 200, "duration_ms": 123.27}
+{"timestamp": "2026-12-07T13:11:32.413047+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: PATCH http://testserver/api/v1/meetings/9111feab-7aa2-42ac-94e2-e2543afda542/action-items/8caf01b2-efcb-4e46-ad0d-76d1af416bc4 \"HTTP/1.1 200 OK\"", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.421704+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 9111feab-7aa2-42ac-94e2-e2543afda542 từ job dcbb2a41-36c0-4508-9dac-df73a3a58339.", "request_id": null, "event": "summary_persisted", "job_id": "dcbb2a41-36c0-4508-9dac-df73a3a58339", "meeting_id": "9111feab-7aa2-42ac-94e2-e2543afda542", "summary_version": 2, "content_changed": true, "user_edits_preserved": false, "removed_ai_items": 1}
+------------------------------ Captured log call ------------------------------
+INFO     app.access:middleware.py:49 HTTP request completed
+INFO     httpx2:_client.py:1079 HTTP Request: PATCH http://testserver/api/v1/meetings/9111feab-7aa2-42ac-94e2-e2543afda542/action-items/8caf01b2-efcb-4e46-ad0d-76d1af416bc4 "HTTP/1.1 200 OK"
+INFO     backend.worker.persister:persister.py:469 Đã persist thành công summary cho meeting 9111feab-7aa2-42ac-94e2-e2543afda542 từ job dcbb2a41-36c0-4508-9dac-df73a3a58339.
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:11:32.652739+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.653277+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.669305+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.676266+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.687927+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.695561+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.703592+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.714648+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.752770+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.765048+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+___ test_the_worker_delete_waits_for_an_uncommitted_edit_and_then_keeps_it ____
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001241DBD19D0>
+tmp_path = WindowsPath('C:/Users/AD/AppData/Local/Temp/mutant-fr10rma2/pytest/test_the_worker_delete_waits_f0')
+summary_case = (<app.db.models.user.User object at 0x000001241EE36720>, '38de053b-ae75-452a-b898-643259c6c8e3', '6211aa10-c2ba-49d6-a1e8-41135a29dd84')
+
+    def test_the_worker_delete_waits_for_an_uncommitted_edit_and_then_keeps_it(
+        db_session: Session, tmp_path: Path, summary_case
+    ) -> None:
+        """Bản sửa công việc đang giữ khóa hàng khi worker xóa: worker đợi rồi bỏ qua hàng đó.
+
+        C, 2026-12-07, sau #100. Test của B dừng worker trước câu DELETE nên bản sửa đã commit
+        khi DELETE chạy. Ở đây bản sửa (UPDATE version 1 → 2, như PATCH) chưa commit lúc DELETE
+        chạy, nên DELETE phải đợi khóa. Sau khi bản sửa commit, PostgreSQL kiểm lại điều kiện
+        `version = 1` trên hàng mới (READ COMMITTED) và bỏ qua nó. Cách cũ chọn id trước rồi xóa
+        theo id thì vẫn xóa, vì điều kiện còn lại chỉ là id.
+        """
+        _, meeting_id, rerun_id = summary_case
+        edited_id, untouched_id = str(uuid.uuid4()), str(uuid.uuid4())
+        for item_id in (edited_id, untouched_id):
+            db_session.add(
+                ActionItem(
+                    id=item_id,
+                    meeting_id=meeting_id,
+                    description="AI cũ",
+                    source="ai",
+                    status="open",
+                    version=1,
+                    evidence_segment_ids=[],
+                    needs_review=False,
+                    ai_original={"description": "AI cũ"},
+                )
+            )
+        db_session.commit()
+        engine = db_session.get_bind()
+        artifact = _artifact(tmp_path / "new.json", "AI mới")
+
+        def run_worker() -> None:
+            with Session(engine) as worker:
+                persist_summary(worker, meeting_id, rerun_id, artifact)
+
+        with engine.connect() as edit, ThreadPoolExecutor(1) as pool:
+            edit.execute(
+                text(
+                    "UPDATE action_items SET description = 'Bản sửa', version = version + 1 "
+                    "WHERE id = :id AND version = 1"
+                ),
+                {"id": edited_id},
+            )
+            future = pool.submit(run_worker)
+            try:
+                deadline = perf_counter() + 3
+                with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+                    while True:
+                        assert not future.done(), "Worker xong trước khi đợi khóa action item."
+                        waiting = monitor.scalar(
+                            text(
+                                "SELECT count(*) FROM pg_stat_activity "
+                                "WHERE datname = current_database() AND wait_event_type = 'Lock' "
+                                "AND query ILIKE '%action_items%' "
+                                "AND cardinality(pg_blocking_pids(pid)) > 0"
+                            )
+                        )
+                        if waiting:
+                            break
+                        assert perf_counter() < deadline, "Không thấy worker đợi khóa action item."
+                        sleep(0.01)
+                edit.commit()
+            finally:
+                edit.rollback()
+            future.result(timeout=10)
+
+        db_session.expire_all()
+        edited = db_session.get(ActionItem, edited_id)
+>       assert edited is not None, "Worker đợi xong rồi vẫn xóa công việc vừa sửa lên version 2."
+E       AssertionError: Worker đợi xong rồi vẫn xóa công việc vừa sửa lên version 2.
+E       assert None is not None
+
+tests\integration\test_summary_edit_during_persist_postgres.py:391: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:11:32.882153+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.882705+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.906540+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.947291+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:11:32.977266+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.162611+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.171545+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.179307+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.193632+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.208415+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.370931+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 38de053b-ae75-452a-b898-643259c6c8e3 từ job e51a5a1d-fb92-447b-a90a-abd30f03f6c4.", "request_id": null, "event": "summary_persisted", "job_id": "e51a5a1d-fb92-447b-a90a-abd30f03f6c4", "meeting_id": "38de053b-ae75-452a-b898-643259c6c8e3", "summary_version": 1, "content_changed": false, "user_edits_preserved": false, "removed_ai_items": 0}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     backend.worker.persister:persister.py:469 Đã persist thành công summary cho meeting 38de053b-ae75-452a-b898-643259c6c8e3 từ job e51a5a1d-fb92-447b-a90a-abd30f03f6c4.
+---------------------------- Captured stderr call -----------------------------
+{"timestamp": "2026-12-07T13:11:33.485041+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting 38de053b-ae75-452a-b898-643259c6c8e3 từ job 6211aa10-c2ba-49d6-a1e8-41135a29dd84.", "request_id": null, "event": "summary_persisted", "job_id": "6211aa10-c2ba-49d6-a1e8-41135a29dd84", "meeting_id": "38de053b-ae75-452a-b898-643259c6c8e3", "summary_version": 2, "content_changed": true, "user_edits_preserved": false, "removed_ai_items": 2}
+------------------------------ Captured log call ------------------------------
+INFO     backend.worker.persister:persister.py:469 Đã persist thành công summary cho meeting 38de053b-ae75-452a-b898-643259c6c8e3 từ job 6211aa10-c2ba-49d6-a1e8-41135a29dd84.
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:11:33.543110+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.543110+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.564751+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.573767+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.587034+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.595746+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.604509+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.618227+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.666687+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:11:33.685437+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+=========================== short test summary info ===========================
+FAILED tests/integration/test_summary_edit_during_persist_postgres.py::test_an_edit_committed_before_the_worker_write_is_kept[action-item] - AssertionError: Worker đã xóa công việc vừa được sửa từ version 1 lên 2.
+assert None is not None
+FAILED tests/integration/test_summary_edit_during_persist_postgres.py::test_the_worker_delete_waits_for_an_uncommitted_edit_and_then_keeps_it - AssertionError: Worker đợi xong rồi vẫn xóa công việc vừa sửa lên version 2.
+assert None is not None
+2 failed, 60 passed in 35.51s

@@ -1,0 +1,66 @@
+..........F...................................................           [100%]
+================================== FAILURES ===================================
+______________ test_rerun_only_removes_unedited_ai_action_items _______________
+
+test_db = <sqlalchemy.orm.session.Session object at 0x000002B5DDC47410>
+sample_meeting_and_job = (<app.db.models.meeting.Meeting object at 0x000002B5DDCC8E60>, <app.db.models.job.Job object at 0x000002B5DDCA7E60>)
+tmp_path = WindowsPath('C:/Users/AD/AppData/Local/Temp/mutant-qtu2ul5n/pytest/test_rerun_only_removes_unedit0')
+
+    def test_rerun_only_removes_unedited_ai_action_items(
+        test_db: Session, sample_meeting_and_job: tuple[Meeting, Job], tmp_path: Path
+    ) -> None:
+        """Giữ công việc người dùng tạo và AI đã sửa, kể cả khi không có công việc AI mới."""
+        meeting, job = sample_meeting_and_job
+        records = {}
+        for source, version in (("ai", 1), ("ai", 2), ("user", 1)):
+            item = ActionItem(
+                id=str(uuid.uuid4()),
+                meeting_id=meeting.id,
+                description="Công việc tổng hợp",
+                source=source,
+                version=version,
+                status="open",
+                evidence_segment_ids=[],
+                needs_review=False,
+            )
+            test_db.add(item)
+            records[(source, version)] = item.id
+        test_db.commit()
+        artifact = tmp_path / "no-items.json"
+        artifact.write_text(
+            SummaryOutput(
+                status="ready", model="fake", prompt_version="v1", overview="AI mới"
+            ).model_dump_json(),
+            encoding="utf-8",
+        )
+        persist_summary(test_db, meeting.id, job.id, artifact)
+        remaining = set(test_db.scalars(select(ActionItem.id)).all())
+>       assert remaining == {records[("ai", 2)], records[("user", 1)]}
+E       AssertionError: assert {'02f0e63f-70...e3b437962caa'} == {'02f0e63f-70...c07e3ad95e05'}
+E
+E         Extra items in the right set:
+E         'b28ba354-38fe-4ccc-b648-c07e3ad95e05'
+E
+E         Full diff:
+E           {
+E               '02f0e63f-70bb-4f48-b35f-e3b437962caa',
+E         -     'b28ba354-38fe-4ccc-b648-c07e3ad95e05',
+E           }
+
+tests\unit\test_persist_summary.py:472: AssertionError
+---------------------------- Captured stderr call -----------------------------
+{"timestamp": "2026-12-07T13:10:50.926148+00:00", "level": "INFO", "logger": "backend.worker.persister", "message": "Đã persist thành công summary cho meeting f70d446b-d64a-4b02-8e46-5f24df1c7866 từ job 8cd3db25-d3a2-4359-a654-fdce42b79a60.", "request_id": null, "event": "summary_persisted", "job_id": "8cd3db25-d3a2-4359-a654-fdce42b79a60", "meeting_id": "f70d446b-d64a-4b02-8e46-5f24df1c7866", "summary_version": 1, "content_changed": false, "user_edits_preserved": false, "removed_ai_items": 2}
+------------------------------ Captured log call ------------------------------
+INFO     backend.worker.persister:persister.py:462 Đã persist thành công summary cho meeting f70d446b-d64a-4b02-8e46-5f24df1c7866 từ job 8cd3db25-d3a2-4359-a654-fdce42b79a60.
+=========================== short test summary info ===========================
+FAILED tests/unit/test_persist_summary.py::test_rerun_only_removes_unedited_ai_action_items - AssertionError: assert {'02f0e63f-70...e3b437962caa'} == {'02f0e63f-70...c07e3ad95e05'}
+
+  Extra items in the right set:
+  'b28ba354-38fe-4ccc-b648-c07e3ad95e05'
+
+  Full diff:
+    {
+        '02f0e63f-70bb-4f48-b35f-e3b437962caa',
+  -     'b28ba354-38fe-4ccc-b648-c07e3ad95e05',
+    }
+1 failed, 61 passed in 34.91s
