@@ -1,0 +1,94 @@
+{
+  "mode": "a11y",
+  "head": "8a7d1405e9b66d9d51a563a4c92ed7c6ecb77b99",
+  "exit_code": 0,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-07T14:19:39.001303+00:00",
+  "two-tab-summary-result": {
+    "kind": "summary",
+    "twoContexts": true,
+    "originalVersion": 1,
+    "firstSavedVersion": 2,
+    "finalVersion": 3,
+    "conflictStatus": 409,
+    "secondRequestVersions": [
+      1,
+      1,
+      2
+    ],
+    "sawNewerContent": true,
+    "keptDraft": true,
+    "persistedAfterReload": true,
+    "focusEntered": true,
+    "focusReturned": true,
+    "axeStates": [
+      {
+        "width": 1280,
+        "violations": []
+      },
+      {
+        "width": 375,
+        "violations": []
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "secondContextClosed": true,
+    "retries": 0,
+    "syntheticOnly": true,
+    "apiInterception": false,
+    "pageErrors": []
+  },
+  "two-tab-task-result": {
+    "kind": "task",
+    "twoContexts": true,
+    "originalVersion": 1,
+    "firstSavedVersion": 2,
+    "finalVersion": 3,
+    "conflictStatus": 409,
+    "secondRequestVersions": [
+      1,
+      1,
+      2
+    ],
+    "sawNewerContent": true,
+    "keptDraft": true,
+    "persistedAfterReload": true,
+    "focusEntered": true,
+    "focusReturned": true,
+    "axeStates": [
+      {
+        "width": 1280,
+        "violations": []
+      },
+      {
+        "width": 375,
+        "violations": []
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "secondContextClosed": true,
+    "retries": 0,
+    "syntheticOnly": true,
+    "apiInterception": false,
+    "pageErrors": []
+  },
+  "stats": {
+    "startTime": "2026-12-07T14:18:25.296Z",
+    "duration": 73402.386,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "container_removed": true,
+  "scope": "Real API/PostgreSQL with fake pipeline, two independent browser contexts, desktop 1280 and mobile 375; axe all violations including color contrast; keyboard focus assertions. No response interception. Not physical screen-reader testing."
+}

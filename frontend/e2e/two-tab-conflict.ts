@@ -1,3 +1,4 @@
+import axe from 'axe-core'
 import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import {
@@ -29,6 +30,9 @@ export async function twoTabConflict(
     sawNewerContent: false,
     keptDraft: false,
     persistedAfterReload: false,
+    focusEntered: false,
+    focusReturned: false,
+    axeStates: [] as { width: number; violations: string[] }[],
     cleanedMeeting: false,
     cleanedUser: false,
     secondContextClosed: false,
@@ -123,6 +127,56 @@ export async function twoTabConflict(
       second.getByRole('textbox', { name: fieldName, exact: true }),
     ).toHaveValue(secondText)
     result.keptDraft = true
+    await expect(dialog.getByRole('button').first()).toBeFocused()
+    result.focusEntered = true
+    async function scanConflict() {
+      await second.addScriptTag({ content: axe.source })
+      await second.evaluate(() => document.fonts.ready.then(() => undefined))
+      const violations = await second.evaluate(async () =>
+        (
+          await (window as typeof window & { axe: typeof axe }).axe.run(
+            document,
+          )
+        ).violations.map((item) => item.id),
+      )
+      result.axeStates.push({
+        width: second.viewportSize()?.width ?? 0,
+        violations,
+      })
+      expect(violations).toEqual([])
+      if (process.env.E2E_CAPTURE_CONFLICTS === '1')
+        await second.screenshot({
+          path: info.outputPath(
+            `two-tab-${kind}-${second.viewportSize()?.width}.png`,
+          ),
+        })
+    }
+    await scanConflict()
+    await dialog.getByRole('button', { name: 'Để sau', exact: true }).click()
+    await expect(
+      second.getByRole('button', { name: saveName, exact: true }),
+    ).toBeFocused()
+    result.focusReturned = true
+    await second.setViewportSize({ width: 375, height: 812 })
+    await second
+      .getByRole('navigation', { name: 'Nội dung cuộc họp' })
+      .getByRole('button', {
+        name: kind === 'task' ? 'Công việc' : 'Tóm tắt',
+        exact: true,
+      })
+      .click()
+    const reopen = second.waitForResponse(
+      (r) => r.request().method() === method && r.url().endsWith(endpoint),
+    )
+    await second.getByRole('button', { name: saveName, exact: true }).click()
+    const refusedAgain = await reopen
+    expect(refusedAgain.status()).toBe(409)
+    result.secondRequestVersions.push(
+      refusedAgain.request().postDataJSON().version,
+    )
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button').first()).toBeFocused()
+    await scanConflict()
     await dialog
       .getByRole('button', {
         name: kind === 'task' ? 'Tải lại danh sách công việc' : 'Xem bản mới',
@@ -153,7 +207,15 @@ export async function twoTabConflict(
     )
     await expect(second.getByText(secondText, { exact: true })).toBeVisible()
     await second.reload()
-    if (kind === 'task')
+    if ((second.viewportSize()?.width ?? 1280) < 760)
+      await second
+        .getByRole('navigation', { name: 'Nội dung cuộc họp' })
+        .getByRole('button', {
+          name: kind === 'task' ? 'Công việc' : 'Tóm tắt',
+          exact: true,
+        })
+        .click()
+    else if (kind === 'task')
       await second
         .locator('.notes-tabs')
         .getByRole('button', { name: /^Công việc/ })
