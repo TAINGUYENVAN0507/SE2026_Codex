@@ -537,3 +537,41 @@ Bắt đầu từ `main` `a704f48`. Lỗi mới C tái hiện hoặc thấy khi 
 | A | Một vùng thông báo cho danh sách; nhãn không đọc hai lần; tiêu điểm khi danh sách poll; tóm tắt 409 sau khi chạy lại; công việc bị thay sau khi chạy lại; E2E bản sửa tóm tắt còn sau khi tạo lại; chạy lặp E2E; demo; coverage |
 | B | Worker khóa và tăng `version` tóm tắt; worker không xóa công việc vừa sửa; test khóa có hạn giờ; mutant còn sống của #97; metric hết hạn khóa nhiều process; đo tranh chấp khóa; contract; ADR 0004; runbook. Đúng 10 commit |
 | C | Review và merge #97, #98; `xfail` ghi đè tóm tắt; gỡ ngược bản sửa của #97; coverage; 247 client và A/B trước/sau #97; 40 client; chạy lại test khóa 20 lượt trên Linux; phản hồi PR; bản đồ bằng chứng; giao việc |
+
+**Kết quả (Đợt 23):**
+- #100 (B, `e86da93`):
+  - worker khóa hàng tóm tắt và tăng `version` khi thay `content`, nên bản sửa cũ nhận 409 thay vì bị ghi đè âm thầm;
+  - worker xóa công việc AI bằng một câu `DELETE ... WHERE source='ai' AND version=1`;
+  - test nhiều kết nối có `statement_timeout` riêng; ma trận gỡ ngược #97 lên 7/7, Q02 fail bằng deadline;
+  - metric hết hạn khóa đọc được khi chạy nhiều process; 20 PATCH song song 0 × 500;
+  - contract 409; ADR 0004; runbook.
+  - Đúng 10 commit. A review chéo sau 21,0 giờ (quá hạn); nhóm trưởng approve sau 70,2 giờ.
+- #101 (A, `13a8c8e`):
+  - danh sách chỉ một vùng thông báo; nhãn không đọc hai lần; tiêu điểm giữ khi poll;
+  - tóm tắt 409 có "Xem bản mới" và "Tiếp tục với bản nháp"; công việc bị thay giữ bản nháp;
+  - E2E bản sửa tóm tắt còn sau khi tạo lại; chạy lặp 10 lần; demo; coverage.
+  - Đúng 10 commit. B không review; nhóm trưởng approve sau 48,6 giờ.
+- Không ai review hay merge trong 12-05 và 12-06.
+- C gộp hai PR với `main` rồi chạy lại trước khi merge:
+  - Backend trên PostgreSQL 16: 653 passed, 0 skipped, 0 xfailed.
+  - Frontend: 423 passed / 70 file.
+  - E2E: 37 test ở 5 kịch bản đều đạt, `--retries=0`.
+  - `main` sau merge giống hệt cây đã chạy.
+- Lỗi C thấy khi review #101: công việc bị sửa ở nơi khác nhận 409, tải lại rồi lưu vẫn gửi `version` cũ nên 409 lặp lại. Bắt bằng `it.fails`.
+- Gỡ ngược 9 chỗ sửa của #100: 8 bị bắt, không lượt nào treo; R02 (`populate_existing` ở khóa tóm tắt) sống.
+- Đọc code: worker khóa hàng tóm tắt không có `lock_timeout`.
+- Script thời gian phản hồi PR chỉ đọc 100 PR đầu; C sửa để đọc qua mọi trang.
+
+### Đợt 24 (giao ngày 2026-12-07: `tasks/2026-12-07/`, sau hạn nộp, mỗi người 10 commit)
+
+Bắt đầu từ `main` `13a8c8e`. Lỗi mới C tái hiện hoặc thấy khi review:
+- **Công việc bị sửa ở nơi khác: sau 409 và tải lại, lưu vẫn 409** (`it.fails`, giao A).
+- Mutant R02 của #100 sống; worker chờ khóa hàng tóm tắt không có giới hạn (đọc code).
+- Hạn giờ SQL của test nhiều kết nối theo danh sách tên file viết tay.
+- Chưa có lượt tải nào vào API trong container Compose.
+
+| Member | Việc |
+|---|---|
+| A | Lưu được bản nháp công việc sau 409 và tải lại; hộp thoại 409 công việc hiện bản hiện tại; E2E hai tab sửa cùng công việc; E2E hai tab sửa cùng tóm tắt; a11y hai hộp thoại; chạy lặp E2E 10 lần; cảnh báo rời trang khi còn bản nháp; demo; coverage |
+| B | Hạn giờ SQL theo marker; mutant R02; worker chờ khóa tóm tắt có giới hạn; bất biến không mất bản sửa khi sửa song song với worker; tải trong container Compose; harness tranh chấp cho tóm tắt và công việc; contract; ADR 0004; runbook. Đúng 10 commit |
+| C | Review và merge #100, #101; test chờ khóa khi xóa công việc; `it.fails` vòng 409 của công việc; phản hồi PR (sửa script); gỡ ngược bản sửa của #100; 247 client; 40 client; tranh chấp khóa 5 lượt trên Linux; coverage và bản đồ bằng chứng; giao việc |
