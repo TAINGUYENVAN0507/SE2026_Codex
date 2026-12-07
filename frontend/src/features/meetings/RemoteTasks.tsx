@@ -47,6 +47,7 @@ export function RemoteTasks({
   })
   const [editing, setEditing] = useState<string | null>(null)
   const [editingItem, setEditingItem] = useState<ActionItemData | null>(null)
+  const [resumeItem, setResumeItem] = useState<ActionItemData | null>(null)
   const [recoverable, setRecoverable] = useState(false)
   const [reloading, setReloading] = useState(false)
   const [reloadError, setReloadError] = useState('')
@@ -92,6 +93,7 @@ export function RemoteTasks({
     try {
       const current = await listActionItems(meeting.id)
       queryClient.setQueryData(queryKey, current)
+      setResumeItem(current.items?.find((item) => item.id === editing) ?? null)
       setConflict(false)
       setError('')
       setRecoverable(false)
@@ -290,6 +292,25 @@ export function RemoteTasks({
           <button onClick={() => setConflict(false)}>Để sau</button>
         </Dialog>
       )}
+      {resumeItem && editing === resumeItem.id && !conflict && (
+        <section className="note-section" aria-label="Bản công việc hiện tại">
+          <h3>Đối chiếu trước khi tiếp tục</h3>
+          <p>{resumeItem.description}</p>
+          <p>
+            Phiên bản {resumeItem.version}. Bản nháp vẫn giữ phiên bản cũ cho
+            đến khi bạn xác nhận.
+          </p>
+          <button
+            onClick={() => {
+              setEditingItem(resumeItem)
+              setResumeItem(null)
+              setRecoverable(false)
+            }}
+          >
+            Tiếp tục với bản nháp
+          </button>
+        </section>
+      )}
       <div className="tasks">
         {items.map((item) => (
           <div
@@ -346,6 +367,7 @@ export function RemoteTasks({
                     onClick={() => {
                       setEditing(item.id)
                       setEditingItem(item)
+                      setResumeItem(null)
                       setRecoverable(false)
                       setReloadError('')
                       setDraft(draftFrom(item))
