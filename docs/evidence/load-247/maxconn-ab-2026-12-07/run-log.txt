@@ -1,0 +1,17 @@
+mc100-1 13:14:30 max_connections=100 load=3.77 5.99 6.17 ac=1 profile=balanced mhz=3442
+mc100-1 exit=0 13:15:10 load=14.84 8.87 7.14 ac=1 profile=balanced mhz=3209
+mc300-2 13:15:41 max_connections=300 load=9.25 8.08 6.94 ac=1 profile=balanced mhz=3209
+mc300-2 exit=0 13:16:26 load=13.40 9.41 7.44 ac=1 profile=balanced mhz=3200
+mc300-3 13:16:57 max_connections=300 load=8.54 8.61 7.24 ac=1 profile=balanced mhz=3055
+mc300-3 exit=0 13:17:42 load=12.77 9.77 7.70 ac=1 profile=balanced mhz=3201
+mc100-4 13:18:13 max_connections=100 load=8.14 8.96 7.50 ac=1 profile=balanced mhz=3228
+mc100-4 exit=0 13:18:58 load=10.97 9.76 7.85 ac=1 profile=balanced mhz=3177
+mc100-5 13:19:29 max_connections=100 load=7.40 9.00 7.66 ac=1 profile=balanced mhz=2800
+mc100-5 exit=0 13:20:15 load=15.78 11.11 8.44 ac=1 profile=balanced mhz=3197
+mc300-6 13:20:46 max_connections=300 load=10.53 10.27 8.25 ac=1 profile=balanced mhz=3231
+mc300-6 exit=0 13:21:31 load=16.24 12.10 8.97 ac=1 profile=balanced mhz=2759
+mc300-7 13:22:03 max_connections=300 load=10.22 11.04 8.72 ac=1 profile=balanced mhz=2920
+mc300-7 exit=0 13:22:48 load=13.04 11.79 9.11 ac=1 profile=balanced mhz=3000
+mc100-8 13:23:19 max_connections=100 load=8.59 10.83 8.87 ac=1 profile=balanced mhz=3001
+mc100-8 exit=1 13:24:04 load=15.92 12.57 9.56 ac=1 profile=balanced mhz=3001
+DONE
