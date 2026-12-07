@@ -1,0 +1,125 @@
+{
+  "clients": 40,
+  "threshold_p95_s": 1.5,
+  "create": {
+    "n": 40,
+    "p50_s": 0.8004,
+    "p95_s": 0.9144,
+    "max_s": 0.9435
+  },
+  "poll": {
+    "n": 200,
+    "p50_s": 0.0168,
+    "p95_s": 0.0424,
+    "max_s": 0.063
+  },
+  "search": {
+    "n": 160,
+    "p50_s": 0.1487,
+    "p95_s": 0.221,
+    "max_s": 0.2793,
+    "per_client": 4,
+    "wrong_results": 0
+  },
+  "all_requests": {
+    "n": 240,
+    "p50_s": 0.0185,
+    "p95_s": 0.8456,
+    "max_s": 0.9435
+  },
+  "errors": 0,
+  "create_error_detail": [],
+  "idle_before_upload": {
+    "n": 40,
+    "p50_s": 1.0308,
+    "p95_s": 2.077,
+    "max_s": 2.0977,
+    "over_uvicorn_keepalive_5s": 0
+  },
+  "error_kinds": {},
+  "client_share_within": {
+    "create": {
+      "le_1.5": 1.0,
+      "le_2.0": 1.0
+    },
+    "poll": {
+      "le_1.5": 1.0,
+      "le_2.0": 1.0
+    }
+  },
+  "server": {
+    "create": {
+      "n": 200,
+      "mean_s": 0.2572,
+      "p50_in_s": [
+        0.1,
+        0.25
+      ],
+      "p95_in_s": [
+        0.75,
+        1.0
+      ],
+      "le_1.5": 1.0,
+      "le_2.0": 1.0
+    },
+    "poll": {
+      "n": 200,
+      "mean_s": 0.0127,
+      "p50_in_s": [
+        0.005,
+        0.01
+      ],
+      "p95_in_s": [
+        0.025,
+        0.05
+      ],
+      "le_1.5": 1.0,
+      "le_2.0": 1.0
+    },
+    "admission_wait": {
+      "n": 402,
+      "mean_s": 0.0001,
+      "p50_in_s": [
+        0.0,
+        0.001
+      ],
+      "p95_in_s": [
+        0.0,
+        0.001
+      ],
+      "le_1.5": 1.0,
+      "le_2.0": 1.0
+    }
+  },
+  "burst_wall_clock_s": 11.67,
+  "client_cpu": {
+    "cpu_s": 0.36,
+    "wall_s": 0.99,
+    "cpus_busy": 0.36,
+    "cpus_allowed": 16
+  },
+  "meeting_status_at_end": {
+    "queued": 38,
+    "ready": 2
+  },
+  "storage_cleanup": {
+    "storage": "external",
+    "kept": true
+  },
+  "api_log": null,
+  "server_cpu": {
+    "skipped": "API bên ngoài"
+  },
+  "verdict": "PASS",
+  "verdict_upload": "PASS",
+  "server_count_vs_client": {
+    "create": {
+      "server": 200,
+      "client": 200
+    },
+    "poll": {
+      "server": 200,
+      "client": 200
+    }
+  }
+}
