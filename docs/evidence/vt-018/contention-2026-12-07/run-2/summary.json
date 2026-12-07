@@ -1,0 +1,133 @@
+{
+  "python": "3.12.3",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "postgres": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "api_workers": 4,
+  "clients": 20,
+  "meetings": 1,
+  "worker_pids": [
+    415564,
+    415565,
+    415566,
+    415567
+  ],
+  "status_counts": {
+    "200": 20,
+    "409": 0,
+    "503": 0,
+    "500": 0
+  },
+  "p50_ms": 550.312,
+  "p95_ms": 937.868,
+  "percentile_method": "nearest-rank",
+  "lock_sql_count": 20,
+  "max_lock_acquisition_ms": 697.883,
+  "max_observed_lock_wait_ms": 694.291,
+  "lock_wait_sample_count": 2045,
+  "lock_wait_sampling_scope": "Khoảng wait_event_type=Lock liên tục quan sát được; cận dưới do lấy mẫu cách ít nhất 2ms",
+  "lock_time_scope": "FOR UPDATE gồm chờ khóa và round-trip SQL; không tách riêng CPU/network",
+  "edit_events": 20,
+  "all_segments_version_2": true,
+  "requests": [
+    {
+      "index": 0,
+      "status": 200,
+      "elapsed_ms": 308.819
+    },
+    {
+      "index": 1,
+      "status": 200,
+      "elapsed_ms": 926.182
+    },
+    {
+      "index": 2,
+      "status": 200,
+      "elapsed_ms": 736.171
+    },
+    {
+      "index": 3,
+      "status": 200,
+      "elapsed_ms": 960.596
+    },
+    {
+      "index": 4,
+      "status": 200,
+      "elapsed_ms": 802.884
+    },
+    {
+      "index": 5,
+      "status": 200,
+      "elapsed_ms": 366.199
+    },
+    {
+      "index": 6,
+      "status": 200,
+      "elapsed_ms": 765.343
+    },
+    {
+      "index": 7,
+      "status": 200,
+      "elapsed_ms": 521.954
+    },
+    {
+      "index": 8,
+      "status": 200,
+      "elapsed_ms": 346.741
+    },
+    {
+      "index": 9,
+      "status": 200,
+      "elapsed_ms": 937.868
+    },
+    {
+      "index": 10,
+      "status": 200,
+      "elapsed_ms": 499.902
+    },
+    {
+      "index": 11,
+      "status": 200,
+      "elapsed_ms": 550.312
+    },
+    {
+      "index": 12,
+      "status": 200,
+      "elapsed_ms": 863.027
+    },
+    {
+      "index": 13,
+      "status": 200,
+      "elapsed_ms": 465.837
+    },
+    {
+      "index": 14,
+      "status": 200,
+      "elapsed_ms": 838.154
+    },
+    {
+      "index": 15,
+      "status": 200,
+      "elapsed_ms": 900.989
+    },
+    {
+      "index": 16,
+      "status": 200,
+      "elapsed_ms": 430.219
+    },
+    {
+      "index": 17,
+      "status": 200,
+      "elapsed_ms": 696.121
+    },
+    {
+      "index": 18,
+      "status": 200,
+      "elapsed_ms": 289.9
+    },
+    {
+      "index": 19,
+      "status": 200,
+      "elapsed_ms": 401.904
+    }
+  ]
+}

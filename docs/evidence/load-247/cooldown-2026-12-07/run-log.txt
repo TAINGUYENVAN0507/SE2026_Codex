@@ -1,0 +1,9 @@
+cool-1 13:26:24 waited=30s load=2.94 8.52 8.46 ac=1 profile=balanced mhz=2421
+cool-1 exit=0 13:27:08 load=9.62 9.68 8.87 ac=1 profile=balanced mhz=3200
+cool-2 13:28:53 waited=105s load=2.85 7.28 8.08 ac=1 profile=balanced mhz=3147
+cool-2 exit=0 13:29:38 load=10.34 8.76 8.56 ac=1 profile=balanced mhz=2800
+cool-3 13:31:39 waited=120s load=2.85 6.47 7.74 ac=1 profile=balanced mhz=3205
+cool-3 exit=0 13:32:24 load=11.44 8.38 8.33 ac=1 profile=balanced mhz=3200
+cool-4 13:34:35 waited=131s load=2.95 6.04 7.47 ac=1 profile=balanced mhz=2816
+cool-4 exit=0 13:35:19 load=10.16 7.71 7.98 ac=1 profile=balanced mhz=3218
+DONE

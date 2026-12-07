@@ -1,0 +1,12 @@
+baseline: 61 test, 0 fail sẵn: []
+R01 KILLED (1 test) worker không khóa hàng tóm tắt (bỏ việc 1 của #100)
+R02 SURVIVED (0 test) không nạp lại tóm tắt khi khóa (bỏ populate_existing của việc 1)
+R03 KILLED (3 test) worker đổi content mà không tăng version (bỏ việc 1)
+R04 KILLED (1 test) tăng version cả khi nội dung AI không đổi
+R05 KILLED (3 test) xóa cả công việc AI người dùng đã sửa (bỏ điều kiện version)
+R06 KILLED (1 test) xóa cả công việc người dùng tạo (bỏ điều kiện source)
+R07 KILLED (2 test) đưa bước xóa về cách cũ: chọn id rồi xóa theo id (bỏ việc 2 của #100)
+R08 KILLED (1 test) log runbook luôn báo không giữ bản sửa (việc 9)
+R09 KILLED (1 test) log runbook luôn báo nội dung đổi (việc 9)
+wall 1099.37 s
+start 2026-12-07T05:40:44Z end 2026-12-07T05:59:04Z exit 0

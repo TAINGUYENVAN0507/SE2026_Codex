@@ -1,0 +1,6 @@
+{"pid": 415567, "event": "api_worker_ready"}
+{"pid": 415567, "event": "meeting_lock_sql", "elapsed_ms": 78.84420899790712}
+{"pid": 415567, "event": "meeting_lock_sql", "elapsed_ms": 100.00158000184456}
+{"pid": 415567, "event": "meeting_lock_sql", "elapsed_ms": 196.39006799843628}
+{"pid": 415567, "event": "meeting_lock_sql", "elapsed_ms": 316.6207469985238}
+{"pid": 415567, "event": "meeting_lock_sql", "elapsed_ms": 526.758656000311}

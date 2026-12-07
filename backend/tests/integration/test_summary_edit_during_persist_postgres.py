@@ -316,3 +316,76 @@ def test_an_edit_committed_before_the_worker_write_is_kept(
         assert item is not None, "Worker đã xóa công việc vừa được sửa từ version 1 lên 2."
         assert item.description == "Bản sửa" and item.version == 2
     assert len(db_session.scalars(select(EditEvent)).all()) == 1
+
+
+def test_the_worker_delete_waits_for_an_uncommitted_edit_and_then_keeps_it(
+    db_session: Session, tmp_path: Path, summary_case
+) -> None:
+    """Bản sửa công việc đang giữ khóa hàng khi worker xóa: worker đợi rồi bỏ qua hàng đó.
+
+    C, 2026-12-07, sau #100. Test của B dừng worker trước câu DELETE nên bản sửa đã commit
+    khi DELETE chạy. Ở đây bản sửa (UPDATE version 1 → 2, như PATCH) chưa commit lúc DELETE
+    chạy, nên DELETE phải đợi khóa. Sau khi bản sửa commit, PostgreSQL kiểm lại điều kiện
+    `version = 1` trên hàng mới (READ COMMITTED) và bỏ qua nó. Cách cũ chọn id trước rồi xóa
+    theo id thì vẫn xóa, vì điều kiện còn lại chỉ là id.
+    """
+    _, meeting_id, rerun_id = summary_case
+    edited_id, untouched_id = str(uuid.uuid4()), str(uuid.uuid4())
+    for item_id in (edited_id, untouched_id):
+        db_session.add(
+            ActionItem(
+                id=item_id,
+                meeting_id=meeting_id,
+                description="AI cũ",
+                source="ai",
+                status="open",
+                version=1,
+                evidence_segment_ids=[],
+                needs_review=False,
+                ai_original={"description": "AI cũ"},
+            )
+        )
+    db_session.commit()
+    engine = db_session.get_bind()
+    artifact = _artifact(tmp_path / "new.json", "AI mới")
+
+    def run_worker() -> None:
+        with Session(engine) as worker:
+            persist_summary(worker, meeting_id, rerun_id, artifact)
+
+    with engine.connect() as edit, ThreadPoolExecutor(1) as pool:
+        edit.execute(
+            text(
+                "UPDATE action_items SET description = 'Bản sửa', version = version + 1 "
+                "WHERE id = :id AND version = 1"
+            ),
+            {"id": edited_id},
+        )
+        future = pool.submit(run_worker)
+        try:
+            deadline = perf_counter() + 3
+            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+                while True:
+                    assert not future.done(), "Worker xong trước khi đợi khóa action item."
+                    waiting = monitor.scalar(
+                        text(
+                            "SELECT count(*) FROM pg_stat_activity "
+                            "WHERE datname = current_database() AND wait_event_type = 'Lock' "
+                            "AND query ILIKE '%action_items%' "
+                            "AND cardinality(pg_blocking_pids(pid)) > 0"
+                        )
+                    )
+                    if waiting:
+                        break
+                    assert perf_counter() < deadline, "Không thấy worker đợi khóa action item."
+                    sleep(0.01)
+            edit.commit()
+        finally:
+            edit.rollback()
+        future.result(timeout=10)
+
+    db_session.expire_all()
+    edited = db_session.get(ActionItem, edited_id)
+    assert edited is not None, "Worker đợi xong rồi vẫn xóa công việc vừa sửa lên version 2."
+    assert edited.description == "Bản sửa" and edited.version == 2
+    assert db_session.get(ActionItem, untouched_id) is None, "Công việc AI chưa sửa phải bị thay."
