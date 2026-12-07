@@ -405,6 +405,10 @@ export interface paths {
     /**
      * Lấy trạng thái tiến trình xử lý
      * @description Trả về trạng thái tiến trình job từ cơ sở dữ liệu.
+     *
+     *     Nếu hết hạn chờ khóa khi lưu tóm tắt, job có `error.code=SUMMARY_LOCK_TIMEOUT`
+     *     và `error.stage=summarize`. Trong trạng thái `retry_scheduled`, `next_run_at`
+     *     cho biết lúc worker có thể thử lưu lại. Khi đã hết số lượt, job chuyển `failed`.
      */
     get: operations['get_job_api_v1_jobs__job_id__get']
     put?: never
