@@ -72,6 +72,34 @@ phủ nội dung đổi/không đổi/disabled/đã sửa; [test runbook](../../
 đối chiếu nội dung, phiên bản, JSON event và audit. Log đỏ/xanh ở
 [bằng chứng ngày 12-04](../backend/measurements-2026-12-04/README.md).
 
+## Bổ sung ngày 2026-12-07 về giới hạn chờ khóa của worker
+
+Một phiên PostgreSQL giữ khóa hàng tóm tắt hoặc công việc có thể chặn worker
+ngay sau khi pipeline đã tạo artifact. Worker dùng `DB_LOCK_TIMEOUT_MS`
+(mặc định 5000 ms) cho mỗi lần chờ khóa trong transaction ghi tóm tắt. Với
+SQLSTATE `55P03`, worker rollback kết quả ghi dở và dùng lịch backoff của job.
+Lượt tiếp theo đọc lại checkpoint của cùng job rồi gọi persist. Nếu đã hết lượt,
+worker lưu lỗi của stage `summarize`. Các lỗi SQL khác tiếp tục theo luồng lỗi sẵn có.
+
+Thứ tự khóa các hàng người dùng có thể sửa là `summaries` trước, sau đó đến
+`action_items` ở câu DELETE có điều kiện. `PUT /summary` chỉ cập nhật hàng
+tóm tắt, còn `PATCH /action-items/{id}` chỉ cập nhật công việc của mình.
+Cả hai ghi audit trong cùng transaction. Khi PostgreSQL kiểm khóa ngoại trên
+hàng cuộc họp, hai transaction dùng chế độ khóa tương thích.
+Không request nào giữ một hàng công việc rồi chờ hàng tóm
+tắt, nên các đường ghi này không tạo ra vòng chờ ngược. PostgreSQL vẫn kiểm
+lại `version = 1` nếu DELETE phải đợi bản sửa công việc commit.
+
+`GET /api/v1/jobs/{job_id}` dùng `error.code=SUMMARY_LOCK_TIMEOUT` trên trường
+`error.code` vốn có kiểu chuỗi. `status`, `error.stage` và `next_run_at`
+đã đủ để client theo dõi lượt thử lại. Cập nhật mô tả OpenAPI, giữ nguyên các
+trường và kiểu dữ liệu của `JobOut`.
+
+[Test hết hạn và thử lại](../../backend/tests/integration/test_worker_summary_lock_timeout_postgres.py)
+giữ khóa trên cả hai loại hàng và kiểm rollback, checkpoint.
+[Test 20 lượt sửa song song](../../backend/tests/integration/test_summary_and_task_edit_burst_postgres.py)
+đối chiếu từng lần lưu thành công với audit và trạng thái cuối.
+
 ## Hệ quả sau bổ sung
 
 - UI có thể tiếp tục hiển thị kết quả đã có trong lúc chạy lại, đồng thời biết summary đang chờ.
