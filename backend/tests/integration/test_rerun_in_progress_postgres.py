@@ -36,6 +36,8 @@ from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
 from app.worker.runner import run_worker_once
 
+pytestmark = pytest.mark.pg_concurrent
+
 
 @pytest.fixture
 def storage(tmp_path: Path) -> LocalStorage:

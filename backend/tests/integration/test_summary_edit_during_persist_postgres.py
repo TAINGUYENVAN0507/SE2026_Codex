@@ -36,6 +36,8 @@ from app.db.session import get_db
 from app.main import create_app
 from app.worker.persister import persist_summary
 
+pytestmark = pytest.mark.pg_concurrent
+
 
 def _artifact(path: Path, overview: str) -> Path:
     path.write_text(

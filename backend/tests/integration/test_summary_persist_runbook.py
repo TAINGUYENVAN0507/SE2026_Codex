@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from time import perf_counter
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -20,6 +21,8 @@ from tests.integration.test_summary_edit_during_persist_postgres import (
     _artifact,
     summary_case,  # noqa: F401
 )
+
+pytestmark = pytest.mark.pg_concurrent
 
 
 def test_runbook_verifies_summary_content_version_event_and_audit(

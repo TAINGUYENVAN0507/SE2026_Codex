@@ -1,0 +1,44 @@
+{
+  "tests": [
+    "tests/integration/test_meeting_lock_runbook.py",
+    "tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait"
+  ],
+  "deadline_sec": 90,
+  "mutants": [
+    {
+      "id": "Q02",
+      "what": "không đặt lock_timeout, chờ khóa vô hạn (bỏ việc 3)",
+      "status": "KILLED",
+      "killed_by": [
+        "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]"
+      ],
+      "sha256_restored": "7e3714c7ca69c4ff09c3d4bb6187011e4e06b03f9cf5ff3efff8f663e7906b4a",
+      "exit_code": 1,
+      "elapsed_sec": 23.102,
+      "results": {
+        "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery": "failed",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]": "failed",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]": "failed",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]": "failed",
+        "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]": "failed"
+      },
+      "log": "reverse-Q02.log"
+    }
+  ],
+  "baseline": {
+    "exit_code": 0,
+    "elapsed_sec": 14.015,
+    "results": {
+      "tests.integration.test_meeting_lock_runbook::test_runbook_finds_the_blocker_and_confirms_timeout_recovery": "passed",
+      "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]": "passed",
+      "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]": "passed",
+      "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]": "passed",
+      "tests.integration.test_rerun_in_progress_postgres::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]": "passed"
+    },
+    "log": "reverse-baseline.log"
+  }
+}
