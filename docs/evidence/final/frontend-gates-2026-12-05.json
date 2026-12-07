@@ -1,0 +1,247 @@
+{
+  "assignment_date": "2026-12-04",
+  "performed_date": "2026-12-05",
+  "base_main": "e0fee973952040635ac497b4f188f64c94a68ef3",
+  "head_before_documentation": "2d93232cccb27dd2543b913f270c9c9047cd7ae2",
+  "implementation_commits": [
+    "9851bbde0d7428e1b7b1a80c66ddffae06876d6e",
+    "0eb128dcb2d9196a433f440d5186e6fd463b4ce1",
+    "58b95602a4e7766644f232f6a510ab7b3f79dc6b",
+    "884ba3505c6429491dd1f1a6af16eceb81dcf0f5",
+    "de4971a84b90e4acf1d74a85e0b1879f305d6f30",
+    "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+    "94c3fb9c71e9961a79e136307644e4911a03d397",
+    "e0af12a5eeb9e6fe425536ccd02d9a694a1cb10e",
+    "2d93232cccb27dd2543b913f270c9c9047cd7ae2"
+  ],
+  "checks": [
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 18.41,
+      "finished_at_utc": "2026-12-05T04:36:00.540738+00:00"
+    },
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 4.12,
+      "finished_at_utc": "2026-12-05T04:43:48.823536+00:00"
+    },
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 22.54,
+      "finished_at_utc": "2026-12-05T04:33:16.026537+00:00"
+    },
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 24.89,
+      "finished_at_utc": "2026-12-05T04:33:41.613051+00:00"
+    },
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 14.48,
+      "finished_at_utc": "2026-12-05T04:36:35.069069+00:00"
+    },
+    {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 98.17,
+      "finished_at_utc": "2026-12-05T04:37:21.322743+00:00"
+    }
+  ],
+  "tests": {
+    "passed": 423,
+    "files": 70,
+    "failed": 0,
+    "skipped": 0,
+    "note": "npm run test:coverage runs the full suite and measures coverage in the same command."
+  },
+  "coverage": {
+    "assignment_date": "2026-12-04",
+    "performed_date": "2026-12-05",
+    "measured": {
+      "lines": {
+        "total": 1605,
+        "covered": 1438,
+        "skipped": 0,
+        "pct": 89.59
+      },
+      "statements": {
+        "total": 1779,
+        "covered": 1556,
+        "skipped": 0,
+        "pct": 87.46
+      },
+      "functions": {
+        "total": 542,
+        "covered": 456,
+        "skipped": 0,
+        "pct": 84.13
+      },
+      "branches": {
+        "total": 1738,
+        "covered": 1481,
+        "skipped": 0,
+        "pct": 85.21
+      },
+      "branchesTrue": {
+        "total": 0,
+        "covered": 0,
+        "skipped": 0,
+        "pct": 100
+      }
+    },
+    "previous_thresholds": {
+      "lines": 88,
+      "branches": 84
+    },
+    "new_thresholds": {
+      "lines": 88,
+      "branches": 84
+    },
+    "formula": "max(previous, floor(measured percentage - 1))",
+    "measurement": {
+      "head": "6950fbba507b0613225a24a3fdcf7ecd32a84376",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 98.17,
+      "finished_at_utc": "2026-12-05T04:37:21.322743+00:00"
+    },
+    "tests": {
+      "passed": 423,
+      "files": 70,
+      "failed": 0,
+      "skipped": 0
+    },
+    "source_note": "Working tree contains tasks 1–7 before their final packaging commits; final gates record exact source hashes. Includes/excludes unchanged."
+  },
+  "source_hash_sha256_normalized_lf": {
+    "frontend/e2e/flows/meeting-list-rerun.spec.ts": "6db408e478ed74cf3973bc4de757547a0c69953d61b2205b856b390cee50a209",
+    "frontend/e2e/flows/rerun-states-accessibility.spec.ts": "25bb75751de390bffda73daff16234952cb89c14f24e1be5a31b3bcfb97b59f7",
+    "frontend/e2e/flows/summary-edit-rerun.spec.ts": "7cde3edc0f2a3c256bd38c599f831d977855f3a4d6f47e884cb8c91a0f82c4e7",
+    "frontend/playwright.config.ts": "f672d8d462a1dc2cdf83e798c98b242b33afcf29848de9c97fb36b7faf7c5337",
+    "frontend/src/components/LoadingSkeleton.test.tsx": "4171444bd50905fd4fa1028110b96e6a14145e5fea0173c6c9b438ec38c6949c",
+    "frontend/src/components/LoadingSkeleton.tsx": "a59a2df61dea394fa6e43179f43ad54fd7ea215f3787bbbbf7ad1722e66bcc78",
+    "frontend/src/features/meetings/ListAnnouncements.test.tsx": "b6c2345e67d24bc61062273916c9a95eedf72f11c5b214d9dba199bd88c5d69a",
+    "frontend/src/features/meetings/MeetingListRerun.test.tsx": "0972b7d6089033bed4ca9728d8f241d7cf68db692cac4de46407ff1d7842c9a1",
+    "frontend/src/features/meetings/RemoteSummary.tsx": "ded4d6fe7d9823e476504d93b85c6aa7589e2a46ac2a88df96dd5689665d04b5",
+    "frontend/src/features/meetings/RemoteTasks.tsx": "3368c00f1149b70b0d78287cf0e3256f528710216035deb84cf0e5a0396a4427",
+    "frontend/src/features/meetings/ReplacedTasks.test.tsx": "bf3627e1b3c23c56e1044f3d2357867c59f9d8da5a1e0d744e7a2290e6f8cd55",
+    "frontend/src/features/meetings/SummaryRerunConflict.test.tsx": "ecfc16706b16958754abbaabf14d1ac493876168fb3b0443dc1049ac0e30b081",
+    "frontend/src/features/meetings/useListAnnouncement.ts": "61381629ce332ab210c384927218fe9bed2cec6a27d9e7e5b28e7e8d68c637a3",
+    "frontend/src/pages/MeetingListPage.tsx": "bf7de98c1b9363571fe71533d404e79eea1856881ea34643fdc3e91fe6ef1962"
+  },
+  "api_type_drift": false,
+  "e2e": {
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "repeat_each": 10,
+    "duration_ms": 619153.406,
+    "evidence": "frontend-list-summary-repeat-2026-12-05.json"
+  },
+  "axe": {
+    "evidence": "frontend-rerun-conflicts-accessibility-2026-12-05.json",
+    "synthetic_responses": true,
+    "serious_critical": 0,
+    "physical_screen_reader_tested": false
+  },
+  "review": {
+    "pr": 100,
+    "head": "11d3400647fe53886d2904b6e8d36d622fb6da33",
+    "url": "https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/100#pullrequestreview-6200473405",
+    "passed_independent_tests": 86,
+    "within_18_hours": false
+  },
+  "earlier_failures": {
+    "list_live_region_baseline": {
+      "failed": 2,
+      "cause": "20 status regions instead of one"
+    },
+    "row_name": {
+      "failed": 6,
+      "cause": "aria-describedby duplicates static status"
+    },
+    "summary_conflict": {
+      "failed": 1,
+      "cause": "old dialog only reloads the page"
+    },
+    "replaced_tasks": {
+      "failed": 2,
+      "cause": "no scoped reload action"
+    },
+    "same_meeting_second_rerun": {
+      "failed": 1,
+      "cause": "old completion text was not cleared for a later rerun"
+    },
+    "development": "Initial cached-query notification timing/import, a focus selector expecting spaces, unused imports and a transitive helper type export were corrected. Old loading/search tests were aligned with a single region, retaining skeleton/visible-page-loading assertions. Earlier full-suite failures retained outside repo.",
+    "e2e_preliminary": [
+      "First command stopped before tests because tsc caught the helper type import.",
+      "Next command kept the summary edit but mobile check had not selected Summary tab; fixed the test action."
+    ],
+    "repeat": "No failure in the final 20-run repeat command; no test retries."
+  },
+  "scope_notes": [
+    "Frontend, docs and member A assignment only; backend/contract source unchanged.",
+    "Real API tests use main backend and fake worker; saved-before-rerun is not proof for concurrent edit races.",
+    "PR100 was independently checked on an isolated snapshot; not merged into vantuong.",
+    "Coverage uses the final product source; packaging commits and docs follow later. Source hashes identify the exact final code.",
+    "Local only; no push, new PR or merge for this batch."
+  ],
+  "cleanup": {
+    "repeat_storage_removed": true,
+    "repeat_container_removed": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "appdata_directory_names_unchanged": true,
+    "full_file_hash_comparison": false
+  }
+}

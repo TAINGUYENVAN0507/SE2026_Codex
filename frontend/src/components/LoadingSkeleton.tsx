@@ -1,16 +1,18 @@
 export function LoadingSkeleton({
   label,
   kind = 'transcript',
+  announce = true,
 }: {
+  announce?: boolean
   label: string
   kind?: 'list' | 'transcript' | 'summary'
 }) {
   return (
     <div
       className={`loading-skeleton loading-${kind}`}
-      role="status"
+      role={announce ? 'status' : undefined}
       aria-busy="true"
-      aria-label={label}
+      aria-label={announce ? label : undefined}
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">
