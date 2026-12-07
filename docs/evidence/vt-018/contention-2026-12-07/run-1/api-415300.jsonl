@@ -1,0 +1,9 @@
+{"pid": 415300, "event": "api_worker_ready"}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 326.56427699839696}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 368.76858200048446}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 390.5614360010077}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 535.0165519994334}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 578.7876840004174}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 610.8923479987425}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 631.0015869967174}
+{"pid": 415300, "event": "meeting_lock_sql", "elapsed_ms": 652.875267998752}

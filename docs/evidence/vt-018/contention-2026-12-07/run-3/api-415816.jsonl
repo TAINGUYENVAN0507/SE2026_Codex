@@ -1,0 +1,2 @@
+{"pid": 415816, "event": "api_worker_ready"}
+{"pid": 415816, "event": "meeting_lock_sql", "elapsed_ms": 0.9381700001540594}
