@@ -23,9 +23,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 QUERY = """
-query($owner: String!, $name: String!) {
+query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(first: 100, orderBy: {field: CREATED_AT, direction: ASC}) {
+    pullRequests(first: 100, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
       nodes {
         number title state isDraft createdAt mergedAt closedAt
         author { login }
@@ -52,24 +53,21 @@ def hours(a: datetime, b: datetime) -> float:
 
 
 def fetch(repo: str) -> list[dict]:
+    """Đọc mọi PR, 100 PR mỗi trang (GraphQL trả tối đa 100 node một lần)."""
     owner, name = repo.split("/")
-    out = subprocess.run(
-        [
-            "gh",
-            "api",
-            "graphql",
-            "-f",
-            f"query={QUERY}",
-            "-F",
-            f"owner={owner}",
-            "-F",
-            f"name={name}",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    return json.loads(out)["data"]["repository"]["pullRequests"]["nodes"]
+    nodes: list[dict] = []
+    after: str | None = None
+    while True:
+        args = ["gh", "api", "graphql", "-f", f"query={QUERY}"]
+        args += ["-F", f"owner={owner}", "-F", f"name={name}"]
+        if after:
+            args += ["-F", f"after={after}"]
+        out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
+        page = json.loads(out)["data"]["repository"]["pullRequests"]
+        nodes += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return nodes
+        after = page["pageInfo"]["endCursor"]
 
 
 def first_response(pr: dict) -> tuple[datetime, str, str] | None:
