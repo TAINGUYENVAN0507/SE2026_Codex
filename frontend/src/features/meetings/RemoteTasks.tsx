@@ -16,6 +16,35 @@ import {
 } from './limits'
 import { EvidenceLinks } from './EvidenceLinks'
 
+type TaskSnapshot = Pick<
+  ActionItemData,
+  'id' | 'version' | 'description' | 'assignee_name' | 'due_date'
+>
+
+function conflictSnapshot(cause: ApiError): TaskSnapshot | null {
+  const details = cause.details
+  const value = details && !Array.isArray(details) ? details.current : null
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const item = value as Record<string, unknown>
+  if (
+    typeof item.id !== 'string' ||
+    typeof item.version !== 'number' ||
+    !Number.isInteger(item.version) ||
+    item.version < 1 ||
+    typeof item.description !== 'string' ||
+    !(item.assignee_name === null || typeof item.assignee_name === 'string') ||
+    !(item.due_date === null || typeof item.due_date === 'string')
+  )
+    return null
+  return {
+    id: item.id,
+    version: item.version,
+    description: item.description,
+    assignee_name: item.assignee_name,
+    due_date: item.due_date,
+  }
+}
+
 interface Draft {
   description: string
   assigneeName: string
@@ -47,7 +76,7 @@ export function RemoteTasks({
   })
   const [editing, setEditing] = useState<string | null>(null)
   const [editingItem, setEditingItem] = useState<ActionItemData | null>(null)
-  const [resumeItem, setResumeItem] = useState<ActionItemData | null>(null)
+  const [resumeItem, setResumeItem] = useState<TaskSnapshot | null>(null)
   const [recoverable, setRecoverable] = useState(false)
   const [reloading, setReloading] = useState(false)
   const [reloadError, setReloadError] = useState('')
@@ -70,6 +99,8 @@ export function RemoteTasks({
 
   function showError(cause: unknown) {
     if (cause instanceof ApiError && cause.code === 'VERSION_CONFLICT') {
+      const current = conflictSnapshot(cause)
+      setResumeItem(current?.id === editing ? current : null)
       setRecoverable(true)
       setConflict(true)
     } else if (cause instanceof ApiError && cause.status === 404) {
@@ -105,6 +136,54 @@ export function RemoteTasks({
     } finally {
       setReloading(false)
     }
+  }
+
+  function currentPreview() {
+    if (!resumeItem || resumeItem.id !== editing) return null
+    return (
+      <section className="note-section" aria-label="Bản công việc hiện tại">
+        <h3>Đối chiếu trước khi tiếp tục</h3>
+        <p>
+          Phiên bản {resumeItem.version}. Chỉ xác nhận khi bạn muốn tiếp tục
+          dùng bản nháp.
+        </p>
+        <h4>Bản hiện tại</h4>
+        <p>{resumeItem.description}</p>
+        <dl>
+          <dt>Người phụ trách</dt>
+          <dd>{resumeItem.assignee_name || 'Chưa giao'}</dd>
+          <dt>Hạn</dt>
+          <dd>
+            {resumeItem.due_date
+              ? formatDate(resumeItem.due_date)
+              : 'Chưa có hạn'}
+          </dd>
+        </dl>
+        <h4>Bản nháp của bạn</h4>
+        <p>{draft.description}</p>
+        <dl>
+          <dt>Người phụ trách</dt>
+          <dd>{draft.assigneeName || 'Chưa giao'}</dd>
+          <dt>Hạn</dt>
+          <dd>{draft.dueDate ? formatDate(draft.dueDate) : 'Chưa có hạn'}</dd>
+        </dl>
+        <p>Xác nhận giữ nguyên nháp; vẫn cần bấm Lưu công việc riêng để gửi.</p>
+        <button
+          onClick={() => {
+            setEditingItem((previous) =>
+              previous?.id === resumeItem.id
+                ? { ...previous, ...resumeItem }
+                : previous,
+            )
+            setResumeItem(null)
+            setConflict(false)
+            setRecoverable(false)
+          }}
+        >
+          Tiếp tục với bản nháp
+        </button>
+      </section>
+    )
   }
 
   function reloadButton() {
@@ -287,30 +366,13 @@ export function RemoteTasks({
           onClose={() => setConflict(false)}
         >
           <p>Công việc đã thay đổi ở nơi khác. Bản nháp vẫn được giữ.</p>
+          {currentPreview()}
           {reloadButton()}
           {reloadError && <p role="alert">{reloadError}</p>}
           <button onClick={() => setConflict(false)}>Để sau</button>
         </Dialog>
       )}
-      {resumeItem && editing === resumeItem.id && !conflict && (
-        <section className="note-section" aria-label="Bản công việc hiện tại">
-          <h3>Đối chiếu trước khi tiếp tục</h3>
-          <p>{resumeItem.description}</p>
-          <p>
-            Phiên bản {resumeItem.version}. Bản nháp vẫn giữ phiên bản cũ cho
-            đến khi bạn xác nhận.
-          </p>
-          <button
-            onClick={() => {
-              setEditingItem(resumeItem)
-              setResumeItem(null)
-              setRecoverable(false)
-            }}
-          >
-            Tiếp tục với bản nháp
-          </button>
-        </section>
-      )}
+      {!conflict && currentPreview()}
       <div className="tasks">
         {items.map((item) => (
           <div
