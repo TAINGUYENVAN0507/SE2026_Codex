@@ -1,0 +1,68 @@
+{
+  "_note": "Mutant gỡ ngược từng bản sửa của #100 (B, 2026-12-04), C đặt trước khi chạy ngày 2026-12-07. Mỗi mutant đưa một chỗ về hành vi trước #100 hoặc bỏ một điều kiện B thêm. `old` xuất hiện đúng 1 lần.",
+  "mutants": [
+    {
+      "id": "R01",
+      "file": "app/worker/persister.py",
+      "old": "        .where(Summary.meeting_id == meeting_id)\n        .with_for_update()\n",
+      "new": "        .where(Summary.meeting_id == meeting_id)\n",
+      "what": "worker không khóa hàng tóm tắt (bỏ việc 1 của #100)"
+    },
+    {
+      "id": "R02",
+      "file": "app/worker/persister.py",
+      "old": "        .execution_options(populate_existing=True)\n    ).scalar_one_or_none()\n\n    content_changed",
+      "new": "    ).scalar_one_or_none()\n\n    content_changed",
+      "what": "không nạp lại tóm tắt khi khóa (bỏ populate_existing của việc 1)"
+    },
+    {
+      "id": "R03",
+      "file": "app/worker/persister.py",
+      "old": "            existing_summary.version += 1\n",
+      "new": "",
+      "what": "worker đổi content mà không tăng version (bỏ việc 1)"
+    },
+    {
+      "id": "R04",
+      "file": "app/worker/persister.py",
+      "old": "if not user_has_edited and existing_summary.content != content_dict:",
+      "new": "if not user_has_edited:",
+      "what": "tăng version cả khi nội dung AI không đổi"
+    },
+    {
+      "id": "R05",
+      "file": "app/worker/persister.py",
+      "old": "            ActionItem.version == 1,\n        )\n    )\n    removed_count",
+      "new": "        )\n    )\n    removed_count",
+      "what": "xóa cả công việc AI người dùng đã sửa (bỏ điều kiện version)"
+    },
+    {
+      "id": "R06",
+      "file": "app/worker/persister.py",
+      "old": "            ActionItem.source == \"ai\",\n            ActionItem.version == 1,",
+      "new": "            ActionItem.version == 1,",
+      "what": "xóa cả công việc người dùng tạo (bỏ điều kiện source)"
+    },
+    {
+      "id": "R07",
+      "file": "app/worker/persister.py",
+      "old": "    removed_items = db.execute(\n        delete(ActionItem).where(\n            ActionItem.meeting_id == meeting_id,\n            ActionItem.source == \"ai\",\n            ActionItem.version == 1,\n        )\n    )\n    removed_count = removed_items.rowcount",
+      "new": "    old_ai_items = (\n        db.execute(\n            select(ActionItem).where(\n                ActionItem.meeting_id == meeting_id,\n                ActionItem.source == \"ai\",\n                ActionItem.version == 1,\n            )\n        )\n        .scalars()\n        .all()\n    )\n    for old_item in old_ai_items:\n        db.delete(old_item)\n    removed_count = len(old_ai_items)",
+      "what": "đưa bước xóa về cách cũ: chọn id rồi xóa theo id (bỏ việc 2 của #100)"
+    },
+    {
+      "id": "R08",
+      "file": "app/worker/persister.py",
+      "old": "\"user_edits_preserved\": user_has_edited,",
+      "new": "\"user_edits_preserved\": False,",
+      "what": "log runbook luôn báo không giữ bản sửa (việc 9)"
+    },
+    {
+      "id": "R09",
+      "file": "app/worker/persister.py",
+      "old": "\"content_changed\": content_changed,",
+      "new": "\"content_changed\": True,",
+      "what": "log runbook luôn báo nội dung đổi (việc 9)"
+    }
+  ]
+}
