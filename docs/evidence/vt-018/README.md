@@ -86,6 +86,27 @@ Cả bộ, không chỉ phần retry:
 | Backend trên PostgreSQL 16 | `uv run pytest --cov=app --cov-branch` (`backend/appdata` tạm cất đi) | 612 passed, 3 xfailed (giao B ngày 12-02) | **90 %** `app/` (3412 dòng, 768 nhánh) |
 | Pipeline unit | `uv run --with pytest-cov pytest tests/unit --cov=meeting_pipeline --cov-branch` (pipeline chưa khai báo `pytest-cov`) | 318 passed | **94 %** (2093 dòng); `stages/preprocess.py` 57 % vì phần gọi ffmpeg thật chỉ chạy ở test model |
 
+### Đo lại trên `main` `13a8c8e` (2026-12-07, sau #100 và #101)
+
+Cả bộ, cùng lệnh như ngày 12-04. Chạy trên `8ae57b2`, tức `main` `13a8c8e` cộng hai test của C (`bea74e5`, `1a6afd6`). Các commit sau đó của C chỉ thêm tài liệu và bằng chứng.
+
+| Bộ test | Kết quả | Cover |
+|---|---|---|
+| Backend trên PostgreSQL 16 (`--cov=app --cov-branch`, worktree sạch) | 654 passed, 0 skipped, 0 xfailed | **92 %** `app/` (3449 dòng, 766 nhánh) |
+| Frontend (`npm run test:coverage`) | 423 passed + 1 `it.fails` (vòng 409 của công việc, giao A ngày 12-07) / 71 file | dòng **89,59 %**, nhánh **85,21 %**; ngưỡng 88 / 84 |
+| Pipeline | không đổi từ 12-02 (#100, #101 không sửa `pipeline/`) | 94 % |
+
+Các file #100 sửa hoặc liên quan:
+
+| File | 12-04 | 12-07 | Ghi chú |
+|---|---|---|---|
+| `worker/persister.py` | 88 % | 89 % | gỡ ngược 9 chỗ sửa của #100: 8 bị bắt; R02 (`populate_existing`) sống |
+| `api/v1/summary.py` | 91 % | 97 % | |
+| `api/v1/action_items.py` | | 84 % | |
+| `services/action_items.py` | | 94 % | |
+| `services/meetings/locking.py` | 92 % | 92 % | |
+| `services/meetings/upload.py` | 91 % | 91 % | |
+
 ### Đo lại trên `main` `a704f48` (2026-12-04, sau #97 và #98)
 
 Cả bộ, cùng lệnh như ngày 12-03:
