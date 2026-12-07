@@ -16,15 +16,17 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
-from time import sleep
+from time import perf_counter, sleep
 
 import pytest
 from fastapi.testclient import TestClient
 from meeting_pipeline.schemas import SummaryOutput
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.db.models.action_item import ActionItem
+from app.db.models.edit_event import EditEvent
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
@@ -64,16 +66,28 @@ def _job(db: Session, meeting_id: str, status: str) -> Job:
     return job
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "C review #97 ngày 2026-12-04: persist_summary đọc rồi ghi summaries.content không khóa "
-        "và không kiểm version; bản sửa commit xen giữa bị ghi đè. Giao B."
-    ),
-)
-def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
-    db_session: Session, tmp_path: Path
-) -> None:
+def _wait_for_summary_lock(db: Session, future) -> None:
+    """Quan sát request thật sự chờ khóa, không đoán thứ tự bằng sleep cố định."""
+    deadline = perf_counter() + 3
+    with db.get_bind().connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+        while perf_counter() < deadline:
+            assert not future.done(), "Request sửa kết thúc trước khi đợi khóa summary."
+            waiting = monitor.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type = 'Lock' AND query ILIKE '%summaries%' "
+                    "AND cardinality(pg_blocking_pids(pid)) > 0"
+                )
+            )
+            if waiting:
+                return
+            sleep(0.01)
+    raise AssertionError("Không quan sát được request đợi khóa summary.")
+
+
+@pytest.fixture
+def summary_case(db_session: Session, tmp_path: Path):
+    """Dữ liệu tổng hợp và job mới, dùng chung cho hai thứ tự tranh chấp."""
     user = User(
         id=str(uuid.uuid4()),
         email=f"summary-race-{uuid.uuid4().hex[:8]}@example.com",
@@ -121,6 +135,14 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     persist_summary(db_session, meeting.id, first.id, _artifact(tmp_path / "s1.json", "AI cũ"))
     db_session.commit()
     rerun = _job(db_session, meeting.id, "running")
+    return user, meeting.id, rerun.id
+
+
+def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
+    db_session: Session, tmp_path: Path, summary_case
+) -> None:
+    """Worker giữ khóa trước: bản sửa cũ nhận 409 rồi lưu lại bằng phiên bản mới."""
+    user, meeting_id, rerun_id = summary_case
 
     engine = db_session.get_bind()
     app = create_app()
@@ -153,10 +175,10 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     artifact = _artifact(tmp_path / "s2.json", "AI mới")
 
     def run_worker() -> None:
-        persist_summary(worker, meeting.id, rerun.id, artifact)
+        persist_summary(worker, meeting_id, rerun_id, artifact)
         worker.commit()
 
-    base = f"/api/v1/meetings/{meeting.id}/summary"
+    base = f"/api/v1/meetings/{meeting_id}/summary"
     with ThreadPoolExecutor(max_workers=2) as pool:
         try:
             future = pool.submit(run_worker)
@@ -171,10 +193,21 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
                     "version": stored["version"],
                 },
             )
-            sleep(0.3)
+            _wait_for_summary_lock(db_session, put_future)
             allow_worker.set()
             future.result(timeout=10)
             edited = put_future.result(timeout=10)
+            assert edited.status_code == 409, edited.text[:300]
+            assert edited.json()["error"]["code"] == "VERSION_CONFLICT"
+            assert edited.json()["error"]["details"]["current"]["version"] == 2
+            assert client.get(base).json()["content"]["overview"] == "AI mới"
+            edited = client.put(
+                base,
+                json={
+                    "content": {**stored["content"], "overview": "Người dùng đã sửa"},
+                    "version": 2,
+                },
+            )
         finally:
             allow_worker.set()
             worker.close()
@@ -184,9 +217,102 @@ def test_a_summary_edit_saved_while_the_worker_writes_a_new_summary_is_kept(
     assert edited.status_code == 200, edited.text[:300]
     db_session.expire_all()
     summary = db_session.execute(
-        select(Summary).where(Summary.meeting_id == meeting.id)
+        select(Summary).where(Summary.meeting_id == meeting_id)
     ).scalar_one()
     assert summary.ai_content["overview"] == "AI mới"
     assert summary.content["overview"] == "Người dùng đã sửa", (
         f"Bản sửa bị ghi đè; version={summary.version}, content={summary.content['overview']!r}"
     )
+    assert summary.version == 3
+    assert len(db_session.scalars(select(EditEvent)).all()) == 1
+
+
+@pytest.mark.parametrize("entity", ["summary", "action-item"])
+def test_an_edit_committed_before_the_worker_write_is_kept(
+    db_session: Session, tmp_path: Path, summary_case, entity: str
+) -> None:
+    """Ép bản sửa commit sau khi worker chọn dữ liệu nhưng trước khi ghi/xóa."""
+    user, meeting_id, rerun_id = summary_case
+    item_id = str(uuid.uuid4())
+    if entity == "action-item":
+        db_session.add(
+            ActionItem(
+                id=item_id,
+                meeting_id=meeting_id,
+                description="AI cũ",
+                source="ai",
+                status="open",
+                version=1,
+                evidence_segment_ids=[],
+                needs_review=False,
+                ai_original={"description": "AI cũ"},
+            )
+        )
+        db_session.commit()
+    app = create_app()
+    engine = db_session.get_bind()
+
+    def independent_session():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = independent_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    selected, allow_write = Event(), Event()
+    table = "summaries" if entity == "summary" else "action_items"
+    artifact = _artifact(tmp_path / "new.json", "AI mới")
+
+    def run_worker():
+        with Session(engine) as worker:
+            execute = worker.execute
+
+            def pause(statement, *args, **kwargs):
+                # Khóa tóm tắt phải được lấy sau bản sửa; action item cần tái hiện
+                # đúng lỗi chọn version=1 rồi xóa theo id trong code cũ.
+                target = f"FROM {table}" in str(statement) and not selected.is_set()
+                before_write = entity == "summary" or getattr(statement, "is_delete", False)
+                if target and before_write:
+                    selected.set()
+                    assert allow_write.wait(timeout=5)
+                result = execute(statement, *args, **kwargs)
+                if target and not before_write:
+                    selected.set()
+                    assert allow_write.wait(timeout=5)
+                return result
+
+            worker.execute = pause
+            persist_summary(worker, meeting_id, rerun_id, artifact)
+
+    with TestClient(app, raise_server_exceptions=False) as client, ThreadPoolExecutor(1) as pool:
+        future = pool.submit(run_worker)
+        try:
+            assert selected.wait(timeout=5)
+            base = f"/api/v1/meetings/{meeting_id}"
+            if entity == "summary":
+                response = client.put(
+                    f"{base}/summary",
+                    json={
+                        "content": {"overview": "Bản sửa", "key_points": [], "decisions": []},
+                        "version": 1,
+                    },
+                )
+            else:
+                response = client.patch(
+                    f"{base}/action-items/{item_id}",
+                    json={"description": "Bản sửa", "version": 1},
+                )
+            assert response.status_code == 200, response.text
+        finally:
+            allow_write.set()
+        future.result(timeout=10)
+    db_session.expire_all()
+    if entity == "summary":
+        summary = db_session.scalar(select(Summary).where(Summary.meeting_id == meeting_id))
+        assert summary.content["overview"] == "Bản sửa"
+        assert summary.ai_content["overview"] == "AI mới"
+        assert summary.version == 2
+    else:
+        item = db_session.get(ActionItem, item_id)
+        assert item is not None, "Worker đã xóa công việc vừa được sửa từ version 1 lên 2."
+        assert item.description == "Bản sửa" and item.version == 2
+    assert len(db_session.scalars(select(EditEvent)).all()) == 1

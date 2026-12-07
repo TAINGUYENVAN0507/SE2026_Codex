@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="70" time="46.825" timestamp="2026-12-04T11:30:17.387594+07:00"><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_summary_retry_on_a_partial_meeting_stays_pending_until_the_job_ends" time="1.480" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_runbook_rerun_steps_on_postgres[summary_pending]" time="4.111" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_runbook_rerun_steps_on_postgres[transcript_edit]" time="4.167" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_an_edit_while_a_transcript_rerun_is_queued_is_refused[segment-text]" time="4.058" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_an_edit_while_a_transcript_rerun_is_queued_is_refused[speaker-name]" time="4.144" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[segment]" time="0.808" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock[speaker]" time="0.761" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_summary_rerun_does_not_block_transcript_edit" time="0.664" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[None]" time="4.036" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_full_rerun_of_a_partial_meeting_keeps_the_summary_pending[asr]" time="4.222" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed" time="0.882"><failure message="AssertionError: Request kết thúc trước khi đợi khóa hàng cuộc họp.">db_session = &lt;sqlalchemy.orm.session.Session object at 0x000001EEEF7E7BF0&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x000001EEEF804D40&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001EEEF8040B0&gt;
+
+    def test_a_keyed_rerun_keeps_the_meeting_lock_until_its_job_is_committed(
+        db_session: Session, storage: LocalStorage, monkeypatch
+    ) -&gt; None:
+        """Chạy lại có Idempotency-Key đi trước: bản sửa phải đợi khóa rồi nhận 409.
+
+        Chiều ngược với `test_transcript_edit_and_rerun_are_serialized_by_the_meeting_lock`:
+        request chạy lại đã qua bước kiểm `HAS_USER_EDITS` nhưng chưa commit job thì dừng lại.
+        Nếu khóa hàng cuộc họp còn giữ, request sửa phải đợi; khi job đã commit, bước kiểm job
+        đang hoạt động của request sửa trả 409 `JOB_ALREADY_ACTIVE`.
+        """
+        user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+        engine = db_session.get_bind()
+
+        def make_isolated_client() -&gt; TestClient:
+            app = create_app()
+
+            def get_independent_session():
+                session = Session(engine)
+                try:
+                    yield session
+                finally:
+                    session.close()
+
+            app.dependency_overrides[get_db] = get_independent_session
+            app.dependency_overrides[get_current_user] = lambda: user
+            app.dependency_overrides[get_storage] = lambda: storage
+            return TestClient(app, raise_server_exceptions=False)
+
+        rerun_checked = Event()
+        allow_rerun_commit = Event()
+        from app.api.v1 import jobs as job_routes
+
+        retention_check = job_routes.is_audio_retention_expired
+
+        def pause_after_edit_check(*args, **kwargs):
+            # Được gọi sau bước kiểm HAS_USER_EDITS và trước khi tạo job.
+            result = retention_check(*args, **kwargs)
+            rerun_checked.set()
+            if not allow_rerun_commit.wait(timeout=10):
+                raise TimeoutError("Không nhận được tín hiệu cho phép tạo job.")
+            return result
+
+        monkeypatch.setattr(job_routes, "is_audio_retention_expired", pause_after_edit_check)
+        rerun_client = make_isolated_client()
+        edit_client = make_isolated_client()
+        base = f"/api/v1/meetings/{meeting.id}"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                rerun_future = pool.submit(
+                    rerun_client.post,
+                    f"{base}/jobs",
+                    json={"from_stage": "asr"},
+                    headers={"Idempotency-Key": str(uuid.uuid4())},
+                )
+                assert rerun_checked.wait(timeout=5), "Request chạy lại không tới bước tạo job."
+                edit_future = pool.submit(
+                    edit_client.patch,
+                    f"{base}/segments/{segment.id}",
+                    json={"text": "bản sửa chen vào lúc job sắp tạo", "version": 1},
+                )
+&gt;               _wait_for_meeting_lock(db_session, edit_future)
+
+tests\integration\test_rerun_in_progress_postgres.py:512:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+db = &lt;sqlalchemy.orm.session.Session object at 0x000001EEEF7E7BF0&gt;
+future = &lt;Future at 0x1eeef5c0140 state=finished returned Response&gt;
+
+    def _wait_for_meeting_lock(db: Session, future) -&gt; None:
+        """Chờ PostgreSQL xác nhận request bị chặn, tránh đoán thứ tự bằng sleep cố định."""
+        deadline = perf_counter() + 3
+        with db.get_bind().connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+            while perf_counter() &lt; deadline:
+                if future.done():
+&gt;                   raise AssertionError("Request kết thúc trước khi đợi khóa hàng cuộc họp.")
+E                   AssertionError: Request kết thúc trước khi đợi khóa hàng cuộc họp.
+
+tests\integration\test_rerun_in_progress_postgres.py:51: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment]" time="0.849" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker]" time="0.857" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun]" time="0.870" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun]" time="0.838" /><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_key_is_released_if_relocking_after_idempotency_commit_times_out" time="0.664"><failure message="AssertionError: {&quot;id&quot;:&quot;38ef6106-2e77-4f31-b9c6-e2a4d4eca74a&quot;,&quot;meeting_id&quot;:&quot;757b5136-290a-4f05-91de-e76ca5a7287a&quot;,&quot;status&quot;:&quot;queued&quot;,&quot;stage&quot;:&quot;asr&quot;,&quot;from_stage&quot;:&quot;asr&quot;,&quot;progress&quot;:0.3333333333333333,&quot;stages&quot;:{&quot;asr&quot;:&quot;queued&quot;,&quot;vad&quot;:&quot;succeeded&quot;,&quot;merge&quot;:&quot;queued&quot;,&quot;diarize&quot;:&quot;queued&quot;,&quot;summarize&quot;:&quot;queued&quot;,&quot;preprocess&quot;:&quot;succeeded&quot;},&quot;attempt&quot;:1,&quot;max_attempts&quot;:3,&quot;next_run_at&quot;:null,&quot;error&quot;:null,&quot;created_at&quot;:&quot;2026-12-04T04:30:51.737975Z&quot;,&quot;started_at&quot;:null,&quot;finished_at&quot;:null}&#10;assert 202 == 503&#10; +  where 202 = &lt;Response [202 Accepted]&gt;.status_code">db_session = &lt;sqlalchemy.orm.session.Session object at 0x000001EEEFA57B90&gt;
+storage = &lt;app.services.storage.local.LocalStorage object at 0x000001EEEFAC6960&gt;
+make_client = &lt;function make_client.&lt;locals&gt;._make at 0x000001EEEFAEC720&gt;
+monkeypatch = &lt;_pytest.monkeypatch.MonkeyPatch object at 0x000001EEEFAE8F80&gt;
+
+    def test_key_is_released_if_relocking_after_idempotency_commit_times_out(
+        db_session: Session, storage: LocalStorage, make_client, monkeypatch
+    ) -&gt; None:
+        """Transaction chen giữa hai lần khóa không được để key vĩnh viễn ở processing."""
+        from app.api.v1 import jobs as job_routes
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "100")
+        get_settings.cache_clear()
+        user, meeting, _, _ = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+        meeting_id = meeting.id
+        acquire = job_routes.acquire_meeting_lock
+        calls = 0
+        key = str(uuid.uuid4())
+        try:
+            with Session(db_session.get_bind()) as blocker, make_client(user) as client:
+
+                def lock_between_transactions(db, statement):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 2:
+                        blocker.execute(
+                            select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+                        )
+                    return acquire(db, statement)
+
+                monkeypatch.setattr(job_routes, "acquire_meeting_lock", lock_between_transactions)
+                base = f"/api/v1/meetings/{meeting_id}/jobs"
+                response = client.post(
+                    base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
+                )
+&gt;               assert response.status_code == 503, response.text
+E               AssertionError: {"id":"38ef6106-2e77-4f31-b9c6-e2a4d4eca74a","meeting_id":"757b5136-290a-4f05-91de-e76ca5a7287a","status":"queued","stage":"asr","from_stage":"asr","progress":0.3333333333333333,"stages":{"asr":"queued","vad":"succeeded","merge":"queued","diarize":"queued","summarize":"queued","preprocess":"succeeded"},"attempt":1,"max_attempts":3,"next_run_at":null,"error":null,"created_at":"2026-12-04T04:30:51.737975Z","started_at":null,"finished_at":null}
+E               assert 202 == 503
+E                +  where 202 = &lt;Response [202 Accepted]&gt;.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:646: AssertionError</failure></testcase><testcase classname="tests.integration.test_rerun_in_progress_postgres" name="test_relocking_refreshes_a_meeting_loaded_after_the_idempotency_commit" time="0.588" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_and_same_upload_replays_the_first_meeting" time="0.766" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[storage]" time="0.631" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[too-large]" time="0.611" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[probe]" time="0.587" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_upload_failure_cleans_files_and_allows_the_same_key_again[commit]" time="0.616" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_upload_answers_422[other-title]" time="0.574" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_upload_answers_422[other-audio]" time="0.605" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_from_stage_answers_422" time="0.620" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_same_key_with_another_filename_and_no_title_answers_422" time="0.586" /><testcase classname="tests.integration.test_idempotency_payload_postgres" name="test_concurrent_same_key_with_different_titles_returns_201_and_422" time="0.604" /><testcase classname="tests.integration.test_meeting_lock_runbook" name="test_runbook_finds_the_blocker_and_confirms_timeout_recovery" time="1.400" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_success" time="0.223" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_speaker_success" time="0.066" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_both_text_and_speaker" time="0.075" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_no_op_does_not_bump_version" time="0.060" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_version_conflict_409" time="0.056" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_speaker_not_in_meeting_422" time="0.062" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_empty_422" time="0.060" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_text_too_long_422" time="0.052" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_owner_scoping_404" time="0.054" /><testcase classname="tests.api.test_patch_segment" name="test_patch_segment_not_found_404" time="0.057" /><testcase classname="tests.api.test_patch_segment" name="test_atomic_optimistic_locking_two_requests_same_version" time="0.076" /><testcase classname="tests.api.test_patch_segment" name="test_explicit_null_text_is_rejected_without_editing" time="0.063" /><testcase classname="tests.api.test_patch_segment" name="test_segment_can_clear_its_speaker_without_losing_flags" time="0.068" /><testcase classname="tests.api.test_patch_segment" name="test_failed_conditional_segment_update_rolls_back_without_an_audit" time="0.067" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_success" time="0.072" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_no_op_does_not_bump_version" time="0.064" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_duplicate_name_422" time="0.217" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_case_insensitive_same_speaker_is_allowed" time="0.071" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_empty_name_422" time="0.063" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_name_too_long_422" time="0.055" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_version_conflict_409" time="0.063" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_owner_scoping_404" time="0.063" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_patch_speaker_not_found_404" time="0.059" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_failed_conditional_speaker_update_rolls_back_without_an_audit" time="0.074" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_success" time="0.073" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_no_op_does_not_bump_version" time="0.062" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_version_conflict_409" time="0.061" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_owner_scoping_404" time="0.070" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_put_summary_not_found_404" time="0.064" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_atomic_optimistic_locking_speaker_concurrent" time="0.085" /><testcase classname="tests.api.test_patch_speaker_and_summary" name="test_atomic_optimistic_locking_summary_concurrent" time="0.082" /><testcase classname="tests.api.test_upload_idempotency_rt07" name="test_rt07_sequential_repeated_upload_with_same_key" time="0.113" /><testcase classname="tests.api.test_upload_idempotency_rt07" name="test_rt07_concurrent_repeated_upload_with_same_key" time="0.117" /><testcase classname="tests.unit.test_admission_control" name="test_never_more_than_max_inflight_run_at_once_and_all_finish[asyncio]" time="0.261" /><testcase classname="tests.unit.test_admission_control" name="test_waiting_longer_than_queue_timeout_returns_503_with_retry_after[asyncio]" time="0.429" /><testcase classname="tests.unit.test_admission_control" name="test_health_is_not_queued_behind_busy_requests[asyncio]" time="0.311" /><testcase classname="tests.unit.test_admission_control" name="test_zero_disables_the_limit[asyncio]" time="0.093" /><testcase classname="tests.unit.test_admission_control" name="test_rejections_and_inflight_are_exposed_as_metrics[asyncio]" time="0.323" /><testcase classname="tests.unit.test_admission_control" name="test_admission_wait_is_measured_for_admitted_requests[asyncio]" time="0.025" /><testcase classname="tests.unit.test_admission_control" name="test_default_max_inflight_fits_threadpool_and_db_pool" time="0.006" /><testcase classname="tests.unit.test_admission_control" name="test_inflight_above_db_pool_is_rejected_at_startup" time="0.005" /><testcase classname="tests.unit.test_admission_control" name="test_latency_targets_are_bucket_bounds" time="0.027" /></testsuite></testsuites>

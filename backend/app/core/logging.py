@@ -33,6 +33,10 @@ class JSONLogFormatter(logging.Formatter):
         "path",
         "status_code",
         "duration_ms",
+        "summary_version",
+        "content_changed",
+        "user_edits_preserved",
+        "removed_ai_items",
     )
 
     def format(self, record: logging.LogRecord) -> str:

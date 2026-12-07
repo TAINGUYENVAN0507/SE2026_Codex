@@ -361,11 +361,15 @@ def persist_summary(
 
     # Ghi hoặc cập nhật summary của cuộc họp
     existing_summary = db.execute(
-        select(Summary).where(Summary.meeting_id == meeting_id)
+        select(Summary)
+        .where(Summary.meeting_id == meeting_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
+    content_changed = False
+    user_has_edited = False
     if existing_summary is not None:
-        user_has_edited = False
         if existing_summary.content is not None and existing_summary.ai_content is not None:
             user_has_edited = existing_summary.content != existing_summary.ai_content
         elif existing_summary.content is not None and existing_summary.ai_content is None:
@@ -373,11 +377,14 @@ def persist_summary(
 
         existing_summary.status = summary_output.status
         existing_summary.ai_content = content_dict
-        if not user_has_edited:
+        if not user_has_edited and existing_summary.content != content_dict:
             existing_summary.content = content_dict
+            existing_summary.version += 1
+            content_changed = True
         existing_summary.model = summary_output.model
         existing_summary.prompt_version = summary_output.prompt_version
         existing_summary.updated_at = now
+        summary_version = existing_summary.version
     else:
         new_summary = Summary(
             id=str(uuid.uuid4()),
@@ -392,21 +399,18 @@ def persist_summary(
             updated_at=now,
         )
         db.add(new_summary)
+        summary_version = 1
 
-    # Xóa các action item AI cũ chưa bị người dùng chỉnh sửa
-    old_ai_items = (
-        db.execute(
-            select(ActionItem).where(
-                ActionItem.meeting_id == meeting_id,
-                ActionItem.source == "ai",
-                ActionItem.version == 1,
-            )
+    # PostgreSQL kiểm lại điều kiện sau khi đợi bản sửa commit; không xóa theo id
+    # lấy từ một snapshot cũ vì người dùng có thể vừa tăng version lên 2.
+    removed_items = db.execute(
+        delete(ActionItem).where(
+            ActionItem.meeting_id == meeting_id,
+            ActionItem.source == "ai",
+            ActionItem.version == 1,
         )
-        .scalars()
-        .all()
     )
-    for old_item in old_ai_items:
-        db.delete(old_item)
+    removed_count = removed_items.rowcount
 
     # Ghi action items
     for item in summary_output.action_items:
@@ -456,4 +460,17 @@ def persist_summary(
         db.add(action_item)
 
     db.commit()
-    logger.info("Đã persist thành công summary cho meeting %s từ job %s.", meeting_id, job_id)
+    logger.info(
+        "Đã persist thành công summary cho meeting %s từ job %s.",
+        meeting_id,
+        job_id,
+        extra={
+            "event": "summary_persisted",
+            "meeting_id": meeting_id,
+            "job_id": job_id,
+            "summary_version": summary_version,
+            "content_changed": content_changed,
+            "user_edits_preserved": user_has_edited,
+            "removed_ai_items": removed_count,
+        },
+    )

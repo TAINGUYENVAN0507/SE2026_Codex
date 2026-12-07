@@ -655,3 +655,24 @@ def test_key_is_released_if_relocking_after_idempotency_commit_times_out(
             assert retried.status_code == 202, retried.text
     finally:
         get_settings.cache_clear()
+
+
+def test_relocking_refreshes_a_meeting_loaded_after_the_idempotency_commit(
+    db_session: Session, storage: LocalStorage
+) -> None:
+    """Dù expire_on_commit mặc định bật, object có thể đã được đọc lại trước khi khóa."""
+    from app.services.meetings.locking import acquire_meeting_lock
+
+    _, meeting, _, _ = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+    meeting_id = meeting.id
+    db_session.commit()
+    assert meeting.status == "ready"
+    with Session(db_session.get_bind()) as other:
+        changed = other.get(Meeting, meeting_id)
+        changed.status = "partial"
+        other.commit()
+    locked = acquire_meeting_lock(
+        db_session, select(Meeting).where(Meeting.id == meeting_id).with_for_update()
+    )
+    assert locked is meeting
+    assert locked.status == "partial", "Khóa lại phải làm mới object đã có trong identity map."

@@ -1,0 +1,11 @@
+
+> vietnamese-meeting-minutes-frontend@0.0.0 gen:api
+> openapi-typescript ../contracts/openapi.json -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts
+
+✨ openapi-typescript 7.13.0
+🚀 ../contracts/openapi.json → src/api/schema.d.ts [83.1ms]
+src/api/schema.d.ts 177ms
+gen:api: no drift
+
+> vietnamese-meeting-minutes-frontend@0.0.0 typecheck
+> tsc -b --pretty false

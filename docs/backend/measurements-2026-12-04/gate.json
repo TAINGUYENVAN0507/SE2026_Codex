@@ -1,0 +1,28 @@
+{
+  "windows": {
+    "passed": 650,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 3,
+    "xfailed": 0,
+    "warnings": 0,
+    "summary": "650 passed, 3 skipped in 275.23s (0:04:35)",
+    "skip_reasons": [
+      "chỉ Linux có sched_setaffinity",
+      "máy không có quyền tạo symlink (Windows cần Developer Mode)",
+      "cần /proc (Linux)"
+    ],
+    "log": "10-backend-gate.log"
+  },
+  "linux": {
+    "passed": 653,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "xfailed": 0,
+    "warnings": 0,
+    "summary": "653 passed in 335.24s (0:05:35)",
+    "skip_reasons": [],
+    "log": "10-backend-linux-gate.log"
+  }
+}

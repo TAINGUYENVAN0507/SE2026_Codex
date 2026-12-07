@@ -101,7 +101,7 @@ def test_same_key_and_same_upload_replays_the_first_meeting(
     assert _meetings(db_session) == 1
 
 
-@pytest.mark.parametrize("failure", ["storage", "probe", "commit"])
+@pytest.mark.parametrize("failure", ["storage", "too-large", "probe", "commit"])
 def test_upload_failure_cleans_files_and_allows_the_same_key_again(
     client: TestClient, db_session: Session, storage: LocalStorage, monkeypatch, failure: str
 ) -> None:
@@ -110,11 +110,15 @@ def test_upload_failure_cleans_files_and_allows_the_same_key_again(
 
     key, audio = str(uuid.uuid4()), _wav()
     with monkeypatch.context() as failing:
-        if failure == "storage":
+        if failure in ("storage", "too-large"):
             save_upload = storage.save_upload
 
             def save_then_fail(*args, **kwargs):
                 save_upload(*args, **kwargs)
+                if failure == "too-large":
+                    from app.services.storage.local import FileTooLargeError
+
+                    raise FileTooLargeError("File tổng hợp vượt giới hạn")
                 raise OSError("Lỗi lưu trữ tổng hợp")
 
             failing.setattr(storage, "save_upload", save_then_fail)
@@ -137,7 +141,8 @@ def test_upload_failure_cleans_files_and_allows_the_same_key_again(
 
             failing.setattr(db_session, "commit", fail_second_commit)
         response = _create(client, key, audio=audio)
-    assert response.status_code == (422 if failure == "probe" else 500), response.text
+    expected_status = {"too-large": 413, "probe": 422}.get(failure, 500)
+    assert response.status_code == expected_status, response.text
     audio_root = storage.base_dir / "audio"
     assert not audio_root.exists() or list(audio_root.iterdir()) == []
     assert _meetings(db_session) == 0

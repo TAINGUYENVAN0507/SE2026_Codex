@@ -126,7 +126,11 @@ def get_meeting_summary(
         },
         409: {
             "model": ErrorResponse,
-            "description": "Xung đột phiên bản version của tóm tắt",
+            "description": (
+                "VERSION_CONFLICT: version cũ, trả details.current.version. "
+                "Worker tạo lại tóm tắt cũng tăng version khi thay content; "
+                "tải bản hiện tại và đối chiếu bản nháp trước khi lưu lại."
+            ),
         },
     },
     summary="Chỉnh sửa nội dung tóm tắt cuộc họp",
