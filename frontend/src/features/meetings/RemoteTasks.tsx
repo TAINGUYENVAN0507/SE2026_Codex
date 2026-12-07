@@ -15,6 +15,7 @@ import {
   TASK_ASSIGNEE_NAME_MAX_LENGTH,
 } from './limits'
 import { EvidenceLinks } from './EvidenceLinks'
+import { useUnsavedDraft } from './useUnsavedDraft'
 
 type TaskSnapshot = Pick<
   ActionItemData,
@@ -85,6 +86,20 @@ export function RemoteTasks({
   const [conflict, setConflict] = useState(false)
   const [busy, setBusy] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
+
+  useUnsavedDraft(
+    JSON.stringify(draft) !==
+      JSON.stringify(
+        draftFrom(editing ? (editingItem ?? undefined) : undefined),
+      ),
+  )
+
+  function closeDraft() {
+    setEditing(null)
+    setEditingItem(null)
+    setResumeItem(null)
+    setDraft(draftFrom())
+  }
 
   function validate(): boolean {
     const length = draft.description.trim().length
@@ -237,7 +252,7 @@ export function RemoteTasks({
           editingItem?.id === item.id ? editingItem.version : item.version,
       })
       await queryClient.invalidateQueries({ queryKey })
-      setEditing(null)
+      closeDraft()
     } catch (cause) {
       showError(cause)
     } finally {
@@ -398,7 +413,7 @@ export function RemoteTasks({
                   <button type="submit" disabled={busy}>
                     Lưu công việc
                   </button>
-                  <button type="button" onClick={() => setEditing(null)}>
+                  <button type="button" onClick={closeDraft}>
                     Hủy
                   </button>
                 </form>
@@ -467,7 +482,7 @@ export function RemoteTasks({
             Người phụ trách: {draft.assigneeName || 'Chưa giao'} · Hạn:{' '}
             {draft.dueDate || 'Chưa có hạn'}
           </p>
-          <button onClick={() => setEditing(null)}>Đóng bản nháp cũ</button>
+          <button onClick={closeDraft}>Đóng bản nháp cũ</button>
         </section>
       )}
       {!editing && (

@@ -32,6 +32,7 @@ export async function twoTabConflict(
     persistedAfterReload: false,
     focusEntered: false,
     focusReturned: false,
+    cancelledReloadKeptDraft: false,
     axeStates: [] as { width: number; violations: string[] }[],
     cleanedMeeting: false,
     cleanedUser: false,
@@ -152,6 +153,17 @@ export async function twoTabConflict(
         })
     }
     await scanConflict()
+    const leavePrompt = second.waitForEvent('dialog')
+    const blockedReload = second.reload({ timeout: 10_000 }).catch(() => null)
+    const prompt = await leavePrompt
+    expect(prompt.type()).toBe('beforeunload')
+    await prompt.dismiss()
+    await blockedReload
+    await expect(dialog).toBeVisible()
+    await expect(
+      second.getByRole('textbox', { name: fieldName, exact: true }),
+    ).toHaveValue(secondText)
+    result.cancelledReloadKeptDraft = true
     await dialog.getByRole('button', { name: 'Để sau', exact: true }).click()
     await expect(
       second.getByRole('button', { name: saveName, exact: true }),
@@ -189,6 +201,12 @@ export async function twoTabConflict(
     })
     await expect(comparison.getByText(firstText, { exact: true })).toBeVisible()
     result.sawNewerContent = true
+    if (process.env.E2E_CAPTURE_CONFLICTS === '1') {
+      await comparison.scrollIntoViewIfNeeded()
+      await second.screenshot({
+        path: info.outputPath(`two-tab-${kind}-comparison-375.png`),
+      })
+    }
     await comparison
       .getByRole('button', { name: 'Tiếp tục với bản nháp', exact: true })
       .click()
