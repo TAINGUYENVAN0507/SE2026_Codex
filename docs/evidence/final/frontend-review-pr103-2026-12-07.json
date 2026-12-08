@@ -1,0 +1,39 @@
+{
+  "number": 103,
+  "head": "2c982892fff0b9d37bacedb490eb50be4bd3dd71",
+  "url": "https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/103#pullrequestreview-6222859490",
+  "created_at_utc": "2026-12-07T13:46:36Z",
+  "submitted_at_utc": "2026-12-07T14:17:05Z",
+  "elapsed_seconds": 1829,
+  "within_18_hours": true,
+  "state": "COMMENTED",
+  "merged_by_agent": false,
+  "backend": {
+    "passed": 33,
+    "skipped": 0,
+    "xfailed": 0,
+    "pytest_duration_sec": 13.05,
+    "command_duration_sec": 20.92,
+    "ruff_check": true,
+    "ruff_format": true,
+    "openapi_check": true,
+    "container_removed": true
+  },
+  "frontend_consumer": {
+    "passed": 83,
+    "files": 2,
+    "skipped": 0,
+    "command_duration_sec": 3.85,
+    "isolated_snapshot": true,
+    "includes_two_private_timeout_status_tests": true
+  },
+  "ci": {
+    "passed": 20,
+    "failed": 0,
+    "scope": "Push and PR checks on B head, not CI for this unpushed A batch"
+  },
+  "limits": [
+    "Không chạy lại toàn bộ 682 backend test, benchmark tải hoặc Compose.",
+    "Lượt consumer đầu sai kỳ vọng câu lỗi ở retry_scheduled; sửa assertion theo UI hiện có, không sửa source B."
+  ]
+}

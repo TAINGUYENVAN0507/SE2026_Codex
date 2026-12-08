@@ -1,0 +1,46 @@
+{
+  "mode": "summary",
+  "head": "415a3b7ae9cf12a454ab315b77a7e4f1e862f248",
+  "exit_code": 0,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-07T14:15:54.875951+00:00",
+  "two-tab-summary-result": {
+    "kind": "summary",
+    "twoContexts": true,
+    "originalVersion": 1,
+    "firstSavedVersion": 2,
+    "finalVersion": 3,
+    "conflictStatus": 409,
+    "secondRequestVersions": [
+      1,
+      2
+    ],
+    "sawNewerContent": true,
+    "keptDraft": true,
+    "persistedAfterReload": true,
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "secondContextClosed": true,
+    "retries": 0,
+    "syntheticOnly": true,
+    "apiInterception": false,
+    "pageErrors": []
+  },
+  "stats": {
+    "startTime": "2026-12-07T14:15:18.399Z",
+    "duration": 36284.19,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "container_removed": true,
+  "scope": "Real API/PostgreSQL, fake pipeline, two independent browser contexts under the same synthetic owner. No response interception."
+}

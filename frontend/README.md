@@ -312,3 +312,19 @@ Tóm tắt 409 giữ nháp/version gốc, xem riêng bản mới để đối ch
 Sau việc 1–7: **423 passed/70 file, 0 skipped**; coverage lines **89.59%** (1438/1605), branches **85.21%** (1481/1738). Theo max(ngưỡng cũ, floor(số đo - 1)), giữ **88/84**. Không thay include/exclude. [Số đo](../docs/frontend/coverage-2026-12-05.json).
 
 Review chéo [PR #100](../docs/frontend/reviews/PR-100-2026-12-05.md) đã đăng, 86 test PostgreSQL chọn đạt; review muộn hơn hạn 18 giờ. E2E lưu trước rồi chạy lại kiểm trên main; không dùng nó thay cho test race lưu đồng thời của B. Pipeline fake không đánh giá chất lượng AI. Các kết quả local ghi trước push; CI PR đợt này chưa chạy.
+
+## Xung đột hai tab và bản nháp — 07/12/2026
+
+Công việc và tóm tắt giữ version lúc mở editor. Sau 409, đọc bản hiện tại
+để đối chiếu, bấm Tiếp tục với bản nháp rồi Lưu riêng; không tự ghi đè
+hoặc áp nháp lên công việc id mới. Nháp chưa lưu có cảnh báo rời/tải lại
+tài liệu, vẫn chỉ ở bộ nhớ và mất nếu đồng ý rời trang.
+[Hành vi và giới hạn FE-12](../docs/frontend/FE-12.md),
+[demo hai cửa sổ](../docs/frontend/demo-two-tabs-2026-12-07.md).
+
+Hai E2E API thật/pipeline fake đạt 10 vòng trên 10 database mới,
+20 passed/0 failed/flaky/skipped, retries=0. Axe hai hộp trên desktop/mobile
+và focus đạt. Bộ frontend đạt 435 test/73 file, 0 skipped; coverage
+lines **89.91%**, branches **85.29%**, giữ ngưỡng **88/84** và toàn bộ
+include/exclude. [Số đo](../docs/frontend/coverage-2026-12-07.json).
+Đợt này mới kiểm local, chưa push/mở PR hoặc có CI cho nhánh mới.

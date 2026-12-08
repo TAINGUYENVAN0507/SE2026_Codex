@@ -13,6 +13,7 @@ import { refreshJobResults } from './refreshJobResults'
 import { EvidenceLinks } from './EvidenceLinks'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
+import { useUnsavedDraft } from './useUnsavedDraft'
 import {
   SUMMARY_ITEMS_MAX_COUNT,
   SUMMARY_OVERVIEW_MAX_LENGTH,
@@ -48,6 +49,7 @@ export function RemoteSummary({
       !retryJobId && current.state.data?.status === 'pending' ? 5000 : false,
   })
   const [draft, setDraft] = useState<Content | null>(null)
+  const [draftOriginal, setDraftOriginal] = useState<Content | null>(null)
   const [draftVersion, setDraftVersion] = useState<number | null>(null)
   const [conflictCurrent, setConflictCurrent] = useState<SummaryData | null>(
     null,
@@ -60,6 +62,10 @@ export function RemoteSummary({
   const [saving, setSaving] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
+
+  useUnsavedDraft(
+    draft !== null && JSON.stringify(draft) !== JSON.stringify(draftOriginal),
+  )
 
   const permanentJobError =
     retryJob.isError &&
@@ -282,6 +288,7 @@ export function RemoteSummary({
             className="button quiet small"
             onClick={() => {
               setDraft(editableContent(summary.content!))
+              setDraftOriginal(editableContent(summary.content!))
               setDraftVersion(summary.version)
             }}
           >

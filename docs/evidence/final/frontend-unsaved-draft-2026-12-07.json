@@ -1,0 +1,96 @@
+{
+  "mode": "guard",
+  "head": "552d9b5f92cd250ed93826225dfda90722d1b472",
+  "exit_code": 0,
+  "scenario": "slow",
+  "appdata_unchanged": true,
+  "appdata_counts": {
+    "audio": 144,
+    "artifacts": 155
+  },
+  "temporary_storage_removed": true,
+  "manual_worker_env_set": false,
+  "timestamp_utc": "2026-12-07T14:24:53.326865+00:00",
+  "two-tab-summary-result": {
+    "kind": "summary",
+    "twoContexts": true,
+    "originalVersion": 1,
+    "firstSavedVersion": 2,
+    "finalVersion": 3,
+    "conflictStatus": 409,
+    "secondRequestVersions": [
+      1,
+      1,
+      2
+    ],
+    "sawNewerContent": true,
+    "keptDraft": true,
+    "persistedAfterReload": true,
+    "focusEntered": true,
+    "focusReturned": true,
+    "cancelledReloadKeptDraft": true,
+    "axeStates": [
+      {
+        "width": 1280,
+        "violations": []
+      },
+      {
+        "width": 375,
+        "violations": []
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "secondContextClosed": true,
+    "retries": 0,
+    "syntheticOnly": true,
+    "apiInterception": false,
+    "pageErrors": []
+  },
+  "two-tab-task-result": {
+    "kind": "task",
+    "twoContexts": true,
+    "originalVersion": 1,
+    "firstSavedVersion": 2,
+    "finalVersion": 3,
+    "conflictStatus": 409,
+    "secondRequestVersions": [
+      1,
+      1,
+      2
+    ],
+    "sawNewerContent": true,
+    "keptDraft": true,
+    "persistedAfterReload": true,
+    "focusEntered": true,
+    "focusReturned": true,
+    "cancelledReloadKeptDraft": true,
+    "axeStates": [
+      {
+        "width": 1280,
+        "violations": []
+      },
+      {
+        "width": 375,
+        "violations": []
+      }
+    ],
+    "cleanedMeeting": true,
+    "cleanedUser": true,
+    "secondContextClosed": true,
+    "retries": 0,
+    "syntheticOnly": true,
+    "apiInterception": false,
+    "pageErrors": []
+  },
+  "stats": {
+    "startTime": "2026-12-07T14:23:28.834Z",
+    "duration": 84228.64300000001,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "container_removed": true,
+  "scope": "Real API/PostgreSQL, fake pipeline; native beforeunload dismissed while 409 open, draft remains, then explicit resolution/save and reload persists v3. React remount test separately proves no draft persistence."
+}
