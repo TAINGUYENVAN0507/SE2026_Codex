@@ -164,9 +164,13 @@ class LocalStorage(Storage):
 
     def delete_meeting_files(self, meeting_id: str) -> None:
         """Xóa thư mục audio và artifacts của meeting."""
-        meeting_dir = self.get_audio_dir(meeting_id)
-        if meeting_dir.exists():
-            shutil.rmtree(meeting_dir, ignore_errors=True)
-        artifacts_dir = Path(self.base_dir) / "artifacts" / meeting_id
-        if artifacts_dir.exists():
-            shutil.rmtree(artifacts_dir, ignore_errors=True)
+
+        def ignore_missing(_function, _path, error: BaseException) -> None:
+            if not isinstance(error, FileNotFoundError):
+                raise error
+
+        for directory in (self.get_audio_dir(meeting_id), self.base_dir / "artifacts" / meeting_id):
+            try:
+                shutil.rmtree(directory, onexc=ignore_missing)
+            except OSError as exc:
+                raise StorageError("Chưa xóa được toàn bộ tệp cuộc họp.") from exc

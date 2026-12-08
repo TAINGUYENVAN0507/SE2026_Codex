@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.storage.base import FileTooLargeError
+from app.services.storage.base import FileTooLargeError, StorageError
 from app.services.storage.local import LocalStorage
 
 
@@ -107,6 +107,36 @@ def test_delete_meeting_files(temp_storage):
     storage.delete_meeting_files(meeting_id)
     assert not target_file.exists()
     assert not storage.get_audio_dir(meeting_id).exists()
+
+
+@pytest.mark.parametrize("blocked_kind", ["audio", "artifacts"])
+def test_delete_meeting_files_surfaces_io_errors(tmp_path, monkeypatch, blocked_kind):
+    storage = LocalStorage(base_dir=tmp_path)
+    meeting_id = str(uuid.uuid4())
+    audio = storage.get_audio_dir(meeting_id)
+    artifacts = tmp_path / "artifacts" / meeting_id
+    for directory in (audio, artifacts):
+        directory.mkdir(parents=True)
+        (directory / "sample").write_bytes(b"synthetic")
+
+    original = shutil.rmtree
+
+    def remove(path, *args, **kwargs):
+        if path.parent.name == blocked_kind:
+            if not kwargs.get("ignore_errors"):
+                raise PermissionError("CANARY_FILE_PATH")
+            return
+        return original(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch, pytest.raises(StorageError) as error:
+        patch.setattr(shutil, "rmtree", remove)
+        storage.delete_meeting_files(meeting_id)
+
+    assert "CANARY_FILE_PATH" not in str(error.value)
+    storage.delete_meeting_files(meeting_id)
+    storage.delete_meeting_files(meeting_id)
+    assert not audio.exists()
+    assert not artifacts.exists()
 
 
 def test_resolve_audio_uses_canonical_then_safe_fallback(tmp_path: Path) -> None:

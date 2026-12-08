@@ -66,5 +66,5 @@ class Storage(Protocol):
         ...
 
     def delete_meeting_files(self, meeting_id: str) -> None:
-        """Xóa toàn bộ các tệp liên quan đến cuộc họp."""
+        """Xóa tệp cuộc họp, bỏ qua tệp đã vắng và báo StorageError nếu còn lỗi I/O."""
         ...

@@ -17,7 +17,7 @@ from app.db.models.meeting import Meeting
 from app.schemas.meeting import MeetingCreateOut
 from app.services.audio_validator import probe_audio, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
-from app.services.storage import Storage
+from app.services.storage import Storage, StorageError
 from app.services.storage.base import FileTooLargeError
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,23 @@ def _get_probe_fn():
     except Exception:
         pass
     return probe_audio
+
+
+def _discard_upload(
+    db: Session,
+    storage: Storage,
+    meeting_id: str,
+    idempotency_service: IdempotencyService,
+    record_id: str | None,
+) -> None:
+    """Giữ lỗi upload ban đầu và nhả key kể cả khi còn tệp cần dọn."""
+    try:
+        storage.delete_meeting_files(meeting_id)
+    except StorageError:
+        logger.warning("Dọn tệp upload chưa hoàn tất: meeting_id=%s", meeting_id)
+    if record_id:
+        idempotency_service.fail(session=db, record_id=record_id)
+        db.commit()
 
 
 def handle_meeting_upload(
@@ -113,20 +130,14 @@ def handle_meeting_upload(
             stream=file.file,
         )
     except FileTooLargeError as exc:
-        storage.delete_meeting_files(meeting_id)
-        if idem_res.record_id:
-            idempotency_service.fail(session=db, record_id=idem_res.record_id)
-            db.commit()
+        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
         raise APIError(
             code="FILE_TOO_LARGE",
             message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
         ) from exc
     except Exception:
-        storage.delete_meeting_files(meeting_id)
-        if idem_res.record_id:
-            idempotency_service.fail(session=db, record_id=idem_res.record_id)
-            db.commit()
+        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
         raise
 
     audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
@@ -134,16 +145,10 @@ def handle_meeting_upload(
     try:
         probe_result = probe_fn(file_path=audio_file_path)
     except APIError:
-        storage.delete_meeting_files(meeting_id)
-        if idem_res.record_id:
-            idempotency_service.fail(session=db, record_id=idem_res.record_id)
-            db.commit()
+        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
         raise
     except Exception as exc:
-        storage.delete_meeting_files(meeting_id)
-        if idem_res.record_id:
-            idempotency_service.fail(session=db, record_id=idem_res.record_id)
-            db.commit()
+        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
         raise APIError(
             code="AUDIO_INVALID",
             message="Tệp âm thanh bị lỗi hoặc định dạng không được hỗ trợ.",
@@ -262,10 +267,7 @@ def handle_meeting_upload(
         )
     except Exception:
         db.rollback()
-        storage.delete_meeting_files(meeting_id)
-        if idem_res.record_id:
-            idempotency_service.fail(session=db, record_id=idem_res.record_id)
-            db.commit()
+        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
         raise
 
     return MeetingCreateOut.model_validate(response_data), False, None

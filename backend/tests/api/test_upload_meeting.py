@@ -22,7 +22,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.audio_validator import AudioProbeResult
-from app.services.storage import LocalStorage, get_storage
+from app.services.storage import LocalStorage, StorageError, get_storage
 from app.services.storage.base import FileTooLargeError
 
 
@@ -298,6 +298,33 @@ def test_upload_meeting_db_error_rolls_back_and_cleans_file(
     audio_dir = test_storage.base_dir / "audio"
     if audio_dir.exists():
         assert len(list(audio_dir.iterdir())) == 0
+
+
+def test_upload_preserves_rejection_and_releases_key_when_file_cleanup_fails(
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_cleanup(_meeting_id: str) -> None:
+        raise StorageError("CANARY_CLEANUP_ERROR")
+
+    monkeypatch.setattr(test_storage, "delete_meeting_files", fail_cleanup)
+    monkeypatch.setattr(
+        test_storage,
+        "max_upload_bytes",
+        1,
+    )
+    response = client.post(
+        "/api/v1/meetings",
+        data={"consent_confirmed": "true"},
+        files={"file": ("sample.wav", b"sample", "audio/wav")},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )
+
+    assert response.status_code == 413
+    assert "CANARY_CLEANUP_ERROR" not in response.text
+    assert test_db.scalar(select(IdempotencyKey)) is None
 
 
 def test_upload_meeting_query_count_budget(
