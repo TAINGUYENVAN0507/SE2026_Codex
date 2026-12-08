@@ -23,6 +23,18 @@ from app.db.models.meeting import Meeting
 from app.services.storage import Storage, StorageError
 
 logger = logging.getLogger("backend.services.retention")
+ACTIVE_JOB_STATUSES = ("queued", "running", "retry_scheduled")
+
+
+def _has_active_job():
+    return (
+        select(Job.id)
+        .where(
+            Job.meeting_id == Meeting.id,
+            Job.status.in_(ACTIVE_JOB_STATUSES),
+        )
+        .exists()
+    )
 
 
 def is_audio_retention_expired(
@@ -75,22 +87,14 @@ def run_retention_cleanup(
     if current_time.tzinfo is None:
         current_time = current_time.replace(tzinfo=UTC)
 
-    # 1. Tìm các meeting có job đang active để bỏ qua
-    active_meeting_ids = set(
-        db.execute(
-            select(Job.meeting_id).where(Job.status.in_(["queued", "running", "retry_scheduled"]))
-        )
-        .scalars()
-        .all()
-    )
-
-    # 2. Tìm cuộc họp đã hết hạn, kể cả bản chạy lại tóm tắt sau khi audio bị xóa.
+    # Tìm cuộc họp đã hết hạn, kể cả bản chạy lại tóm tắt sau khi audio bị xóa.
     # Quy tắc biên: đúng lúc retention_until thì chưa xóa (retention_until < current_time)
     expired_meetings = (
         db.execute(
             select(Meeting).where(
                 Meeting.retention_until.is_not(None),
                 Meeting.retention_until < current_time,
+                ~_has_active_job(),
             )
         )
         .scalars()
@@ -100,13 +104,6 @@ def run_retention_cleanup(
     audio_cleaned_count = 0
     file_cleanup_failures = 0
     for meeting in expired_meetings:
-        if meeting.id in active_meeting_ids:
-            logger.info(
-                "Bỏ qua dọn dẹp audio cuộc họp %s vì đang có job active",
-                meeting.id,
-            )
-            continue
-
         try:
             if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
                 continue
