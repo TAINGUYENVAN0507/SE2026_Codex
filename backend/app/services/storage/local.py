@@ -174,3 +174,13 @@ class LocalStorage(Storage):
                 shutil.rmtree(directory, onexc=ignore_missing)
             except OSError as exc:
                 raise StorageError("Chưa xóa được toàn bộ tệp cuộc họp.") from exc
+
+    def has_meeting_artifacts(self, meeting_id: str) -> bool:
+        """Nhận diện cả workdir tạo lại sau khi audio đã hết hạn."""
+        try:
+            (self.base_dir / "artifacts" / meeting_id).lstat()
+        except FileNotFoundError:
+            return False
+        except OSError as exc:
+            raise StorageError("Chưa kiểm tra được tệp xử lý cuộc họp.") from exc
+        return True

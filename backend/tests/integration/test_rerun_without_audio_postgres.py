@@ -19,10 +19,12 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services.retention import run_retention_cleanup
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
 from app.worker.runner import run_worker_once
@@ -190,11 +192,12 @@ def test_all_audio_stages_refused_and_idempotency_key_reusable(
     assert resumed.status_code == 202, resumed.text[:300]
 
 
-def test_summary_rerun_still_works_after_the_audio_expired(
+def test_summary_rerun_artifacts_are_cleaned_after_the_audio_expired(
     db_session: Session, storage: LocalStorage, make_client
 ) -> None:
     """Tạo lại tóm tắt chỉ cần transcript: vẫn được nhận và chạy xong khi audio đã hết hạn."""
     user, meeting = _ready_meeting(db_session, datetime.now(UTC) - timedelta(days=1))
+    assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 1
     client = make_client(user)
 
     r = client.post(f"/api/v1/meetings/{meeting.id}/jobs", json={"from_stage": "summarize"})
@@ -206,6 +209,16 @@ def test_summary_rerun_still_works_after_the_audio_expired(
     assert (job.status, job.error_code) == ("succeeded", None)
     transcript = client.get(f"/api/v1/meetings/{meeting.id}/transcript").json()
     assert len(transcript["segments"]) == 1
+    artifact_dir = storage.base_dir / "artifacts" / meeting.id / job.id
+    assert meeting.audio_path is None
+    assert artifact_dir.is_dir()
+    assert db_session.scalar(select(Summary).where(Summary.meeting_id == meeting.id))
+
+    cleanup = run_retention_cleanup(db_session, storage)
+    assert cleanup.audio_expired_meetings == 1
+    assert not artifact_dir.exists()
+    assert db_session.scalar(select(Summary).where(Summary.meeting_id == meeting.id))
+    assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 0
 
 
 @pytest.mark.parametrize("initial_status", ["ready", "partial"])

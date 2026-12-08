@@ -84,14 +84,13 @@ def run_retention_cleanup(
         .all()
     )
 
-    # 2. Tìm các cuộc họp đã hết hạn audio: retention_until < current_time và audio_path có giá trị
+    # 2. Tìm cuộc họp đã hết hạn, kể cả bản chạy lại tóm tắt sau khi audio bị xóa.
     # Quy tắc biên: đúng lúc retention_until thì chưa xóa (retention_until < current_time)
     expired_meetings = (
         db.execute(
             select(Meeting).where(
                 Meeting.retention_until.is_not(None),
                 Meeting.retention_until < current_time,
-                Meeting.audio_path.is_not(None),
             )
         )
         .scalars()
@@ -108,15 +107,18 @@ def run_retention_cleanup(
             )
             continue
 
+        try:
+            if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
+                continue
+            if not dry_run:
+                storage.delete_meeting_files(meeting.id)
+        except StorageError:
+            file_cleanup_failures += 1
+            logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
+            continue
         if dry_run:
             logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
         else:
-            try:
-                storage.delete_meeting_files(meeting.id)
-            except StorageError:
-                file_cleanup_failures += 1
-                logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
-                continue
             # Cập nhật DB: đặt audio_path = None
             meeting.audio_path = None
             meeting.updated_at = current_time
