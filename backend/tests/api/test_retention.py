@@ -416,3 +416,51 @@ def test_cleanup_cli_dry_run(
     captured = capsys.readouterr()
     assert "[DRY-RUN]" in captured.out
     assert "Dọn dẹp hoàn tất:" in captured.out
+
+
+def test_cleanup_cli_returns_failure_only_for_the_incomplete_run(
+    test_db: Session, test_user: User, test_storage: LocalStorage, monkeypatch, capsys
+) -> None:
+    from contextlib import nullcontext
+
+    from app.scripts.cleanup import main as cleanup_main
+
+    meeting_id = str(uuid.uuid4())
+    saved = test_storage.save_upload(meeting_id, "wav", b"synthetic")
+    test_db.add(
+        Meeting(
+            id=meeting_id,
+            owner_id=test_user.id,
+            title="Họp mẫu",
+            audio_path=saved.path,
+            retention_until=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+    )
+    test_db.commit()
+
+    def fail(_meeting_id):
+        raise StorageError("CANARY_CLEANUP")
+
+    def session_factory():
+        return nullcontext(test_db)
+
+    monkeypatch.setattr("app.scripts.cleanup.get_session_factory", lambda: session_factory)
+    monkeypatch.setattr("app.scripts.cleanup.get_storage", lambda: test_storage)
+    with monkeypatch.context() as patch:
+        patch.setattr(test_storage, "delete_meeting_files", fail)
+        patch.setattr("sys.argv", ["cleanup.py", "--dry-run"])
+        assert cleanup_main() == 0
+        preview = capsys.readouterr().out
+        assert "[DRY-RUN]" in preview and "1 cuộc họp hết hạn" in preview
+        assert test_storage.get_audio_path(meeting_id, "wav").is_file()
+
+        patch.setattr("sys.argv", ["cleanup.py"])
+        assert cleanup_main() == 1
+        failed = capsys.readouterr().out
+        assert "Dọn dẹp chưa hoàn tất" in failed and "1 cuộc họp còn lỗi tệp" in failed
+        assert "CANARY_CLEANUP" not in failed
+
+    monkeypatch.setattr("sys.argv", ["cleanup.py"])
+    assert cleanup_main() == 0
+    assert "0 cuộc họp còn lỗi tệp" in capsys.readouterr().out
+    assert not test_storage.get_audio_path(meeting_id, "wav").exists()

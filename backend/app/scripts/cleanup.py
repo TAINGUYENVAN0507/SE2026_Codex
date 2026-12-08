@@ -32,12 +32,14 @@ def main() -> int:
         result = run_retention_cleanup(db, storage=storage, dry_run=args.dry_run)
 
     mode_str = "[DRY-RUN] " if result.dry_run else ""
+    outcome = "Dọn dẹp chưa hoàn tất" if result.file_cleanup_failures else "Dọn dẹp hoàn tất"
     print(
-        f"{mode_str}Dọn dẹp hoàn tất: "
+        f"{mode_str}{outcome}: "
         f"{result.audio_expired_meetings} cuộc họp hết hạn audio, "
-        f"{result.operational_keys_cleaned} idempotency_keys hết hạn."
+        f"{result.operational_keys_cleaned} idempotency_keys hết hạn, "
+        f"{result.file_cleanup_failures} cuộc họp còn lỗi tệp."
     )
-    return 0
+    return int(result.file_cleanup_failures > 0)
 
 
 if __name__ == "__main__":

@@ -719,6 +719,12 @@ def run_worker_loop(
             if now_mono - last_cleanup_run >= cleanup_interval_sec:
                 try:
                     cleanup_res = run_retention_cleanup(db, storage=storage)
+                    if cleanup_res.file_cleanup_failures:
+                        logger.warning(
+                            "Cleanup chưa hoàn tất: %d cuộc họp còn lỗi tệp",
+                            cleanup_res.file_cleanup_failures,
+                            extra={"event": "retention_incomplete"},
+                        )
                     if (
                         cleanup_res.audio_expired_meetings > 0
                         or cleanup_res.operational_keys_cleaned > 0
