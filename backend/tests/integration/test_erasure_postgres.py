@@ -10,7 +10,9 @@ import json
 import logging
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,6 +33,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.storage import LocalStorage, Storage, StorageError, get_storage
+from app.worker import runner
 
 CANARY = "CANARY_PG_ERASURE_5e1c"
 
@@ -288,3 +291,49 @@ def test_account_erasure_resumes_after_storage_recovers(
         assert set(_counts(db_session, meeting_id).values()) == {0}
         assert not storage.get_audio_dir(meeting_id).exists()
         assert not storage.has_meeting_artifacts(meeting_id)
+
+
+@pytest.mark.pg_concurrent
+def test_erasure_discards_artifact_from_late_stage_callback(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    meeting_id = _seed_meeting(db_session, storage, owner)
+    client = _client(db_session, storage, owner)
+    response = client.post(f"/api/v1/meetings/{meeting_id}/jobs", json={"from_stage": "summarize"})
+    assert response.status_code == 202
+    reached_callback = Event()
+    continue_callback = Event()
+    original = runner.run_job
+    engine = db_session.get_bind()
+
+    def run_with_barrier(spec, *, on_stage_done, **kwargs):
+        def callback(stage, artifact):
+            data = artifact.read_bytes()
+            reached_callback.set()
+            assert continue_callback.wait(timeout=7)
+            # Worker ghi xong ngay sau khi DELETE đã dọn workdir.
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_bytes(data)
+            on_stage_done(stage, artifact)
+
+        return original(spec, on_stage_done=callback, **kwargs)
+
+    def work() -> bool:
+        with Session(engine) as db:
+            return runner.run_worker_once(db, storage, backend="fake")
+
+    monkeypatch.setattr(runner, "run_job", run_with_barrier)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(work)
+        try:
+            assert reached_callback.wait(timeout=7)
+            assert client.delete(f"/api/v1/meetings/{meeting_id}").status_code == 204
+        finally:
+            continue_callback.set()
+        assert future.result(timeout=7)
+
+    assert db_session.get(Meeting, meeting_id) is None
+    assert set(_counts(db_session, meeting_id).values()) == {0}
+    assert not storage.has_meeting_artifacts(meeting_id)
+    assert not storage.get_audio_dir(meeting_id).exists()
