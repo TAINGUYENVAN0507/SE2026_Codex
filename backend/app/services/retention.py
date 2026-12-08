@@ -10,19 +10,75 @@ Bao gồm:
 """
 
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import Exists, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
-from app.services.storage import Storage
+from app.services.storage import Storage, StorageError
 
 logger = logging.getLogger("backend.services.retention")
+ACTIVE_JOB_STATUSES = ("queued", "running", "retry_scheduled")
+CLEANUP_BATCH_SIZE = 100
+
+
+def _has_active_job() -> Exists:
+    return (
+        select(Job.id)
+        .where(
+            Job.meeting_id == Meeting.id,
+            Job.status.in_(ACTIVE_JOB_STATUSES),
+        )
+        .exists()
+    )
+
+
+def _expired_meeting_batches(db: Session, now: datetime) -> Iterator[list[Meeting]]:
+    """Duyệt theo ID để meeting lỗi chỉ được xét một lần trong mỗi lượt quét."""
+    candidates = (
+        select(Meeting)
+        .where(Meeting.retention_until < now, ~_has_active_job())
+        .order_by(Meeting.id)
+        .limit(CLEANUP_BATCH_SIZE)
+    )
+    last_id = None
+    while True:
+        statement = candidates if last_id is None else candidates.where(Meeting.id > last_id)
+        batch = list(db.scalars(statement))
+        if not batch:
+            return
+        last_id = batch[-1].id
+        yield batch
+
+
+def _lock_cleanup_batch(db: Session, batch: list[Meeting], now: datetime) -> list[Meeting]:
+    """Dùng cùng khóa hàng với POST jobs và kiểm tra lại job trong snapshot mới."""
+    meetings = list(
+        db.scalars(
+            select(Meeting)
+            .where(Meeting.id.in_([meeting.id for meeting in batch]), Meeting.retention_until < now)
+            .order_by(Meeting.id)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    )
+    if not meetings:
+        return []
+    active_ids = set(
+        db.scalars(
+            select(Job.meeting_id).where(
+                Job.meeting_id.in_([meeting.id for meeting in meetings]),
+                Job.status.in_(ACTIVE_JOB_STATUSES),
+            )
+        )
+    )
+    return [meeting for meeting in meetings if meeting.id not in active_ids]
 
 
 def is_audio_retention_expired(
@@ -50,6 +106,7 @@ class CleanupResult:
     audio_expired_meetings: int
     operational_keys_cleaned: int
     dry_run: bool
+    file_cleanup_failures: int = 0
 
 
 def run_retention_cleanup(
@@ -74,81 +131,65 @@ def run_retention_cleanup(
     if current_time.tzinfo is None:
         current_time = current_time.replace(tzinfo=UTC)
 
-    # 1. Tìm các meeting có job đang active để bỏ qua
-    active_meeting_ids = set(
-        db.execute(
-            select(Job.meeting_id).where(Job.status.in_(["queued", "running", "retry_scheduled"]))
-        )
-        .scalars()
-        .all()
-    )
-
-    # 2. Tìm các cuộc họp đã hết hạn audio: retention_until < current_time và audio_path có giá trị
+    # Tìm cuộc họp đã hết hạn, kể cả bản chạy lại tóm tắt sau khi audio bị xóa.
     # Quy tắc biên: đúng lúc retention_until thì chưa xóa (retention_until < current_time)
-    expired_meetings = (
-        db.execute(
-            select(Meeting).where(
-                Meeting.retention_until.is_not(None),
-                Meeting.retention_until < current_time,
-                Meeting.audio_path.is_not(None),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
     audio_cleaned_count = 0
-    for meeting in expired_meetings:
-        if meeting.id in active_meeting_ids:
-            logger.info(
-                "Bỏ qua dọn dẹp audio cuộc họp %s vì đang có job active",
-                meeting.id,
-            )
-            continue
-
-        audio_cleaned_count += 1
-        if dry_run:
-            logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
-        else:
-            # Xóa file audio và artifacts trên ổ đĩa
-            storage.delete_meeting_files(meeting.id)
-            # Cập nhật DB: đặt audio_path = None
-            meeting.audio_path = None
-            meeting.updated_at = current_time
-            logger.info("Đã dọn dẹp audio và artifacts hết hạn của cuộc họp: %s", meeting.id)
+    file_cleanup_failures = 0
+    for batch in _expired_meeting_batches(db, current_time):
+        if not dry_run:
+            batch = _lock_cleanup_batch(db, batch, current_time)
+        for meeting in batch:
+            try:
+                if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
+                    continue
+                if not dry_run:
+                    storage.delete_meeting_files(meeting.id)
+            except StorageError:
+                file_cleanup_failures += 1
+                logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
+                continue
+            if dry_run:
+                logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
+            else:
+                meeting.audio_path = None
+                meeting.updated_at = current_time
+                logger.info("Đã dọn dẹp audio và artifacts hết hạn của cuộc họp: %s", meeting.id)
+            audio_cleaned_count += 1
+        if not dry_run:
+            db.commit()
 
     # 3. Dọn dẹp dữ liệu vận hành (idempotency_keys)
     op_days = settings.OPERATIONAL_RETENTION_DAYS
     op_cutoff = current_time - timedelta(days=op_days)
 
-    expired_idem_ids = (
-        db.execute(select(IdempotencyKey.id).where(IdempotencyKey.created_at < op_cutoff))
-        .scalars()
-        .all()
-    )
-
-    idempotency_cleaned_count = len(expired_idem_ids)
-    if idempotency_cleaned_count > 0:
-        if dry_run:
+    expired_key = IdempotencyKey.created_at < op_cutoff
+    if dry_run:
+        idempotency_cleaned_count = db.scalar(
+            select(func.count()).select_from(IdempotencyKey).where(expired_key)
+        )
+        if idempotency_cleaned_count:
             logger.info(
                 "[dry-run] Sẽ xóa %d idempotency_keys cũ hơn %d ngày (trước %s)",
                 idempotency_cleaned_count,
                 op_days,
                 op_cutoff.isoformat(),
             )
-        else:
-            db.execute(delete(IdempotencyKey).where(IdempotencyKey.id.in_(expired_idem_ids)))
+    else:
+        result = db.execute(
+            delete(IdempotencyKey).where(expired_key).execution_options(synchronize_session=False)
+        )
+        idempotency_cleaned_count = result.rowcount
+        db.commit()
+        if idempotency_cleaned_count:
             logger.info(
                 "Đã xóa %d idempotency_keys cũ hơn %d ngày",
                 idempotency_cleaned_count,
                 op_days,
             )
 
-    if not dry_run:
-        db.commit()
-
     return CleanupResult(
         audio_expired_meetings=audio_cleaned_count,
         operational_keys_cleaned=idempotency_cleaned_count,
         dry_run=dry_run,
+        file_cleanup_failures=file_cleanup_failures,
     )

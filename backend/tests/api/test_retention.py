@@ -37,7 +37,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.retention import run_retention_cleanup
-from app.services.storage import Storage, get_storage
+from app.services.storage import Storage, StorageError, get_storage
 from app.services.storage.local import LocalStorage
 
 
@@ -330,15 +330,66 @@ def test_retention_cleans_expired_idempotency_keys(
         response_code=201,
         created_at=fresh_created,
     )
-    test_db.add_all([old_key, fresh_key])
+    cutoff_key = IdempotencyKey(
+        id=str(uuid.uuid4()),
+        user_id=test_user.id,
+        key="key-at-cutoff",
+        endpoint="/api/v1/meetings",
+        status="completed",
+        created_at=now_clock - timedelta(days=settings.OPERATIONAL_RETENTION_DAYS),
+    )
+    test_db.add_all([old_key, fresh_key, cutoff_key])
     test_db.commit()
 
+    preview = run_retention_cleanup(test_db, storage=test_storage, now=now_clock, dry_run=True)
+    assert preview.operational_keys_cleaned == 1
+    assert test_db.get(IdempotencyKey, old_key.id) is not None
     res = run_retention_cleanup(test_db, storage=test_storage, now=now_clock)
     assert res.operational_keys_cleaned == 1
 
     remaining_keys = test_db.execute(select(IdempotencyKey.key)).scalars().all()
     assert "key-still-valid" in remaining_keys
+    assert "key-at-cutoff" in remaining_keys
     assert "key-too-old" not in remaining_keys
+
+
+def test_retention_keeps_failed_meeting_for_next_pass(
+    test_db, test_user, test_storage, monkeypatch
+) -> None:
+    now = datetime(2026, 12, 8, tzinfo=UTC)
+    meetings = []
+    for _ in range(2):
+        meeting_id = str(uuid.uuid4())
+        saved = test_storage.save_upload(meeting_id, "wav", [b"synthetic"])
+        meeting = Meeting(
+            id=meeting_id,
+            owner_id=test_user.id,
+            title="Mẫu retention",
+            audio_path=saved.path,
+            retention_until=now - timedelta(days=1),
+        )
+        test_db.add(meeting)
+        meetings.append(meeting)
+    test_db.commit()
+
+    blocked, other = meetings
+    delete = test_storage.delete_meeting_files
+
+    def delete_one(meeting_id: str) -> None:
+        if meeting_id == blocked.id:
+            raise StorageError("CANARY_RETENTION")
+        delete(meeting_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(test_storage, "delete_meeting_files", delete_one)
+        result = run_retention_cleanup(test_db, test_storage, now=now)
+    assert (result.audio_expired_meetings, result.file_cleanup_failures) == (1, 1)
+    assert blocked.audio_path is not None
+    assert other.audio_path is None
+
+    recovered = run_retention_cleanup(test_db, test_storage, now=now)
+    assert (recovered.audio_expired_meetings, recovered.file_cleanup_failures) == (1, 0)
+    assert blocked.audio_path is None
 
 
 def test_cleanup_cli_dry_run(
@@ -365,3 +416,51 @@ def test_cleanup_cli_dry_run(
     captured = capsys.readouterr()
     assert "[DRY-RUN]" in captured.out
     assert "Dọn dẹp hoàn tất:" in captured.out
+
+
+def test_cleanup_cli_returns_failure_only_for_the_incomplete_run(
+    test_db: Session, test_user: User, test_storage: LocalStorage, monkeypatch, capsys
+) -> None:
+    from contextlib import nullcontext
+
+    from app.scripts.cleanup import main as cleanup_main
+
+    meeting_id = str(uuid.uuid4())
+    saved = test_storage.save_upload(meeting_id, "wav", b"synthetic")
+    test_db.add(
+        Meeting(
+            id=meeting_id,
+            owner_id=test_user.id,
+            title="Họp mẫu",
+            audio_path=saved.path,
+            retention_until=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+    )
+    test_db.commit()
+
+    def fail(_meeting_id):
+        raise StorageError("CANARY_CLEANUP")
+
+    def session_factory():
+        return nullcontext(test_db)
+
+    monkeypatch.setattr("app.scripts.cleanup.get_session_factory", lambda: session_factory)
+    monkeypatch.setattr("app.scripts.cleanup.get_storage", lambda: test_storage)
+    with monkeypatch.context() as patch:
+        patch.setattr(test_storage, "delete_meeting_files", fail)
+        patch.setattr("sys.argv", ["cleanup.py", "--dry-run"])
+        assert cleanup_main() == 0
+        preview = capsys.readouterr().out
+        assert "[DRY-RUN]" in preview and "1 cuộc họp hết hạn" in preview
+        assert test_storage.get_audio_path(meeting_id, "wav").is_file()
+
+        patch.setattr("sys.argv", ["cleanup.py"])
+        assert cleanup_main() == 1
+        failed = capsys.readouterr().out
+        assert "Dọn dẹp chưa hoàn tất" in failed and "1 cuộc họp còn lỗi tệp" in failed
+        assert "CANARY_CLEANUP" not in failed
+
+    monkeypatch.setattr("sys.argv", ["cleanup.py"])
+    assert cleanup_main() == 0
+    assert "0 cuộc họp còn lỗi tệp" in capsys.readouterr().out
+    assert not test_storage.get_audio_path(meeting_id, "wav").exists()

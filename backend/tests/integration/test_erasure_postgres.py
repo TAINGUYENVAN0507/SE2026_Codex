@@ -10,11 +10,13 @@ import json
 import logging
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token
@@ -30,9 +32,11 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
-from app.services.storage import LocalStorage, Storage, get_storage
+from app.services.storage import LocalStorage, Storage, StorageError, get_storage
+from app.worker import runner
 
 CANARY = "CANARY_PG_ERASURE_5e1c"
+pytestmark = pytest.mark.pg_concurrent
 
 
 @pytest.fixture
@@ -40,7 +44,9 @@ def storage(tmp_path: Path) -> Storage:
     return LocalStorage(base_dir=tmp_path)
 
 
-def _client(db: Session, storage: Storage, user: User) -> TestClient:
+def _client(
+    db: Session, storage: Storage, user: User, *, raise_server_exceptions: bool = True
+) -> TestClient:
     app = create_app()
 
     def _db() -> Generator[Session, None, None]:
@@ -48,7 +54,11 @@ def _client(db: Session, storage: Storage, user: User) -> TestClient:
 
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_storage] = lambda: storage
-    return TestClient(app, cookies={"session_token": create_access_token(user.id)})
+    return TestClient(
+        app,
+        cookies={"session_token": create_access_token(user.id)},
+        raise_server_exceptions=raise_server_exceptions,
+    )
 
 
 def _user(db: Session, name: str) -> User:
@@ -251,3 +261,115 @@ def test_delete_account_on_migrated_postgres(
     assert db_session.get(User, bystander.id) is not None
     assert set(_counts(db_session, kept).values()) == {1}
     assert CANARY not in caplog.text
+
+
+def test_account_erasure_resumes_after_storage_recovers(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    owned = {_seed_meeting(db_session, storage, owner) for _ in range(2)}
+    client = _client(db_session, storage, owner)
+    original = storage.delete_meeting_files
+    removed = []
+
+    def fail_second(meeting_id: str) -> None:
+        if removed:
+            raise StorageError("CANARY_ERASURE_IO")
+        original(meeting_id)
+        removed.append(meeting_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "delete_meeting_files", fail_second)
+        response = client.delete("/api/v1/auth/me")
+    assert response.status_code == 500
+    assert "CANARY_ERASURE_IO" not in response.text
+    assert db_session.get(Meeting, removed[0]) is None
+    pending = (owned - set(removed)).pop()
+    assert db_session.get(Meeting, pending) is not None
+    assert set(_counts(db_session, pending).values()) == {1}
+    assert storage.get_audio_path(pending, "wav").is_file()
+
+    assert client.delete("/api/v1/auth/me").status_code == 204
+    assert db_session.get(User, owner.id) is None
+    remaining_key = select(IdempotencyKey).where(IdempotencyKey.user_id == owner.id)
+    assert db_session.scalar(remaining_key) is None
+    for meeting_id in owned:
+        assert db_session.get(Meeting, meeting_id) is None
+        assert set(_counts(db_session, meeting_id).values()) == {0}
+        assert not storage.get_audio_dir(meeting_id).exists()
+        assert not storage.has_meeting_artifacts(meeting_id)
+
+
+def test_erasure_discards_artifact_from_late_stage_callback(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    meeting_id = _seed_meeting(db_session, storage, owner)
+    client = _client(db_session, storage, owner)
+    response = client.post(f"/api/v1/meetings/{meeting_id}/jobs", json={"from_stage": "summarize"})
+    assert response.status_code == 202
+    reached_callback = Event()
+    continue_callback = Event()
+    original = runner.run_job
+    engine = db_session.get_bind()
+
+    def run_with_barrier(spec, *, on_stage_done, **kwargs):
+        def callback(stage, artifact):
+            data = artifact.read_bytes()
+            reached_callback.set()
+            assert continue_callback.wait(timeout=7)
+            # Worker ghi xong ngay sau khi DELETE đã dọn workdir.
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_bytes(data)
+            on_stage_done(stage, artifact)
+
+        return original(spec, on_stage_done=callback, **kwargs)
+
+    def work() -> bool:
+        with Session(engine) as db:
+            return runner.run_worker_once(db, storage, backend="fake")
+
+    monkeypatch.setattr(runner, "run_job", run_with_barrier)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(work)
+        try:
+            assert reached_callback.wait(timeout=7)
+            assert client.delete(f"/api/v1/meetings/{meeting_id}").status_code == 204
+        finally:
+            continue_callback.set()
+        assert future.result(timeout=7)
+
+    assert db_session.get(Meeting, meeting_id) is None
+    assert set(_counts(db_session, meeting_id).values()) == {0}
+    assert not storage.has_meeting_artifacts(meeting_id)
+    assert not storage.get_audio_dir(meeting_id).exists()
+
+
+def test_erasure_recovers_after_database_failure_before_commit(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    bystander = _user(db_session, "bystander")
+    erased = _seed_meeting(db_session, storage, owner)
+    kept = _seed_meeting(db_session, storage, bystander, canary=False)
+    client = _client(db_session, storage, owner, raise_server_exceptions=False)
+
+    def fail_commit() -> None:
+        assert not storage.get_audio_dir(erased).exists()
+        assert not storage.has_meeting_artifacts(erased)
+        db_session.execute(text("SELECT 1 / 0"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db_session, "commit", fail_commit)
+        response = client.delete(f"/api/v1/meetings/{erased}")
+    assert response.status_code == 500
+    db_session.rollback()
+    assert db_session.get(Meeting, erased) is not None
+    assert set(_counts(db_session, erased).values()) == {1}
+
+    assert client.delete(f"/api/v1/meetings/{erased}").status_code == 204
+    assert db_session.get(Meeting, erased) is None
+    assert set(_counts(db_session, erased).values()) == {0}
+    assert set(_counts(db_session, kept).values()) == {1}
+    assert storage.get_audio_path(kept, "wav").is_file()
+    assert storage.has_meeting_artifacts(kept)

@@ -23,7 +23,7 @@ from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
-from app.services.storage import Storage
+from app.services.storage import Storage, StorageError
 
 logger = logging.getLogger("backend.services.erasure")
 
@@ -80,7 +80,15 @@ def erase_meeting(
         db.commit()
 
     # 2. Xóa audio và artifacts trên đĩa
-    storage.delete_meeting_files(meeting_id)
+    try:
+        storage.delete_meeting_files(meeting_id)
+    except StorageError as exc:
+        logger.warning("Xóa tệp chưa hoàn tất: meeting_id=%s", meeting_id)
+        raise APIError(
+            code="INTERNAL_ERROR",
+            message="Chưa xóa hết tệp cuộc họp. Vui lòng thử lại.",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        ) from exc
 
     # 3. Xóa các dòng idempotency_keys của owner có response_body hoặc endpoint chứa meeting_id
     user_idem_records = (

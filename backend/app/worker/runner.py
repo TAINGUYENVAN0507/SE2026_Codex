@@ -209,6 +209,16 @@ def process_job(
 
     last_cancel_db_check = 0.0
     cached_db_cancelled = False
+    job_id = job.id
+
+    def database_cancelled(*, lock: bool = False) -> bool:
+        statement = select(Job.status).where(Job.id == job_id)
+        if lock:
+            statement = statement.with_for_update()
+        return db.scalar(statement.execution_options(autoflush=False)) in (
+            None,
+            JobStatus.CANCELLED.value,
+        )
 
     def check_cancelled() -> bool:
         nonlocal last_cancel_db_check, cached_db_cancelled
@@ -223,10 +233,7 @@ def process_job(
         if now_m - last_cancel_db_check >= 1.0:
             last_cancel_db_check = now_m
             try:
-                cur_status = db.execute(
-                    select(Job.status).where(Job.id == job.id)
-                ).scalar_one_or_none()
-                if cur_status is None or cur_status == JobStatus.CANCELLED.value:
+                if database_cancelled():
                     cached_db_cancelled = True
                     return True
             except Exception:
@@ -384,11 +391,14 @@ def process_job(
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
         nonlocal transcript_written
+        # Đồng bộ với thao tác hủy job trước khi xóa và bỏ qua cache kiểm tra định kỳ.
+        if stage in (Stage.MERGE, Stage.SUMMARIZE) and database_cancelled(lock=True):
+            raise PipelineCancelledError(stage)
         if stage == Stage.MERGE:
             persist_transcript(
                 db,
                 meeting_id=meeting.id,
-                job_id=job.id,
+                job_id=job_id,
                 artifact_path=artifact_file,
             )
             transcript_written = True
@@ -396,7 +406,7 @@ def process_job(
             persist_summary(
                 db,
                 meeting_id=meeting.id,
-                job_id=job.id,
+                job_id=job_id,
                 artifact_path=artifact_file,
             )
         if on_stage_done_callback:
@@ -414,6 +424,8 @@ def process_job(
             backend=pipeline_backend,
             env=pipeline_env,
         )
+        if database_cancelled(lock=True):
+            raise PipelineCancelledError()
 
         merged_stages = dict(job.stage_status or {})
         for k, v in outcome.stage_status.items():
@@ -545,16 +557,26 @@ def process_job(
         return job
 
     except PipelineCancelledError:
-        if sigterm_check and sigterm_check():
-            logger.info("Worker nhận SIGTERM: giải phóng job %s về queued", job.id)
+        existing_job = db.scalar(
+            select(Job)
+            .where(Job.id == job_id)
+            .execution_options(autoflush=False, populate_existing=True)
+        )
+        if (
+            existing_job is not None
+            and existing_job.status == JobStatus.RUNNING.value
+            and sigterm_check
+            and sigterm_check()
+        ):
+            logger.info("Worker nhận SIGTERM: giải phóng job %s về queued", job_id)
             release_job_on_sigterm(db, job, now=get_now())
         else:
-            logger.info("Job %s đã bị hủy", job.id)
-            existing_job = db.execute(select(Job).where(Job.id == job.id)).scalar_one_or_none()
-            if existing_job is not None:
+            logger.info("Job %s đã bị hủy", job_id)
+            if existing_job is not None and existing_job.status == JobStatus.RUNNING.value:
                 transition_job_status(existing_job, JobStatus.CANCELLED, now=get_now())
                 db.commit()
-            job.status = JobStatus.CANCELLED.value
+            else:
+                db.rollback()
             if workdir.exists():
                 shutil.rmtree(workdir, ignore_errors=True)
             meeting_artifacts_dir = workdir.parent
@@ -697,6 +719,12 @@ def run_worker_loop(
             if now_mono - last_cleanup_run >= cleanup_interval_sec:
                 try:
                     cleanup_res = run_retention_cleanup(db, storage=storage)
+                    if cleanup_res.file_cleanup_failures:
+                        logger.warning(
+                            "Cleanup chưa hoàn tất: %d cuộc họp còn lỗi tệp",
+                            cleanup_res.file_cleanup_failures,
+                            extra={"event": "retention_incomplete"},
+                        )
                     if (
                         cleanup_res.audio_expired_meetings > 0
                         or cleanup_res.operational_keys_cleaned > 0
