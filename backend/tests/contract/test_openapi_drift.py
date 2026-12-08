@@ -874,6 +874,26 @@ def test_get_config_endpoint(max_upload_mb: int, max_duration_sec: int) -> None:
         assert result.allowed_extensions == sorted(f".{ext}" for ext in SUPPORTED_EXTENSIONS)
 
 
+@pytest.mark.parametrize(
+    ("declared_capability", "expected"),
+    [
+        pytest.param("true", True, id="fake"),
+        pytest.param("false", False, id="disabled"),
+        pytest.param("true", True, id="real-provider-configured"),
+    ],
+)
+def test_config_reports_declared_worker_capability(
+    declared_capability: str, expected: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("WORKER_SUMMARIZATION_ENABLED", declared_capability)
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: Settings()
+    with TestClient(app) as client:
+        response = client.get("/api/v1/config")
+    assert response.status_code == 200
+    assert response.json()["llm_enabled"] is expected
+
+
 def _setup_openapi_auth_app():
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker

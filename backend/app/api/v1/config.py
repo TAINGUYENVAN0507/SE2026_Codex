@@ -24,5 +24,5 @@ def get_config(settings: Annotated[Settings, Depends(get_settings)]) -> ConfigOu
         max_duration_sec=settings.MAX_DURATION_SEC,
         allowed_extensions=sorted(f".{ext}" for ext in SUPPORTED_EXTENSIONS),
         export_formats=["txt", "json", "md"],
-        llm_enabled=True,
+        llm_enabled=settings.WORKER_SUMMARIZATION_ENABLED,
     )
