@@ -1,9 +1,12 @@
 """Kiểm thử API tải lên cuộc họp POST /meetings (BE-04)."""
 
+import asyncio
 import io
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from fastapi import UploadFile
@@ -12,8 +15,11 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.datastructures import Headers
+from starlette.responses import Response
+from starlette.types import Receive, Scope, Send
 
 from app.api.deps import get_current_user
+from app.core.admission import AdmissionControlMiddleware
 from app.core.config import get_settings
 from app.core.errors import APIError
 from app.core.security import create_access_token
@@ -472,6 +478,53 @@ def test_upload_stops_hashing_oversized_stream(
         assert stream.bytes_read <= 2 * mib
     assert test_db.scalar(select(IdempotencyKey)) is None
     assert not (test_storage.base_dir / "audio").exists()
+
+
+def test_upload_rejected_by_admission_leaves_no_partial_resources(
+    client: TestClient, test_db: Session, test_storage: LocalStorage
+) -> None:
+    entered = Event()
+    release = Event()
+
+    async def hold_one_slot(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == "/hold":
+            entered.set()
+            assert await asyncio.to_thread(release.wait, 5)
+            await Response(status_code=204)(scope, receive, send)
+            return
+        await client.app(scope, receive, send)
+
+    gateway = AdmissionControlMiddleware(hold_one_slot, max_inflight=1, queue_timeout_sec=0.1)
+    route = "/api/v1/meetings"
+    data = {"consent_confirmed": "true"}
+    files = {"file": ("sample.wav", b"sample", "audio/wav")}
+    key = str(uuid.uuid4())
+    headers = {"Idempotency-Key": key}
+    with TestClient(gateway) as gateway_client, ThreadPoolExecutor(max_workers=1) as executor:
+        busy = executor.submit(gateway_client.get, "/hold")
+        try:
+            assert entered.wait(3)
+            rejected = gateway_client.post(route, data=data, files=files, headers=headers)
+            assert rejected.status_code == 503
+            assert rejected.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+            assert int(rejected.headers["Retry-After"]) > 0
+            for model in (Meeting, Job, IdempotencyKey):
+                assert test_db.scalar(select(model)) is None
+            assert not (test_storage.base_dir / "audio").exists()
+        finally:
+            release.set()
+        assert busy.result(timeout=3).status_code == 204
+        retry = gateway_client.post(route, data=data, files=files, headers=headers)
+
+    assert retry.status_code == 201
+    meeting_id = retry.json()["meeting"]["id"]
+    assert test_db.scalar(select(Meeting)).id == meeting_id
+    assert test_db.scalar(select(Job)).meeting_id == meeting_id
+    record = test_db.scalars(select(IdempotencyKey)).one()
+    assert (record.key, record.status) == (key, "completed")
+    assert list((test_storage.base_dir / "audio").glob("*/*")) == [
+        test_storage.get_audio_path(meeting_id, "wav")
+    ]
 
 
 def test_upload_meeting_query_count_budget(
