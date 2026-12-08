@@ -28,6 +28,7 @@ from app.db.base import Base
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.edit_event import EditEvent
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -60,6 +61,7 @@ def test_db() -> Generator[Session, None, None]:
         Meeting.__table__,
         Job.__table__,
         IdempotencyKey.__table__,
+        FailedUploadCleanup.__table__,
         Speaker.__table__,
         Segment.__table__,
         EditEvent.__table__,
@@ -457,10 +459,10 @@ def test_cleanup_cli_returns_failure_only_for_the_incomplete_run(
         patch.setattr("sys.argv", ["cleanup.py"])
         assert cleanup_main() == 1
         failed = capsys.readouterr().out
-        assert "Dọn dẹp chưa hoàn tất" in failed and "1 cuộc họp còn lỗi tệp" in failed
+        assert "Dọn dẹp chưa hoàn tất" in failed and "1 mục còn lỗi tệp" in failed
         assert "CANARY_CLEANUP" not in failed
 
     monkeypatch.setattr("sys.argv", ["cleanup.py"])
     assert cleanup_main() == 0
-    assert "0 cuộc họp còn lỗi tệp" in capsys.readouterr().out
+    assert "0 mục còn lỗi tệp" in capsys.readouterr().out
     assert not test_storage.get_audio_path(meeting_id, "wav").exists()

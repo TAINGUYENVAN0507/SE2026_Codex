@@ -721,18 +721,21 @@ def run_worker_loop(
                     cleanup_res = run_retention_cleanup(db, storage=storage)
                     if cleanup_res.file_cleanup_failures:
                         logger.warning(
-                            "Cleanup chưa hoàn tất: %d cuộc họp còn lỗi tệp",
+                            "Cleanup chưa hoàn tất: %d mục còn lỗi tệp",
                             cleanup_res.file_cleanup_failures,
                             extra={"event": "retention_incomplete"},
                         )
                     if (
                         cleanup_res.audio_expired_meetings > 0
                         or cleanup_res.operational_keys_cleaned > 0
+                        or cleanup_res.failed_uploads_cleaned > 0
                     ):
                         logger.info(
-                            "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, %d idempotency_keys",
+                            "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, "
+                            "%d idempotency_keys, %d lượt tải lên lỗi",
                             cleanup_res.audio_expired_meetings,
                             cleanup_res.operational_keys_cleaned,
+                            cleanup_res.failed_uploads_cleaned,
                         )
                 except Exception as e:
                     logger.error("Lỗi khi chạy cleanup trong worker: %s", e)

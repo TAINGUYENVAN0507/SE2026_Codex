@@ -4,14 +4,17 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.services.retention import run_retention_cleanup
 from app.services.storage import LocalStorage, StorageError
+
+pytestmark = pytest.mark.pg_concurrent
 
 
 def test_retention_loads_only_expired_inactive_meetings(db_session: Session, tmp_path) -> None:
@@ -93,3 +96,50 @@ def test_retention_visits_each_batch_even_after_an_io_failure(
     assert (result.audio_expired_meetings, result.file_cleanup_failures) == (4, 1)
     assert storage.get_audio_path(ids[0], "wav").exists()
     assert all(not storage.get_audio_path(key, "wav").exists() for key in ids[1:])
+
+
+def test_retention_skips_failed_upload_locked_by_another_session(
+    db_session: Session, tmp_path
+) -> None:
+    storage = LocalStorage(tmp_path)
+    locked_id, free_id = sorted(str(uuid.uuid4()) for _ in range(2))
+    for meeting_id in (locked_id, free_id):
+        storage.save_upload(meeting_id, "wav", b"sample")
+        db_session.add(FailedUploadCleanup(meeting_id=meeting_id))
+    db_session.commit()
+
+    with Session(db_session.get_bind()) as other_session:
+        other_session.scalar(
+            select(FailedUploadCleanup)
+            .where(FailedUploadCleanup.meeting_id == locked_id)
+            .with_for_update()
+        )
+        result = run_retention_cleanup(db_session, storage)
+        assert (result.failed_uploads_cleaned, result.file_cleanup_failures) == (1, 0)
+        assert storage.get_audio_path(locked_id, "wav").is_file()
+        assert not storage.get_audio_dir(free_id).exists()
+        assert db_session.get(FailedUploadCleanup, free_id) is None
+
+    result = run_retention_cleanup(db_session, storage)
+    assert result.failed_uploads_cleaned == 1
+    assert db_session.get(FailedUploadCleanup, locked_id) is None
+    assert not storage.get_audio_dir(locked_id).exists()
+
+
+def test_retention_preserves_audio_when_the_upload_commit_succeeded(
+    db_session: Session, tmp_path
+) -> None:
+    storage = LocalStorage(tmp_path)
+    meeting_id = str(uuid.uuid4())
+    saved = storage.save_upload(meeting_id, "wav", b"sample")
+    owner = User(email="cleanup-commit@example.com", display_name="Mẫu", password_hash="test")
+    db_session.add(owner)
+    db_session.flush()
+    db_session.add(Meeting(id=meeting_id, owner_id=owner.id, title="Mẫu", audio_path=saved.path))
+    db_session.add(FailedUploadCleanup(meeting_id=meeting_id, owner_id=owner.id))
+    db_session.commit()
+
+    result = run_retention_cleanup(db_session, storage)
+    assert (result.failed_uploads_cleaned, result.file_cleanup_failures) == (0, 0)
+    assert db_session.get(FailedUploadCleanup, meeting_id) is None
+    assert storage.get_audio_path(meeting_id, "wav").read_bytes() == b"sample"

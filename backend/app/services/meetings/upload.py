@@ -8,12 +8,16 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import APIError
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.user import User
 from app.schemas.meeting import MeetingCreateOut
 from app.services.audio_validator import probe_audio, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
@@ -41,17 +45,37 @@ def _discard_upload(
     db: Session,
     storage: Storage,
     meeting_id: str,
+    user_id: str,
     idempotency_service: IdempotencyService,
     record_id: str | None,
 ) -> None:
     """Giữ lỗi upload ban đầu và nhả key kể cả khi còn tệp cần dọn."""
+    cleanup_pending = False
     try:
         storage.delete_meeting_files(meeting_id)
     except StorageError:
+        cleanup_pending = True
         logger.warning("Dọn tệp upload chưa hoàn tất: meeting_id=%s", meeting_id)
-    if record_id:
-        idempotency_service.fail(session=db, record_id=record_id)
+
+    if not cleanup_pending and not record_id:
+        return
+    try:
+        if cleanup_pending:
+            # Giữ chủ sở hữu nếu tài khoản còn tồn tại để DELETE /auth/me dọn được tệp.
+            owner_id = db.scalar(
+                select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+            )
+            db.add(FailedUploadCleanup(meeting_id=meeting_id, owner_id=owner_id))
+        if record_id:
+            idempotency_service.fail(session=db, record_id=record_id)
         db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        logger.error(
+            "Không lưu được kết quả dọn upload: meeting_id=%s",
+            meeting_id,
+            extra={"event": "upload_cleanup_state_write_failed", "meeting_id": meeting_id},
+        )
 
 
 def handle_meeting_upload(
@@ -129,26 +153,26 @@ def handle_meeting_upload(
             extension=clean_ext,
             stream=file.file,
         )
+        audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
     except FileTooLargeError as exc:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise APIError(
             code="FILE_TOO_LARGE",
             message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
         ) from exc
     except Exception:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
 
-    audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
     probe_fn = _get_probe_fn()
     try:
         probe_result = probe_fn(file_path=audio_file_path)
     except APIError:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
     except Exception as exc:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise APIError(
             code="AUDIO_INVALID",
             message="Tệp âm thanh bị lỗi hoặc định dạng không được hỗ trợ.",
@@ -252,22 +276,22 @@ def handle_meeting_upload(
                 response_body=response_data,
             )
         db.commit()
-        logger.info(
-            "Job %s đã được tạo cho cuộc họp %s",
-            job_id,
-            meeting_id,
-            extra={
-                "event": "job_created",
-                "job_id": job_id,
-                "meeting_id": meeting_id,
-                "stage": "preprocess",
-                "attempt": 1,
-                "status": "queued",
-            },
-        )
     except Exception:
         db.rollback()
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
 
+    logger.info(
+        "Job %s đã được tạo cho cuộc họp %s",
+        job_id,
+        meeting_id,
+        extra={
+            "event": "job_created",
+            "job_id": job_id,
+            "meeting_id": meeting_id,
+            "stage": "preprocess",
+            "attempt": 1,
+            "status": "queued",
+        },
+    )
     return MeetingCreateOut.model_validate(response_data), False, None

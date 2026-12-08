@@ -6,6 +6,7 @@ Bao gồm:
 - Transcript và tóm tắt trong DB được giữ lại cho tới khi người dùng chủ động xóa.
 - Bỏ qua các cuộc họp đang có tiến trình job active (queued, running, retry_scheduled).
 - Xóa các bản ghi idempotency_keys quá hạn lưu trữ vận hành (OPERATIONAL_RETENTION_DAYS).
+- Thử lại việc xóa tệp còn sót của lượt tải lên lỗi.
 - Hỗ trợ cờ dry_run để kiểm tra mà không thay đổi dữ liệu hay ổ đĩa.
 """
 
@@ -18,6 +19,7 @@ from sqlalchemy import Exists, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -99,6 +101,44 @@ def is_audio_retention_expired(
     return current_time >= target
 
 
+def _retry_failed_uploads(db: Session, storage: Storage, dry_run: bool) -> tuple[int, int]:
+    """Đếm mục chờ hoặc dọn theo lô, bỏ qua mục đang được tiến trình khác xử lý."""
+    if dry_run:
+        return db.scalar(select(func.count()).select_from(FailedUploadCleanup)) or 0, 0
+
+    cleaned, failures = 0, 0
+    last_id = ""
+    while True:
+        batch = list(
+            db.execute(
+                select(FailedUploadCleanup, Meeting.id)
+                .outerjoin(Meeting, Meeting.id == FailedUploadCleanup.meeting_id)
+                .where(FailedUploadCleanup.meeting_id > last_id)
+                .order_by(FailedUploadCleanup.meeting_id)
+                .limit(CLEANUP_BATCH_SIZE)
+                .with_for_update(of=FailedUploadCleanup, skip_locked=True)
+            )
+        )
+        if not batch:
+            return cleaned, failures
+
+        for pending, committed_meeting_id in batch:
+            last_id = pending.meeting_id
+            if committed_meeting_id is not None:
+                # Một lỗi kết nối lúc commit có thể che mất kết quả đã ghi thành công.
+                db.delete(pending)
+                continue
+            try:
+                storage.delete_meeting_files(pending.meeting_id)
+            except StorageError:
+                failures += 1
+                logger.warning("Dọn lại upload chưa hoàn tất: meeting_id=%s", pending.meeting_id)
+                continue
+            db.delete(pending)
+            cleaned += 1
+        db.commit()
+
+
 @dataclass
 class CleanupResult:
     """Kết quả thống kê sau khi chạy tiến trình dọn dẹp dữ liệu hết hạn."""
@@ -107,6 +147,7 @@ class CleanupResult:
     operational_keys_cleaned: int
     dry_run: bool
     file_cleanup_failures: int = 0
+    failed_uploads_cleaned: int = 0
 
 
 def run_retention_cleanup(
@@ -158,7 +199,9 @@ def run_retention_cleanup(
         if not dry_run:
             db.commit()
 
-    # 3. Dọn dẹp dữ liệu vận hành (idempotency_keys)
+    failed_uploads_cleaned, upload_cleanup_failures = _retry_failed_uploads(db, storage, dry_run)
+
+    # Dọn dẹp dữ liệu vận hành (idempotency_keys).
     op_days = settings.OPERATIONAL_RETENTION_DAYS
     op_cutoff = current_time - timedelta(days=op_days)
 
@@ -191,5 +234,6 @@ def run_retention_cleanup(
         audio_expired_meetings=audio_cleaned_count,
         operational_keys_cleaned=idempotency_cleaned_count,
         dry_run=dry_run,
-        file_cleanup_failures=file_cleanup_failures,
+        file_cleanup_failures=file_cleanup_failures + upload_cleanup_failures,
+        failed_uploads_cleaned=failed_uploads_cleaned,
     )

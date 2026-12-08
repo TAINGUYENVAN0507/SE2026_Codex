@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
 from app.db.models.edit_event import EditEvent
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -139,6 +140,30 @@ def erase_user(
     user_meetings = db.execute(select(Meeting).where(Meeting.owner_id == user_id)).scalars().all()
     for m in user_meetings:
         erase_meeting(db=db, storage=storage, meeting_id=m.id, current_user_id=user_id)
+
+    # Khóa tài khoản tới cuối transaction để cùng thứ tự khóa với việc ghi dấu upload.
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None:
+        return
+    pending_uploads = db.scalars(
+        select(FailedUploadCleanup)
+        .where(FailedUploadCleanup.owner_id == user_id)
+        .order_by(FailedUploadCleanup.meeting_id)
+        .with_for_update()
+    )
+    for pending in pending_uploads:
+        meeting_id = pending.meeting_id
+        try:
+            storage.delete_meeting_files(meeting_id)
+        except StorageError as exc:
+            db.rollback()
+            logger.warning("Xóa tệp upload chưa hoàn tất: meeting_id=%s", meeting_id)
+            raise APIError(
+                code="INTERNAL_ERROR",
+                message="Chưa xóa hết tệp đã tải lên. Vui lòng thử lại.",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            ) from exc
+        db.delete(pending)
 
     # 2. Xóa toàn bộ idempotency_keys của người dùng
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.user_id == user_id))

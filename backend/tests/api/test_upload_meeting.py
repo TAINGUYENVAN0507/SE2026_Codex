@@ -14,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -22,6 +23,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.audio_validator import AudioProbeResult
+from app.services.retention import run_retention_cleanup
 from app.services.storage import LocalStorage, StorageError, get_storage
 from app.services.storage.base import FileTooLargeError
 
@@ -45,6 +47,7 @@ def test_db() -> Generator[Session, None, None]:
         Meeting.__table__,
         Job.__table__,
         IdempotencyKey.__table__,
+        FailedUploadCleanup.__table__,
         Speaker.__table__,
         Segment.__table__,
     ]
@@ -309,22 +312,51 @@ def test_upload_preserves_rejection_and_releases_key_when_file_cleanup_fails(
     def fail_cleanup(_meeting_id: str) -> None:
         raise StorageError("CANARY_CLEANUP_ERROR")
 
-    monkeypatch.setattr(test_storage, "delete_meeting_files", fail_cleanup)
-    monkeypatch.setattr(
-        test_storage,
-        "max_upload_bytes",
-        1,
-    )
-    response = client.post(
-        "/api/v1/meetings",
-        data={"consent_confirmed": "true"},
-        files={"file": ("sample.wav", b"sample", "audio/wav")},
-        headers={"Idempotency-Key": str(uuid.uuid4())},
-    )
+    original_unlink = Path.unlink
+
+    def fail_temp_unlink(path: Path, *args, **kwargs) -> None:
+        if path.suffix == ".tmp" and path.is_relative_to(test_storage.base_dir / "audio"):
+            raise PermissionError("CANARY_CLEANUP_ERROR")
+        original_unlink(path, *args, **kwargs)
+
+    data = {"consent_confirmed": "true"}
+    files = {"file": ("sample.wav", b"sample", "audio/wav")}
+    headers = {"Idempotency-Key": str(uuid.uuid4())}
+    with monkeypatch.context() as failed_storage:
+        failed_storage.setattr(test_storage, "delete_meeting_files", fail_cleanup)
+        failed_storage.setattr(test_storage, "chunk_size", 2)
+        failed_storage.setattr(test_storage, "max_upload_bytes", 2)
+        failed_storage.setattr(Path, "unlink", fail_temp_unlink)
+        response = client.post("/api/v1/meetings", data=data, files=files, headers=headers)
 
     assert response.status_code == 413
     assert "CANARY_CLEANUP_ERROR" not in response.text
     assert test_db.scalar(select(IdempotencyKey)) is None
+    assert test_db.scalar(select(Meeting)) is None
+    [leftover] = list((test_storage.base_dir / "audio").glob("*/upload_*.tmp"))
+    assert leftover.read_bytes() == b"sa"
+
+    retry = client.post("/api/v1/meetings", data=data, files=files, headers=headers)
+    assert retry.status_code == 201
+    retry_id = retry.json()["meeting"]["id"]
+
+    # Phiên và storage khác mô phỏng worker tiếp nhận sau khi API đã kết thúc.
+    worker_storage = LocalStorage(base_dir=test_storage.base_dir)
+    with Session(test_db.get_bind()) as worker_db:
+        preview = run_retention_cleanup(worker_db, worker_storage, dry_run=True)
+        assert preview.failed_uploads_cleaned == 1
+        assert leftover.is_file()
+        with monkeypatch.context() as failed_storage:
+            failed_storage.setattr(worker_storage, "delete_meeting_files", fail_cleanup)
+            result = run_retention_cleanup(worker_db, worker_storage)
+            assert result.file_cleanup_failures == 1
+        assert leftover.is_file()
+        result = run_retention_cleanup(worker_db, worker_storage)
+        assert (result.failed_uploads_cleaned, result.file_cleanup_failures) == (1, 0)
+        assert worker_db.get(FailedUploadCleanup, leftover.parent.name) is None
+
+    assert not leftover.exists()
+    assert worker_storage.get_audio_path(retry_id, "wav").read_bytes() == b"sample"
 
 
 def test_upload_meeting_query_count_budget(
@@ -375,8 +407,6 @@ def test_meeting_audio_reports_real_size_and_null_when_removed(
 ) -> None:
     """GET /meetings/{id} và /meetings trả size_bytes thật, hoặc null + available=False khi mất."""
     from datetime import UTC, datetime, timedelta
-
-    from app.services.retention import run_retention_cleanup
 
     payload_bytes = b"RIFF" + b"\x01" * 1230
     expected_size = len(payload_bytes)

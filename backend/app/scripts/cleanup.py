@@ -37,7 +37,8 @@ def main() -> int:
         f"{mode_str}{outcome}: "
         f"{result.audio_expired_meetings} cuộc họp hết hạn audio, "
         f"{result.operational_keys_cleaned} idempotency_keys hết hạn, "
-        f"{result.file_cleanup_failures} cuộc họp còn lỗi tệp."
+        f"{result.failed_uploads_cleaned} lượt tải lên lỗi, "
+        f"{result.file_cleanup_failures} mục còn lỗi tệp."
     )
     return int(result.file_cleanup_failures > 0)
 
