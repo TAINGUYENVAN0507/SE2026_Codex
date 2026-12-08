@@ -28,6 +28,15 @@ from app.services.storage.base import FileTooLargeError
 logger = logging.getLogger(__name__)
 
 MeetingSource = Literal["upload", "recording"]
+UPLOAD_HASH_CHUNK_BYTES = 1024 * 1024
+
+
+def _file_too_large() -> APIError:
+    return APIError(
+        code="FILE_TOO_LARGE",
+        message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+    )
 
 
 def _get_probe_fn():
@@ -101,6 +110,9 @@ def handle_meeting_upload(
     """
     clean_ext = validate_extension_and_mime(file.filename or "", file.content_type)
     settings = get_settings()
+    max_upload_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    if file.size is not None and file.size > max_upload_bytes:
+        raise _file_too_large()
 
     meeting_title = (
         title.strip()
@@ -124,7 +136,11 @@ def handle_meeting_upload(
         ).encode("utf-8")
     )
     file.file.seek(0)
-    while chunk := file.file.read(1024 * 1024):
+    bytes_read = 0
+    while chunk := file.file.read(UPLOAD_HASH_CHUNK_BYTES):
+        bytes_read += len(chunk)
+        if bytes_read > max_upload_bytes:
+            raise _file_too_large()
         request_digest.update(chunk)
     file.file.seek(0)
 
@@ -158,11 +174,7 @@ def handle_meeting_upload(
         audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
     except FileTooLargeError as exc:
         _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
-        raise APIError(
-            code="FILE_TOO_LARGE",
-            message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-        ) from exc
+        raise _file_too_large() from exc
     except Exception:
         _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise

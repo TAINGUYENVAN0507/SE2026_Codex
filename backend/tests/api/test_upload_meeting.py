@@ -6,13 +6,16 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from fastapi import UploadFile
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.datastructures import Headers
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.errors import APIError
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.failed_upload import FailedUploadCleanup
@@ -24,6 +27,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.audio_validator import AudioProbeResult
+from app.services.meetings.upload import handle_meeting_upload
 from app.services.retention import run_retention_cleanup
 from app.services.storage import LocalStorage, StorageError, get_storage
 from app.services.storage.base import FileTooLargeError
@@ -238,7 +242,6 @@ def test_upload_meeting_audio_invalid_cleans_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Tệp audio hỏng qua ffprobe phải trả về 422 AUDIO_INVALID và dọn dẹp file rác."""
-    from app.core.errors import APIError
 
     def mock_probe_error(*args, **kwargs):
         raise APIError(
@@ -438,6 +441,35 @@ def test_upload_rejects_invalid_duration_and_releases_key(
     accepted = client.post("/api/v1/meetings", **payload)
     assert accepted.status_code == 201
     assert accepted.json()["meeting"]["duration_sec"] == 10.0
+
+
+def test_upload_stops_hashing_oversized_stream(
+    test_db: Session,
+    test_storage: LocalStorage,
+    auth_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class MeteredFile(io.BytesIO):
+        bytes_read = 0
+
+        def read(self, size: int = -1) -> bytes:
+            chunk = super().read(size)
+            self.bytes_read += len(chunk)
+            return chunk
+
+    mib = 1024 * 1024
+    monkeypatch.setattr(get_settings(), "MAX_UPLOAD_MB", 1)
+    monkeypatch.setattr(test_storage, "max_upload_bytes", mib)
+    with MeteredFile(b"a" * (4 * mib)) as stream:
+        upload = UploadFile(
+            stream, filename="large.wav", headers=Headers({"content-type": "audio/wav"})
+        )
+        with pytest.raises(APIError) as rejected:
+            handle_meeting_upload(test_db, test_storage, upload, auth_user.id, str(uuid.uuid4()))
+        assert rejected.value.status_code == 413
+        assert stream.bytes_read <= 2 * mib
+    assert test_db.scalar(select(IdempotencyKey)) is None
+    assert not (test_storage.base_dir / "audio").exists()
 
 
 def test_upload_meeting_query_count_budget(
