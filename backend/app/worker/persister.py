@@ -27,9 +27,11 @@ from typing import Any
 from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
 from meeting_pipeline.schemas import EvidenceItem, Stage, SummaryOutput, Transcript
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.summary import Summary
@@ -38,6 +40,14 @@ from app.db.models.transcript import Segment, Speaker
 logger = logging.getLogger("backend.worker.persister")
 
 MAX_SUMMARY_POINT_EVIDENCE_IDS = 50
+
+
+class SummaryLockTimeoutError(Exception):
+    """Lần lưu tóm tắt đã rollback và có thể thử lại từ checkpoint."""
+
+    code = "SUMMARY_LOCK_TIMEOUT"
+    message = "Hết hạn chờ khóa cơ sở dữ liệu khi lưu tóm tắt."
+    stage = Stage.SUMMARIZE
 
 
 def _serialize_summary_points(
@@ -273,6 +283,23 @@ def persist_summary(
     job_id: str,
     artifact_path: Path,
 ) -> None:
+    """Lưu checkpoint tóm tắt trong một transaction có giới hạn chờ khóa."""
+    try:
+        _persist_summary(db, meeting_id, job_id, artifact_path)
+    except OperationalError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "55P03":
+            raise
+        # Hủy cả transaction trước khi runner cập nhật trạng thái job trong cùng session.
+        db.rollback()
+        raise SummaryLockTimeoutError(SummaryLockTimeoutError.message) from exc
+
+
+def _persist_summary(
+    db: Session,
+    meeting_id: str,
+    job_id: str,
+    artifact_path: Path,
+) -> None:
     """Validate và lưu trữ dữ liệu summary và action items sau stage summarize vào cơ sở dữ liệu.
 
     Đảm bảo tính idempotent theo (job_id, "summarize") và thực hiện trong 1 transaction.
@@ -322,6 +349,12 @@ def persist_summary(
             job_id,
         )
         return
+
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            text("SELECT set_config('lock_timeout', :timeout, true)"),
+            {"timeout": f"{get_settings().DB_LOCK_TIMEOUT_MS}ms"},
+        )
 
     now = datetime.now(UTC)
 

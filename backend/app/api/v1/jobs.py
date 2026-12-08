@@ -65,7 +65,7 @@ def serialize_job(job: Job) -> JobOut:
         JobErrorOut(
             code=job.error_code,
             message=job.error_message or "",
-            retryable=job.can_retry,
+            retryable=job.status == "retry_scheduled" or job.can_retry,
             stage=job.stage,
         )
         if job.error_code
@@ -103,7 +103,12 @@ def get_job(
     current_user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> JobOut:
-    """Trả về trạng thái tiến trình job từ cơ sở dữ liệu."""
+    """Trả về trạng thái tiến trình job từ cơ sở dữ liệu.
+
+    Nếu hết hạn chờ khóa khi lưu tóm tắt, job có `error.code=SUMMARY_LOCK_TIMEOUT`
+    và `error.stage=summarize`. Trong trạng thái `retry_scheduled`, `next_run_at`
+    cho biết lúc worker có thể thử lưu lại. Khi đã hết số lượt, job chuyển `failed`.
+    """
     job = db.execute(
         select(Job)
         .join(Meeting, Meeting.id == Job.meeting_id)

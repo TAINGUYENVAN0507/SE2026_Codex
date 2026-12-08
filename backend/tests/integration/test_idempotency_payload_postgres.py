@@ -33,6 +33,8 @@ from app.main import create_app
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
 
+pytestmark = pytest.mark.pg_concurrent
+
 
 def _wav(frames: int = 16000) -> bytes:
     buf = io.BytesIO()

@@ -54,6 +54,8 @@ const messages: Record<string, string> = {
   STAGE_CRASHED: 'Một bước xử lý bị dừng đột ngột. Hãy thử xử lý lại.',
   STAGE_NOT_IMPLEMENTED: 'Bước xử lý này hiện chưa được hỗ trợ.',
   STAGE_TIMEOUT: 'Một bước xử lý quá thời gian cho phép. Hãy thử xử lý lại.',
+  SUMMARY_LOCK_TIMEOUT:
+    'Hệ thống đang bận nên chưa thể lưu tóm tắt. Hãy thử tạo lại tóm tắt sau.',
   TEXT_EMPTY: 'Nội dung không được để trống.',
   TEXT_TOO_LONG: 'Nội dung vượt quá độ dài cho phép. Hãy rút gọn rồi lưu lại.',
   UNPROCESSABLE_ENTITY:

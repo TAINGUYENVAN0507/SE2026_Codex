@@ -6,12 +6,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.meeting import Meeting
 from app.services.storage.local import LocalStorage
 from tests.integration.test_rerun_in_progress_postgres import _meeting_with_transcript
+
+pytestmark = pytest.mark.pg_concurrent
 
 REQUEST = """
 import json, os

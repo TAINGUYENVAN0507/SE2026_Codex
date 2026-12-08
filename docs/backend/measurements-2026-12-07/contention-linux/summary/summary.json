@@ -1,0 +1,154 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "api_workers": 4,
+  "kind": "summary",
+  "clients": 20,
+  "meetings": 1,
+  "worker_pids": [
+    9,
+    10,
+    11,
+    12
+  ],
+  "status_counts": {
+    "200": 1,
+    "409": 19,
+    "503": 0,
+    "500": 0
+  },
+  "p50_ms": 845.616,
+  "p95_ms": 903.692,
+  "percentile_method": "nearest-rank",
+  "lock_sql_count": 13,
+  "max_lock_acquisition_ms": 170.589,
+  "max_observed_lock_wait_ms": 156.565,
+  "lock_wait_sample_count": 130,
+  "lock_wait_sampling_scope": "Khoảng wait_event_type=Lock liên tục quan sát được; cận dưới do lấy mẫu cách ít nhất 2ms",
+  "lock_time_scope": "UPDATE trên summaries gồm chờ khóa và round-trip SQL",
+  "edit_events": 1,
+  "all_edited_rows_version_2": true,
+  "requests": [
+    {
+      "index": 0,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 801.965
+    },
+    {
+      "index": 1,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 804.627
+    },
+    {
+      "index": 2,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 919.442
+    },
+    {
+      "index": 3,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 836.007
+    },
+    {
+      "index": 4,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 885.813
+    },
+    {
+      "index": 5,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 812.609
+    },
+    {
+      "index": 6,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 776.541
+    },
+    {
+      "index": 7,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 845.616
+    },
+    {
+      "index": 8,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 780.669
+    },
+    {
+      "index": 9,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 895.917
+    },
+    {
+      "index": 10,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 892.972
+    },
+    {
+      "index": 11,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 758.008
+    },
+    {
+      "index": 12,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 757.343
+    },
+    {
+      "index": 13,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 861.351
+    },
+    {
+      "index": 14,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 886.827
+    },
+    {
+      "index": 15,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 740.417
+    },
+    {
+      "index": 16,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 884.14
+    },
+    {
+      "index": 17,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 882.338
+    },
+    {
+      "index": 18,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 903.692
+    },
+    {
+      "index": 19,
+      "status": 409,
+      "error_code": "VERSION_CONFLICT",
+      "elapsed_ms": 877.827
+    }
+  ]
+}

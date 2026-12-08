@@ -33,6 +33,9 @@ lượt trước 11-23 (thư mục đầy), để so với số cũ. summary.jso
 
 Sau mỗi lượt, harness xóa audio/ và artifacts/ của các meeting lượt đó tạo (--keep-audio để giữ).
 Trước 11-16 harness không dọn, nên thư mục lưu lớn dần qua các lượt (22.947 thư mục ngày 11-16).
+
+--base-url chạy client và đọc /metrics của API đã chạy sẵn. Hãy cấp tài khoản tải mẫu
+trên một stack kiểm thử riêng trước khi đo. Stack tự quản lý database, worker và storage.
 """
 
 from __future__ import annotations
@@ -314,10 +317,11 @@ THRESHOLDS = (1.5, 2.0)
 
 
 def scrape(base: str) -> dict:
-    text = httpx.get(f"{base}/metrics", timeout=30).text
+    response = httpx.get(f"{base}/metrics", timeout=30)
+    response.raise_for_status()
     return {
         (s.name, tuple(sorted(s.labels.items()))): s.value
-        for fam in text_string_to_metric_families(text)
+        for fam in text_string_to_metric_families(response.text)
         for s in fam.samples
     }
 
@@ -593,7 +597,9 @@ def child_main(
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--db", required=True, help="URL Postgres của DB TRỐNG sẽ bị tạo lại schema")
+    target = ap.add_mutually_exclusive_group(required=True)
+    target.add_argument("--db", help="URL Postgres của DB TRỐNG sẽ bị tạo lại schema")
+    target.add_argument("--base-url", help="URL của API kiểm thử đang chạy và có /metrics")
     ap.add_argument("--clients", type=int, default=40)
     ap.add_argument("--polls", type=int, default=5)
     ap.add_argument("--interval", type=float, default=2.0)
@@ -608,7 +614,7 @@ def main() -> int:
     ap.add_argument(
         "--app", default="app.main:app", help="ASGI app (để thử biến thể khi chẩn đoán)"
     )
-    ap.add_argument("--api-workers", type=int, default=1, help="số process uvicorn")
+    ap.add_argument("--api-workers", type=int, help="số process uvicorn của API đang đo")
     ap.add_argument(
         "--client-procs",
         type=int,
@@ -630,12 +636,43 @@ def main() -> int:
     )
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    if args.base_url:
+        url = httpx.URL(args.base_url)
+        if (
+            url.scheme not in {"http", "https"}
+            or not url.host
+            or url.userinfo
+            or url.query
+            or url.fragment
+        ):
+            ap.error("--base-url cần URL HTTP(S) tuyệt đối, chỉ gồm host, cổng và đường dẫn gốc")
+        args.base_url = args.base_url.rstrip("/")
+        if args.server_cpus or args.keep_audio or args.storage != "temp":
+            ap.error("Tùy chọn quản lý process và storage của server yêu cầu --db")
+    else:
+        args.api_workers = args.api_workers if args.api_workers is not None else 1
     server_cpus = parse_cpus(args.server_cpus)
     client_cpus = parse_cpus(args.client_cpus)
     check_disjoint(server_cpus, client_cpus)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp())
+    tmp = Path(tempfile.mkdtemp(prefix="vt018-load-"))
+    try:
+        return measure(args, out, tmp, server_cpus, client_cpus)
+    finally:
+        if args.keep_audio and args.storage == "temp":
+            print(f"Giữ file của lượt đo trong {storage_dir(args.storage, tmp)}", file=sys.stderr)
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def measure(args, out: Path, tmp: Path, server_cpus, client_cpus) -> int:
+    base = args.base_url or f"http://127.0.0.1:{args.port}"
+    wav = tmp / "load.wav"
+    make_wav(wav)
+    if args.base_url:
+        return measure_requests(args, out, base, wav, client_cpus)
+
     prom_dir = tmp / "prometheus"
     prom_dir.mkdir()
     storage = storage_dir(args.storage, tmp)
@@ -660,9 +697,6 @@ def main() -> int:
         capture_output=True,
     )
 
-    wav = tmp / "load.wav"
-    make_wav(wav)
-    base = f"http://127.0.0.1:{args.port}"
     api_log = tmp / "api.stdout"
     api = subprocess.Popen(
         [
@@ -699,6 +733,39 @@ def main() -> int:
         if hasattr(os, "sched_getaffinity")
         else {}
     )
+    return measure_requests(
+        args,
+        out,
+        base,
+        wav,
+        client_cpus,
+        env=env,
+        storage=storage,
+        audio_dirs_at_start=audio_dirs_at_start,
+        api=api,
+        worker=worker,
+        api_log=api_log,
+        server_cpus=server_cpus,
+        affinity=affinity,
+    )
+
+
+def measure_requests(
+    args,
+    out,
+    base,
+    wav,
+    client_cpus,
+    *,
+    env=None,
+    storage=None,
+    audio_dirs_at_start=None,
+    api=None,
+    worker=None,
+    api_log=None,
+    server_cpus=None,
+    affinity=None,
+) -> int:
     try:
         wait_ready(base)
         snaps: dict = {}
@@ -709,7 +776,7 @@ def main() -> int:
                 snaps["before"] = scrape(base)
             except httpx.HTTPError as e:
                 snaps["error"] = type(e).__name__
-            if HAS_PROC:
+            if HAS_PROC and api is not None:
                 snaps["cpu_before"] = {
                     "api": cpu_snapshot(api.pid),
                     "worker": cpu_snapshot(worker.pid),
@@ -719,7 +786,7 @@ def main() -> int:
         def after_uploads() -> None:
             # Upload cuối của mọi process sinh tải đã xong; pha poll sau đó phần lớn là ngủ.
             snaps["t_uploads"] = time.perf_counter()
-            if HAS_PROC:
+            if HAS_PROC and api is not None:
                 snaps["cpu_after"] = {
                     "api": cpu_snapshot(api.pid),
                     "worker": cpu_snapshot(worker.pid),
@@ -791,42 +858,52 @@ def main() -> int:
         if "before" in snaps:
             snaps["after"] = scrape(base)
 
-        max_connections = subprocess.run(
-            [
-                "uv",
-                "run",
-                "python",
-                "-c",
-                "from sqlalchemy import create_engine,text;import os;"
-                "e=create_engine(os.environ['DATABASE_URL']);"
-                "print(e.connect().execute(text('show max_connections')).scalar())",
-            ],
-            cwd=BACKEND,
-            env=env,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
+        max_connections = (
+            subprocess.run(
+                [
+                    "uv",
+                    "run",
+                    "python",
+                    "-c",
+                    "from sqlalchemy import create_engine,text;import os;"
+                    "e=create_engine(os.environ['DATABASE_URL']);"
+                    "print(e.connect().execute(text('show max_connections')).scalar())",
+                ],
+                cwd=BACKEND,
+                env=env,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            if env is not None
+            else None
+        )
 
         with httpx.Client(base_url=base, timeout=30) as c:
             c.post("/api/v1/auth/login", json={"email": EMAIL, "password": PASSWORD})
             listing = c.get("/api/v1/meetings", params={"page_size": 100}).json()
     finally:
-        api.terminate()
-        worker.terminate()
-        api.wait(timeout=15)
-        worker.wait(timeout=15)
+        if api is not None:
+            api.terminate()
+            worker.terminate()
+            api.wait(timeout=15)
+            worker.wait(timeout=15)
 
     # Worker đã dừng nên không còn ghi artifact. Lượt lỗi giữa chừng không tới đây và để lại file.
-    storage_cleanup = {
-        "storage": args.storage,
-        "audio_dirs_at_start": audio_dirs_at_start,
-        "kept": args.keep_audio,
-    }
-    if not args.keep_audio:
+    storage_cleanup = (
+        {"storage": "external", "kept": True}
+        if storage is None
+        else {
+            "storage": args.storage,
+            "audio_dirs_at_start": audio_dirs_at_start,
+            "kept": args.keep_audio,
+        }
+    )
+    if storage is not None and not args.keep_audio:
         meeting_ids = run_meeting_ids(args.db)
         storage_cleanup["meetings"] = len(meeting_ids)
         storage_cleanup["removed_dirs"] = remove_run_files(storage, meeting_ids)
-    storage_cleanup["audio_dirs_at_end"] = count_dirs(storage / "audio")
+    if storage is not None:
+        storage_cleanup["audio_dirs_at_end"] = count_dirs(storage / "audio")
 
     with (out / "raw.csv").open("w", newline="") as f:
         w = csv.writer(f)
@@ -879,7 +956,7 @@ def main() -> int:
         "meeting_status_at_end": statuses,
         "storage_cleanup": storage_cleanup,
         # stdout của API không giữ lại (có request_id); chỉ giữ số đếm, để kiểm log dưới tải.
-        "api_log": api_log_stats(api_log),
+        "api_log": api_log_stats(api_log) if api_log is not None else None,
         # Số CPU từng process API và worker dùng từ lúc thả tới upload cuối; luồng chính của
         # process uvicorn là event loop, nên main_thread_cpus gần 1,0 là event loop đã bão hòa.
         "server_cpu": {
@@ -894,7 +971,9 @@ def main() -> int:
             },
         }
         if "cpu_after" in snaps and "cpu_before" in snaps
-        else {"skipped": "không có /proc (chỉ đo trên Linux)"},
+        else {
+            "skipped": "API bên ngoài" if args.base_url else "không có /proc (chỉ đo trên Linux)"
+        },
         "verdict": verdicts(rows, errors, args.threshold)["all"],
         "verdict_upload": verdicts(rows, errors, args.threshold)["upload"],
     }
@@ -906,7 +985,9 @@ def main() -> int:
         summary["server_count_vs_client"] = {
             k: {"server": summary["server"][k].get("n", 0), "client": sent[k]} for k in sent
         }
-    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2))
+    (out / "summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     (out / "env.json").write_text(
         json.dumps(
             {
@@ -914,7 +995,7 @@ def main() -> int:
                 "python": sys.version.split()[0],
                 "httpx": httpx.__version__,
                 "client_keepalive_expiry_s": CLIENT_KEEPALIVE_EXPIRY_S,
-                "prometheus_multiproc": True,
+                "prometheus_multiproc": True if env is not None else None,
                 "platform": platform.platform(),
                 "cpu_count": os.cpu_count(),
                 "git_commit": subprocess.run(
@@ -929,7 +1010,9 @@ def main() -> int:
                     env=env,
                     capture_output=True,
                     text=True,
-                ).stdout.strip(),
+                ).stdout.strip()
+                if env is not None
+                else None,
                 "args": {k: v for k, v in vars(args).items() if k != "db"},
                 # Cấu hình có hiệu lực (biến môi trường hoặc mặc định trong Settings) và giới hạn của DB.
                 "settings": json.loads(
@@ -949,10 +1032,12 @@ def main() -> int:
                         text=True,
                     ).stdout
                     or "{}"
-                ),
+                )
+                if env is not None
+                else None,
                 "postgres_max_connections": max_connections,
-                "pipeline_backend": "fake",
-                "workers": 1,
+                "pipeline_backend": "fake" if env is not None else None,
+                "workers": 1 if env is not None else None,
                 "api_workers": args.api_workers,
                 "client_procs": args.client_procs,
                 "server_cpus": sorted(server_cpus) if server_cpus else None,
@@ -960,7 +1045,8 @@ def main() -> int:
                 "affinity_read_back": affinity,
             },
             indent=2,
-        )
+        ),
+        encoding="utf-8",
     )
     srv = summary["server"]
 
@@ -1013,6 +1099,19 @@ def main() -> int:
         if "skipped" not in sc
         else f"CPU phía server: {sc['skipped']}."
     )
+    if api_log is None:
+        local_md = "Stack bên ngoài quản lý stdout, cơ sở dữ liệu và thư mục lưu của lượt đo."
+        topology_md = "API, worker và PostgreSQL thuộc stack được chỉ định bằng --base-url."
+    else:
+        app_log = summary["api_log"]
+        local_md = (
+            f"Stdout của API: {app_log['lines']} dòng, gồm {app_log['app_access']} dòng access của app, "
+            f"{app_log['uvicorn_access']} dòng access của uvicorn, "
+            f"{app_log['with_query_string']} dòng có query string.\n\n"
+            f"Thư mục audio ({args.storage}) có {storage_cleanup['audio_dirs_at_start']} thư mục trước lượt "
+            f"đo và {storage_cleanup['audio_dirs_at_end']} thư mục sau lượt đo."
+        )
+        topology_md = f"Client, API, worker và PostgreSQL chung một máy ({os.cpu_count()} CPU)."
     md = f"""# Kết quả tải VT-018 ({args.clients} client đồng thời)
 
 | Loại | n | p50 (s) | p95 (s) | max (s) |
@@ -1030,9 +1129,8 @@ Máy sinh tải dùng trung bình {summary["client_cpu"]["cpus_busy"]} CPU trong
 
 Tìm kiếm: {args.search} lượt mỗi client sau upload (wildcard `%`, `_`, `100%` và tiêu đề của client); kết quả sai: **{summary["search"]["wrong_results"]}**. Khi có tìm kiếm, dòng upload phía server gộp cả GET `/api/v1/meetings` (histogram chỉ có nhãn route). Dòng "tất cả" chỉ gộp upload và poll.
 
-Stdout của API: {summary["api_log"]["lines"]} dòng, trong đó {summary["api_log"]["app_access"]} dòng access của app, {summary["api_log"]["uvicorn_access"]} dòng access của uvicorn; dòng có query string: **{summary["api_log"]["with_query_string"]}**.
+{local_md}
 
-Thư mục lưu ({"thư mục trống của lượt, STORAGE_DIR" if args.storage == "temp" else "`backend/appdata` thật"}) có {storage_cleanup["audio_dirs_at_start"]} thư mục lúc bắt đầu, {storage_cleanup["audio_dirs_at_end"]} lúc kết thúc ({"giữ file của lượt này" if args.keep_audio else f"đã xóa {storage_cleanup['removed_dirs']} thư mục audio và artifact của {storage_cleanup['meetings']} meeting lượt này tạo"}).
 Kết nối nằm rảnh từ lúc đăng nhập tới lúc upload: p50 {summary["idle_before_upload"]["p50_s"]} s, max {summary["idle_before_upload"]["max_s"]} s; {summary["idle_before_upload"]["over_uvicorn_keepalive_5s"]}/{summary["idle_before_upload"]["n"]} quá 5 s (timeout keep-alive mặc định của uvicorn). Lỗi upload chi tiết: `summary.json`, khóa `create_error_detail`.
 
 ## Phía server (`/metrics`, hiệu giữa lúc thả barrier và lúc mọi client xong)
@@ -1043,18 +1141,12 @@ Kết nối nằm rảnh từ lúc đăng nhập tới lúc upload: p50 {summary
 
 - Worker chạy mỗi lúc 1 job, hàng đợi dài dần trong lúc đo; đây là độ trễ của API, không phải thông lượng pipeline.
 - Pipeline là fake, audio WAV im lặng 3 giây; chưa phản ánh tải của ASR/diarize thật.
-- Client, API, worker và Postgres chung một máy ({os.cpu_count()} CPU), nên tranh chấp CPU làm số đo xấu hơn môi trường tách riêng.
+- {topology_md}
 - Client là thread Python ({args.client_procs} process, {-(-args.clients // args.client_procs)} thread mỗi process); số phía client gồm cả thời gian chờ GIL của máy sinh tải.
 - Một lần chạy, chưa lặp để lấy khoảng tin cậy. Chi tiết máy ở `env.json`, từng request ở `raw.csv`.
 """
-    (out / "summary.md").write_text(md)
+    (out / "summary.md").write_text(md, encoding="utf-8")
     print(md)
-    # Thư mục tạm của lượt (WAV mẫu, /metrics, storage temp). Trước 11-23 không xóa, nên mỗi lượt
-    # để lại một thư mục trong /tmp. --keep-audio với storage temp thì giữ để xem file.
-    if args.keep_audio and args.storage == "temp":
-        print(f"Giữ file của lượt đo trong {storage}", file=sys.stderr)
-    else:
-        shutil.rmtree(tmp, ignore_errors=True)
     return 0 if summary["verdict"] == "PASS" else 1
 
 

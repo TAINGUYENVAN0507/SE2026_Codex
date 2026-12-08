@@ -74,3 +74,11 @@ Các mã lỗi dưới đây trích xuất từ enum `ErrorCode` trong `contract
 | `PIPELINE_OUTPUT_INVALID` | 500 | Dữ liệu đầu ra của pipeline vi phạm JSON schema hoặc sai `schema_version` | Dữ liệu kết quả xử lý của pipeline không hợp lệ. |
 | `PIPELINE_CANCELLED` | 499 | Pipeline bị hủy chủ động do người dùng xóa cuộc họp khi đang xử lý | Tiến trình xử lý cuộc họp đã bị hủy. |
 | `INTERNAL_ERROR` | 500 | Lỗi nội bộ không xác định trong runner hoặc stage pipeline | Đã xảy ra lỗi nội bộ trong hệ thống pipeline. |
+
+## Lỗi lưu kết quả của worker
+
+Các mã dưới đây nằm trong `error.code` của phản hồi HTTP 200 từ `GET /api/v1/jobs/{job_id}`.
+
+| Mã lỗi | HTTP | Nguyên nhân | Thông điệp |
+|---|---|---|---|
+| `SUMMARY_LOCK_TIMEOUT` | 200 | PostgreSQL hết hạn chờ khóa khi lưu tóm tắt hoặc công việc. Job được lên lịch thử lại, hoặc chuyển `failed` khi hết lượt. | Hết hạn chờ khóa cơ sở dữ liệu khi lưu tóm tắt. |

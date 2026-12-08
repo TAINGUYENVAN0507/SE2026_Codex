@@ -1,0 +1,522 @@
+[
+  {
+    "pid": 1884,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 4.639
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 9.161
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 12.641
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 19.547
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 23.174
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 4.843
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 4.843
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 28.017
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 8.492
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 3.649
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 8.492
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 31.666
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 12.109
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 12.109
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 7.266
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 35.283
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 16.764
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 16.764
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 4.655
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 11.922
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 39.939
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 4.252
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 21.017
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 21.017
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 8.908
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 16.174
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 44.191
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 9.46
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 26.224
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 26.224
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 0.0
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 14.115
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 21.382
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 49.399
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 14.796
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 31.56
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 31.56
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 5.336
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 19.451
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 26.717
+  },
+  {
+    "pid": 1884,
+    "observed_wait_ms": 54.735
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 23.267
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 40.031
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 40.031
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 13.807
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 27.922
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 35.188
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 27.913
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 44.677
+  },
+  {
+    "pid": 1898,
+    "observed_wait_ms": 44.677
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 18.453
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 32.568
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 39.835
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 35.785
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 52.55
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 26.326
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 40.441
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 47.707
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 39.554
+  },
+  {
+    "pid": 1894,
+    "observed_wait_ms": 56.318
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 30.094
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 44.209
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 51.475
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 45.713
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 36.253
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 57.635
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 50.368
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 49.769
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 40.309
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 61.69
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 54.424
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 54.569
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 45.109
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 66.49
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 59.224
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 59.655
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 50.196
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 71.577
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 64.311
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 67.078
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 57.618
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 79.0
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 71.734
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 72.755
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 63.296
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 84.677
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 77.411
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 76.511
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 67.052
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 88.433
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 81.167
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 83.398
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 73.938
+  },
+  {
+    "pid": 1885,
+    "observed_wait_ms": 95.319
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 88.053
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 77.752
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 87.212
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 91.867
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 81.315
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 90.775
+  },
+  {
+    "pid": 1886,
+    "observed_wait_ms": 95.431
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 86.507
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 95.967
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 91.231
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 100.691
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 95.724
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 105.183
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 100.627
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 110.087
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 104.084
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 113.544
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 109.767
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 119.227
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 113.343
+  },
+  {
+    "pid": 1883,
+    "observed_wait_ms": 122.803
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 116.867
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 120.691
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 124.768
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 128.224
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 133.941
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 137.758
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 142.116
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 148.387
+  },
+  {
+    "pid": 1881,
+    "observed_wait_ms": 156.565
+  }
+]

@@ -1,0 +1,155 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "api_workers": 4,
+  "kind": "segments",
+  "clients": 20,
+  "meetings": 1,
+  "worker_pids": [
+    9,
+    10,
+    11,
+    12
+  ],
+  "status_counts": {
+    "200": 20,
+    "409": 0,
+    "503": 0,
+    "500": 0
+  },
+  "p50_ms": 846.525,
+  "p95_ms": 1065.713,
+  "percentile_method": "nearest-rank",
+  "lock_sql_count": 20,
+  "max_lock_acquisition_ms": 353.74,
+  "max_observed_lock_wait_ms": 345.824,
+  "lock_wait_sample_count": 912,
+  "lock_wait_sampling_scope": "Khoảng wait_event_type=Lock liên tục quan sát được; cận dưới do lấy mẫu cách ít nhất 2ms",
+  "lock_time_scope": "FOR UPDATE trên meetings gồm chờ khóa và round-trip SQL",
+  "edit_events": 20,
+  "all_edited_rows_version_2": true,
+  "requests": [
+    {
+      "index": 0,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 1039.145
+    },
+    {
+      "index": 1,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 644.042
+    },
+    {
+      "index": 2,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 756.402
+    },
+    {
+      "index": 3,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 950.783
+    },
+    {
+      "index": 4,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 974.875
+    },
+    {
+      "index": 5,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 1065.713
+    },
+    {
+      "index": 6,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 908.707
+    },
+    {
+      "index": 7,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 1004.618
+    },
+    {
+      "index": 8,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 890.875
+    },
+    {
+      "index": 9,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 923.618
+    },
+    {
+      "index": 10,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 784.617
+    },
+    {
+      "index": 11,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 824.096
+    },
+    {
+      "index": 12,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 846.525
+    },
+    {
+      "index": 13,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 1073.782
+    },
+    {
+      "index": 14,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 816.567
+    },
+    {
+      "index": 15,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 611.554
+    },
+    {
+      "index": 16,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 1025.918
+    },
+    {
+      "index": 17,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 713.395
+    },
+    {
+      "index": 18,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 661.737
+    },
+    {
+      "index": 19,
+      "status": 200,
+      "error_code": null,
+      "elapsed_ms": 695.948
+    }
+  ],
+  "all_segments_version_2": true
+}

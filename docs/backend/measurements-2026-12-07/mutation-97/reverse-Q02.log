@@ -1,0 +1,622 @@
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+________ test_runbook_finds_the_blocker_and_confirms_timeout_recovery _________
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001FF1E1AAC30>
+storage = <app.services.storage.local.LocalStorage object at 0x000001FF1E230CB0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FF1E25C380>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001FF1E25C350>
+
+    def test_runbook_finds_the_blocker_and_confirms_timeout_recovery(
+        db_session: Session, storage, monkeypatch, caplog
+    ) -> None:
+        """Tìm khóa khi request đang chờ, đọc event/metric rồi xác nhận sửa lại thành công."""
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "700")
+        get_settings.cache_clear()
+        caplog.set_level(logging.WARNING)
+        timings = {}
+        user, meeting, _, segment = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
+        meeting_id, segment_id = meeting.id, segment.id
+        engine = db_session.get_bind()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        url = f"/api/v1/meetings/{meeting_id}/segments/{segment_id}"
+        counter_before = LOCK_TIMEOUTS._value.get()
+        try:
+            with Session(engine) as blocker, TestClient(app) as client, ThreadPoolExecutor() as pool:
+                started = perf_counter()
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                timings["hold_lock_ms"] = (perf_counter() - started) * 1000
+                started = perf_counter()
+                pending = pool.submit(
+                    client.patch, url, json={"text": "Bản sửa tổng hợp", "version": 1}
+                )
+                _wait_for_meeting_lock(db_session, pending)
+                query_started = perf_counter()
+                with engine.connect() as monitor:
+                    rows = monitor.execute(text(BLOCKING_TRANSACTIONS_SQL)).mappings().all()
+                timings["diagnose_sql_ms"] = (perf_counter() - query_started) * 1000
+                assert rows and all(row["wait_event_type"] == "Lock" for row in rows)
+                assert any(row["blocking_state"] == "idle in transaction" for row in rows)
+>               response = pending.result(timeout=2)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_meeting_lock_runbook.py:86:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = None, timeout = 2
+
+    def result(self, timeout=None):
+        """Return the result of the call that the future represents.
+
+        Args:
+            timeout: The number of seconds to wait for the result if the future
+                isn't done. If None, then there is no limit on the wait time.
+
+        Returns:
+            The result of the call that the future represents.
+
+        Raises:
+            CancelledError: If the future was cancelled.
+            TimeoutError: If the future didn't finish executing before the given
+                timeout.
+            Exception: If the call raised then that exception will be raised.
+        """
+        try:
+            with self._condition:
+                if self._state in [CANCELLED, CANCELLED_AND_NOTIFIED]:
+                    raise CancelledError()
+                elif self._state == FINISHED:
+                    return self.__get_result()
+
+                self._condition.wait(timeout)
+
+                if self._state in [CANCELLED, CANCELLED_AND_NOTIFIED]:
+                    raise CancelledError()
+                elif self._state == FINISHED:
+                    return self.__get_result()
+                else:
+>                   raise TimeoutError()
+E                   TimeoutError
+
+C:\Users\AD\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\concurrent\futures\_base.py:458: TimeoutError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:06:01.853202+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:01.854198+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:01.986568+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.139111+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.193050+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.640702+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.656005+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.668629+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.696184+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:02.722895+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+---------------------------- Captured stderr call -----------------------------
+{"timestamp": "2026-12-07T13:06:06.266074+00:00", "level": "INFO", "logger": "app.access", "message": "HTTP request completed", "request_id": "f2c3f9b7-555f-41cc-925e-99521ae0713b", "method": "PATCH", "path": "/api/v1/meetings/91489cf4-bb8f-4b84-84d8-4074c47685be/segments/040b6e05-ce8b-4785-ba8e-5b35df6b8abb", "status_code": 500, "duration_ms": 3127.05}
+{"timestamp": "2026-12-07T13:06:06.267985+00:00", "level": "INFO", "logger": "httpx2", "message": "HTTP Request: PATCH http://testserver/api/v1/meetings/91489cf4-bb8f-4b84-84d8-4074c47685be/segments/040b6e05-ce8b-4785-ba8e-5b35df6b8abb \"HTTP/1.1 500 Internal Server Error\"", "request_id": null}
+------------------------------ Captured log call ------------------------------
+INFO     app.access:middleware.py:49 HTTP request completed
+INFO     httpx2:_client.py:1079 HTTP Request: PATCH http://testserver/api/v1/meetings/91489cf4-bb8f-4b84-84d8-4074c47685be/segments/040b6e05-ce8b-4785-ba8e-5b35df6b8abb "HTTP/1.1 500 Internal Server Error"
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:06:06.944974+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:06.944974+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:06.999777+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.013902+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.034561+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.048362+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.061460+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.081989+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.156790+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.185546+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+_______ test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment] _______
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001FF1E7B0EF0>
+storage = <app.services.storage.local.LocalStorage object at 0x000001FF1E77E450>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FF1E77DA00>
+route = 'segment'
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001FF1E77F740>
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -> None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+>               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"18992369-d654-46df-925b-a81285dbc37c"}}
+E               assert 500 == 503
+E                +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:587: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:06:07.489873+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.490444+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.571854+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.661272+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:07.717457+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:08.057081+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:08.071122+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:08.081709+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:08.102428+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:08.124778+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:06:09.396833+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.397403+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.454746+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.465255+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.483946+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.496071+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.508227+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.525214+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.593653+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.622036+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+_______ test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker] _______
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001FF1E88DC10>
+storage = <app.services.storage.local.LocalStorage object at 0x000001FF1E92D1F0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FF1E92D370>
+route = 'speaker'
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001FF1E92D460>
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -> None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+>               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"2905b21c-95cf-415b-9043-880a62b8a7bd"}}
+E               assert 500 == 503
+E                +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:587: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:06:09.870628+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.870628+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:09.989970+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.106682+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.188794+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.518090+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.533902+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.544347+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.567430+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:10.596885+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:06:12.170585+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.171124+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.203111+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.215732+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.231982+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.243673+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.255838+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.271659+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.321703+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.339026+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+________ test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun] ________
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001FF1E654EC0>
+storage = <app.services.storage.local.LocalStorage object at 0x000001FF1D23EDE0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FF1D23EF30>
+route = 'rerun'
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001FF1E1A86B0>
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -> None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+>               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"641bdc93-946b-49d0-9e88-d82c3bdcd227"}}
+E               assert 500 == 503
+E                +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:587: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:06:12.558345+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.558905+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.619461+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.699012+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:12.739554+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:13.010216+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:13.023508+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:13.031433+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:13.049248+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:13.066648+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:06:14.345372+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.345372+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.385854+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.399906+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.417993+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.430163+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.443148+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.461308+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.534787+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.559091+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+_____ test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun] _____
+
+db_session = <sqlalchemy.orm.session.Session object at 0x000001FF1E686C90>
+storage = <app.services.storage.local.LocalStorage object at 0x000001FF1E9A8830>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FF1E9A9F40>
+route = 'keyed-rerun'
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001FF1E9AA3F0>
+
+    @pytest.mark.parametrize("route", ["segment", "speaker", "rerun", "keyed-rerun"])
+    def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
+        db_session: Session, storage: LocalStorage, monkeypatch, route: str, caplog
+    ) -> None:
+        """Khóa do kết nối riêng giữ phải cắt request, không đổi dữ liệu hay giữ key đang xử lý."""
+        from app.core.config import get_settings
+        from app.db.models.idempotency import IdempotencyKey
+
+        monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "150")
+        get_settings.cache_clear()
+        user, meeting, speaker, segment = _meeting_with_transcript(
+            db_session, storage, "ready", "succeeded"
+        )
+        engine = db_session.get_bind()
+        meeting_id, speaker_id, segment_id = meeting.id, speaker.id, segment.id
+        db_session.rollback()
+        app = create_app()
+
+        def independent_session():
+            with Session(engine) as session:
+                yield session
+
+        app.dependency_overrides[get_db] = independent_session
+        app.dependency_overrides[get_current_user] = lambda: user
+        app.dependency_overrides[get_storage] = lambda: storage
+        base = f"/api/v1/meetings/{meeting_id}"
+        key = str(uuid.uuid4())
+        caplog.set_level(logging.WARNING)
+        try:
+            with Session(engine) as blocker, TestClient(app, raise_server_exceptions=False) as client:
+                blocker.execute(select(Meeting).where(Meeting.id == meeting_id).with_for_update())
+                # Bản cũ không có lock_timeout; statement_timeout chỉ giúp test đỏ kết thúc hữu hạn.
+                from sqlalchemy import event
+
+                def bound_old_code(connection, cursor, statement, parameters, context, executemany):
+                    if "FOR UPDATE" in statement:
+                        cursor.execute("SET LOCAL statement_timeout = '900ms'")
+
+                event.listen(engine, "before_cursor_execute", bound_old_code)
+                try:
+                    started = perf_counter()
+                    if route == "segment":
+                        response = client.patch(
+                            f"{base}/segments/{segment_id}", json={"text": "bản sửa", "version": 1}
+                        )
+                    elif route == "speaker":
+                        response = client.patch(
+                            f"{base}/speakers/{speaker_id}",
+                            json={"display_name": "Người nói mới", "version": 1},
+                        )
+                    else:
+                        response = client.post(
+                            f"{base}/jobs",
+                            json={"from_stage": "asr"},
+                            headers={"Idempotency-Key": key} if route == "keyed-rerun" else {},
+                        )
+                    elapsed = perf_counter() - started
+                finally:
+                    event.remove(engine, "before_cursor_execute", bound_old_code)
+>               assert response.status_code == 503, response.text
+E               AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"d302ed42-4612-4395-a0ac-0b66ca636e86"}}
+E               assert 500 == 503
+E                +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+tests\integration\test_rerun_in_progress_postgres.py:587: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+{"timestamp": "2026-12-07T13:06:14.743641+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.744188+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.794757+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade  -> 0001_users_meetings, create users and meetings tables", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.883619+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:14.936869+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:15.274850+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:15.285775+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:15.295605+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:15.324393+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:15.351362+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+----------------------------- Captured log setup ------------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade  -> 0001_users_meetings, create users and meetings tables
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0001_users_meetings -> 0002_jobs_table, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0002_jobs_table -> 0003_transcript_summary_audit, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0003_transcript_summary_audit -> 0004_prevent_edit_events_delete, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0004_prevent_edit_events_delete -> 0005_edit_events_cascade_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0005_edit_events_cascade_delete -> 0006_segments_unique_idx, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0006_segments_unique_idx -> 0007_jobs_started_finished, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running upgrade 0007_jobs_started_finished -> 0008_idempotency_request_hash, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+-------------------------- Captured stderr teardown ---------------------------
+{"timestamp": "2026-12-07T13:06:16.962417+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Context impl PostgresqlImpl.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:16.963014+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Will assume transactional DDL.", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.030366+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.049511+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.096195+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.113789+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.129320+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.154506+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.264226+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index", "request_id": null}
+{"timestamp": "2026-12-07T13:06:17.301305+00:00", "level": "INFO", "logger": "alembic.runtime.migration", "message": "Running downgrade 0001_users_meetings -> , create users and meetings tables", "request_id": null}
+---------------------------- Captured log teardown ----------------------------
+INFO     alembic.runtime.migration:migration.py:205 Context impl PostgresqlImpl.
+INFO     alembic.runtime.migration:migration.py:208 Will assume transactional DDL.
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0008_idempotency_request_hash -> 0007_jobs_started_finished, Lưu SHA-256 của nội dung yêu cầu idempotency (BE-05, RT-10).
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0007_jobs_started_finished -> 0006_segments_unique_idx, jobs.started_at and jobs.finished_at
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0006_segments_unique_idx -> 0005_edit_events_cascade_delete, unique (meeting_id, idx) on segments
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0005_edit_events_cascade_delete -> 0004_prevent_edit_events_delete, allow edit_events delete on meeting cascade
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0004_prevent_edit_events_delete -> 0003_transcript_summary_audit, prevent edit_events delete trigger
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0003_transcript_summary_audit -> 0002_jobs_table, create transcript, summary, and audit tables with integrity guards
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0002_jobs_table -> 0001_users_meetings, create jobs table with status check and partial unique active job index
+INFO     alembic.runtime.migration:migration.py:611 Running downgrade 0001_users_meetings -> , create users and meetings tables
+=========================== short test summary info ===========================
+FAILED tests/integration/test_meeting_lock_runbook.py::test_runbook_finds_the_blocker_and_confirms_timeout_recovery - TimeoutError
+FAILED tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait[segment] - AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"18992369-d654-46df-925b-a81285dbc37c"}}
+assert 500 == 503
+ +  where 500 = <Response [500 Internal Server Error]>.status_code
+FAILED tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait[speaker] - AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"2905b21c-95cf-415b-9043-880a62b8a7bd"}}
+assert 500 == 503
+ +  where 500 = <Response [500 Internal Server Error]>.status_code
+FAILED tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait[rerun] - AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"641bdc93-946b-49d0-9e88-d82c3bdcd227"}}
+assert 500 == 503
+ +  where 500 = <Response [500 Internal Server Error]>.status_code
+FAILED tests/integration/test_rerun_in_progress_postgres.py::test_busy_meeting_lock_returns_503_with_a_bounded_wait[keyed-rerun] - AssertionError: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau.","details":null,"request_id":"d302ed42-4612-4395-a0ac-0b66ca636e86"}}
+assert 500 == 503
+ +  where 500 = <Response [500 Internal Server Error]>.status_code
+5 failed in 18.17s

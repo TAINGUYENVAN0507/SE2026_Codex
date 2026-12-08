@@ -35,7 +35,7 @@ from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.services.retention import is_audio_retention_expired, run_retention_cleanup
 from app.services.storage import Storage
-from app.worker.persister import persist_summary, persist_transcript
+from app.worker.persister import SummaryLockTimeoutError, persist_summary, persist_transcript
 from app.worker.queue import (
     JobStatus,
     claim_job,
@@ -425,6 +425,9 @@ def process_job(
                 stg_name = stg.value if hasattr(stg, "value") else str(stg)
                 PIPELINE_STAGE_DURATION_SECONDS.labels(stage=stg_name).observe(duration)
 
+        if job.error_code == SummaryLockTimeoutError.code:
+            job.error_code = None
+            job.error_message = None
         complete_job(db, job, now=get_now())
         meeting.status = "ready"
         meeting.updated_at = get_now()
@@ -463,7 +466,8 @@ def process_job(
         fail_job(db, job, error_code=err.code.value, error_message=err.message, now=get_now())
         mark_meeting_after_failure(err.stage, get_now())
 
-    except TransientPipelineError as err:
+    except (TransientPipelineError, SummaryLockTimeoutError) as err:
+        error_code = str(err.code)
         current_time = get_now()
         if job.can_retry:
             delay_sec = compute_backoff_delay(job.attempt)
@@ -471,7 +475,7 @@ def process_job(
             logger.warning(
                 "Job %s gặp lỗi tạm thời (mã lỗi=%s, attempt=%d/%d), lên lịch retry sau %ds",
                 job.id,
-                err.code.value,
+                error_code,
                 job.attempt,
                 job.max_attempts,
                 delay_sec,
@@ -482,7 +486,7 @@ def process_job(
                     "worker_id": current_worker_id,
                     "stage": err.stage.value if err.stage else job.stage,
                     "attempt": job.attempt,
-                    "error_code": err.code.value,
+                    "error_code": error_code,
                     "status": "retry_scheduled",
                 },
             )
@@ -490,7 +494,7 @@ def process_job(
                 db,
                 job,
                 next_run_at=next_run,
-                error_code=err.code.value,
+                error_code=error_code,
                 error_message=err.message,
                 now=current_time,
             )
@@ -499,7 +503,7 @@ def process_job(
                 "Job %s thất bại vĩnh viễn sau %d lần thử (mã lỗi=%s)",
                 job.id,
                 job.max_attempts,
-                err.code.value,
+                error_code,
                 extra={
                     "event": "job_failed",
                     "job_id": job.id,
@@ -507,14 +511,14 @@ def process_job(
                     "worker_id": current_worker_id,
                     "stage": err.stage.value if err.stage else job.stage,
                     "attempt": job.attempt,
-                    "error_code": err.code.value,
+                    "error_code": error_code,
                     "status": "failed",
                 },
             )
             fail_job(
                 db,
                 job,
-                error_code=err.code.value,
+                error_code=error_code,
                 error_message=err.message,
                 now=current_time,
             )

@@ -24,6 +24,8 @@ from tests.integration.test_rerun_in_progress_postgres import (
     _wait_for_meeting_lock,
 )
 
+pytestmark = pytest.mark.pg_concurrent
+
 
 @pytest.fixture
 def storage(tmp_path: Path) -> LocalStorage:

@@ -22,7 +22,7 @@ TESTS = [
 ]
 
 
-def run_tests(backend: Path, output: Path, label: str) -> dict:
+def run_tests(backend: Path, output: Path, label: str, tests: list[str]) -> dict:
     """Hạn 90 giây là hàng rào cuối; hết hạn được ghi TIMEOUT, không tính KILLED."""
     started = perf_counter()
     xml = output.parent / f"{label}.xml"
@@ -36,7 +36,7 @@ def run_tests(backend: Path, output: Path, label: str) -> dict:
             "no:cacheprovider",
             f"--basetemp={tmp}/pytest",
             f"--junitxml={xml}",
-            *TESTS,
+            *tests,
         ]
         with output.open("wb") as log:
             try:
@@ -68,11 +68,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--tests", nargs="+", default=TESTS)
+    parser.add_argument("--only", nargs="+", help="Chỉ chạy các ID đã chọn trong spec")
     args = parser.parse_args()
     if not os.environ.get("DATABASE_URL", "").startswith("postgresql"):
         parser.error("DATABASE_URL phải trỏ PostgreSQL kiểm thử riêng")
     backend = Path(__file__).resolve().parents[1]
     mutants = json.loads(args.spec.read_text(encoding="utf-8"))["mutants"]
+    if args.only:
+        unknown = set(args.only) - {mutant["id"] for mutant in mutants}
+        if unknown:
+            parser.error(f"ID không có trong spec: {', '.join(sorted(unknown))}")
+        mutants = [mutant for mutant in mutants if mutant["id"] in args.only]
     originals = {}
     for mutant in mutants:
         path = (backend / mutant["file"]).resolve()
@@ -86,8 +93,10 @@ def main() -> int:
             parser.error(f"{mutant['id']}: old phải xuất hiện đúng một lần")
         originals[path] = data
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    report = {"tests": TESTS, "deadline_sec": 90, "mutants": []}
-    baseline = run_tests(backend, args.out.with_name("reverse-baseline.log"), "reverse-baseline")
+    report = {"tests": args.tests, "deadline_sec": 90, "mutants": []}
+    baseline = run_tests(
+        backend, args.out.with_name("reverse-baseline.log"), "reverse-baseline", args.tests
+    )
     report["baseline"] = baseline
     if baseline.get("exit_code") != 0 or set(baseline.get("results", {}).values()) != {"passed"}:
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -105,7 +114,7 @@ def main() -> int:
                 newline="",
             )
             run = run_tests(
-                backend, args.out.with_name(f"reverse-{mutant['id']}.log"), mutant["id"]
+                backend, args.out.with_name(f"reverse-{mutant['id']}.log"), mutant["id"], args.tests
             )
         finally:
             path.write_bytes(original)

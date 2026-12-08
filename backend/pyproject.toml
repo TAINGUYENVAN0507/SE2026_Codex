@@ -42,6 +42,7 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = ["pg_concurrent: kiểm thử nhiều kết nối PostgreSQL có hạn giờ SQL riêng"]
 filterwarnings = [
     "error::jwt.warnings.InsecureKeyLengthWarning",
     "error:Setting per-request cookies=.* is being deprecated:DeprecationWarning",

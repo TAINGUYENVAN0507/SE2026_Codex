@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from alembic import command
@@ -23,6 +24,24 @@ atexit.register(lambda: shutil.rmtree(_SESSION_TMP_STORAGE, ignore_errors=True))
 
 get_settings.cache_clear()
 get_storage.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def postgres_statement_deadline(request: pytest.FixtureRequest) -> Generator[None, None, None]:
+    """Hạn giờ SQL độc lập giúp test vẫn dọn dẹp được khi mất lock_timeout."""
+    if request.node.get_closest_marker("pg_concurrent") is None:
+        yield
+        return
+
+    def bound_statement(connection, cursor, statement, parameters, context, executemany):
+        if connection.dialect.name == "postgresql":
+            cursor.execute("SET LOCAL statement_timeout = '3s'")
+
+    event.listen(Engine, "before_cursor_execute", bound_statement)
+    try:
+        yield
+    finally:
+        event.remove(Engine, "before_cursor_execute", bound_statement)
 
 
 def get_alembic_config(db_url: str) -> Config:

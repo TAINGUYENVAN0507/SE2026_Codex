@@ -48,6 +48,27 @@ def test_harness_does_not_shorten_uvicorn_keep_alive():
     assert "--timeout-keep-alive" not in source
 
 
+def test_external_mode_only_runs_the_client_and_does_not_require_a_database(tmp_path, monkeypatch):
+    harness = load_harness()
+    args = ["load_vt018.py", "--base-url", "http://127.0.0.1:8000/", "--out", str(tmp_path)]
+    monkeypatch.setattr(sys, "argv", args)
+
+    def reject_process(*args, **kwargs):
+        pytest.fail("Chế độ base-url không được khởi động process hoặc migration.")
+
+    def check_external(args, out, base, wav, client_cpus):
+        assert args.db is None
+        assert out == tmp_path
+        assert base == "http://127.0.0.1:8000"
+        assert wav.is_file()
+        assert client_cpus is None
+        return 0
+
+    monkeypatch.setattr(harness.subprocess, "Popen", reject_process)
+    monkeypatch.setattr(harness, "measure_requests", check_external)
+    assert harness.main() == 0
+
+
 # Ghim CPU (AD-018, AI-19): tách máy sinh tải khỏi server khi đo 247 client trên một máy.
 
 
