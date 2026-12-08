@@ -390,6 +390,25 @@ def test_upload_rejects_overlong_audio_before_enqueue(
     assert accepted.json()["meeting"]["duration_sec"] == 90.0
 
 
+def test_upload_enqueues_audio_with_unknown_duration(
+    client: TestClient, test_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=None, format_name="webm"),
+    )
+    response = client.post(
+        "/api/v1/meetings",
+        data={"consent_confirmed": "true"},
+        files={"file": ("sample.webm", b"sample", "audio/webm")},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert response.status_code == 201
+    assert response.json()["meeting"]["duration_sec"] is None
+    assert test_db.scalar(select(Meeting)).duration_sec is None
+    assert test_db.scalar(select(Job)).status == "queued"
+
+
 def test_upload_meeting_query_count_budget(
     client: TestClient,
     test_db: Session,

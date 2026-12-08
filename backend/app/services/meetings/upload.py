@@ -169,7 +169,10 @@ def handle_meeting_upload(
     probe_fn = _get_probe_fn()
     try:
         probe_result = probe_fn(file_path=audio_file_path)
-        if probe_result.duration_sec > settings.MAX_DURATION_SEC:
+        if (
+            probe_result.duration_sec is not None
+            and probe_result.duration_sec > settings.MAX_DURATION_SEC
+        ):
             raise APIError(
                 code="AUDIO_TOO_LONG",
                 message="Thời lượng tệp âm thanh vượt quá giới hạn tối đa.",

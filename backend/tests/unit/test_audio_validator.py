@@ -153,3 +153,24 @@ def test_ffprobe_timeout_raises_422(sample_wav_file: Path, monkeypatch: pytest.M
 
     assert exc_info.value.status_code == 422
     assert exc_info.value.code == "AUDIO_INVALID"
+
+
+@pytest.mark.parametrize(
+    ("stream_duration", "container_duration", "expected"),
+    [(None, None, None), (0, "30", 0.0), ("N/A", "30", 30.0)],
+)
+def test_probe_distinguishes_missing_and_zero_duration(
+    stream_duration: str | int | None,
+    container_duration: str | None,
+    expected: float | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    metadata = {
+        "streams": [{"codec_type": "audio", "duration": stream_duration}],
+        "format": {"duration": container_duration},
+    }
+    monkeypatch.setattr(
+        "subprocess.run",
+        lambda cmd, **_: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(metadata)),
+    )
+    assert probe_audio("sample.webm").duration_sec == expected
