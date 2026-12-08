@@ -37,7 +37,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
 from app.services.retention import run_retention_cleanup
-from app.services.storage import Storage, get_storage
+from app.services.storage import Storage, StorageError, get_storage
 from app.services.storage.local import LocalStorage
 
 
@@ -339,6 +339,45 @@ def test_retention_cleans_expired_idempotency_keys(
     remaining_keys = test_db.execute(select(IdempotencyKey.key)).scalars().all()
     assert "key-still-valid" in remaining_keys
     assert "key-too-old" not in remaining_keys
+
+
+def test_retention_keeps_failed_meeting_for_next_pass(
+    test_db, test_user, test_storage, monkeypatch
+) -> None:
+    now = datetime(2026, 12, 8, tzinfo=UTC)
+    meetings = []
+    for _ in range(2):
+        meeting_id = str(uuid.uuid4())
+        saved = test_storage.save_upload(meeting_id, "wav", [b"synthetic"])
+        meeting = Meeting(
+            id=meeting_id,
+            owner_id=test_user.id,
+            title="Mẫu retention",
+            audio_path=saved.path,
+            retention_until=now - timedelta(days=1),
+        )
+        test_db.add(meeting)
+        meetings.append(meeting)
+    test_db.commit()
+
+    blocked, other = meetings
+    delete = test_storage.delete_meeting_files
+
+    def delete_one(meeting_id: str) -> None:
+        if meeting_id == blocked.id:
+            raise StorageError("CANARY_RETENTION")
+        delete(meeting_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(test_storage, "delete_meeting_files", delete_one)
+        result = run_retention_cleanup(test_db, test_storage, now=now)
+    assert (result.audio_expired_meetings, result.file_cleanup_failures) == (1, 1)
+    assert blocked.audio_path is not None
+    assert other.audio_path is None
+
+    recovered = run_retention_cleanup(test_db, test_storage, now=now)
+    assert (recovered.audio_expired_meetings, recovered.file_cleanup_failures) == (1, 0)
+    assert blocked.audio_path is None
 
 
 def test_cleanup_cli_dry_run(

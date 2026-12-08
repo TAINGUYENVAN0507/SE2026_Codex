@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
-from app.services.storage import Storage
+from app.services.storage import Storage, StorageError
 
 logger = logging.getLogger("backend.services.retention")
 
@@ -50,6 +50,7 @@ class CleanupResult:
     audio_expired_meetings: int
     operational_keys_cleaned: int
     dry_run: bool
+    file_cleanup_failures: int = 0
 
 
 def run_retention_cleanup(
@@ -98,6 +99,7 @@ def run_retention_cleanup(
     )
 
     audio_cleaned_count = 0
+    file_cleanup_failures = 0
     for meeting in expired_meetings:
         if meeting.id in active_meeting_ids:
             logger.info(
@@ -106,16 +108,20 @@ def run_retention_cleanup(
             )
             continue
 
-        audio_cleaned_count += 1
         if dry_run:
             logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
         else:
-            # Xóa file audio và artifacts trên ổ đĩa
-            storage.delete_meeting_files(meeting.id)
+            try:
+                storage.delete_meeting_files(meeting.id)
+            except StorageError:
+                file_cleanup_failures += 1
+                logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
+                continue
             # Cập nhật DB: đặt audio_path = None
             meeting.audio_path = None
             meeting.updated_at = current_time
             logger.info("Đã dọn dẹp audio và artifacts hết hạn của cuộc họp: %s", meeting.id)
+        audio_cleaned_count += 1
 
     # 3. Dọn dẹp dữ liệu vận hành (idempotency_keys)
     op_days = settings.OPERATIONAL_RETENTION_DAYS
@@ -151,4 +157,5 @@ def run_retention_cleanup(
         audio_expired_meetings=audio_cleaned_count,
         operational_keys_cleaned=idempotency_cleaned_count,
         dry_run=dry_run,
+        file_cleanup_failures=file_cleanup_failures,
     )
