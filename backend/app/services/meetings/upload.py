@@ -99,6 +99,7 @@ def handle_meeting_upload(
     6. Hoàn tất idempotency key và trả về kết quả tạo cuộc họp.
     """
     clean_ext = validate_extension_and_mime(file.filename or "", file.content_type)
+    settings = get_settings()
 
     meeting_title = (
         title.strip()
@@ -168,6 +169,12 @@ def handle_meeting_upload(
     probe_fn = _get_probe_fn()
     try:
         probe_result = probe_fn(file_path=audio_file_path)
+        if probe_result.duration_sec > settings.MAX_DURATION_SEC:
+            raise APIError(
+                code="AUDIO_TOO_LONG",
+                message="Thời lượng tệp âm thanh vượt quá giới hạn tối đa.",
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
     except APIError:
         _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
@@ -180,7 +187,6 @@ def handle_meeting_upload(
         ) from exc
 
     try:
-        settings = get_settings()
         now = datetime.now(UTC)
         retention_until = now + timedelta(days=settings.AUDIO_RETENTION_DAYS)
         meeting = Meeting(

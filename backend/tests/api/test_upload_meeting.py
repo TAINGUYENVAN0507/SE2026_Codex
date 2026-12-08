@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.failed_upload import FailedUploadCleanup
@@ -357,6 +358,36 @@ def test_upload_preserves_rejection_and_releases_key_when_file_cleanup_fails(
 
     assert not leftover.exists()
     assert worker_storage.get_audio_path(retry_id, "wav").read_bytes() == b"sample"
+
+
+def test_upload_rejects_overlong_audio_before_enqueue(
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "MAX_DURATION_SEC", 90)
+    duration = 90.001
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=duration, format_name="wav"),
+    )
+    payload = {
+        "data": {"consent_confirmed": "true"},
+        "files": {"file": ("sample.wav", b"sample", "audio/wav")},
+        "headers": {"Idempotency-Key": str(uuid.uuid4())},
+    }
+    rejected = client.post("/api/v1/meetings", **payload)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "AUDIO_TOO_LONG"
+    for model in (Meeting, Job, IdempotencyKey):
+        assert test_db.scalar(select(model)) is None
+    assert not list((test_storage.base_dir / "audio").iterdir())
+
+    duration = 90.0
+    accepted = client.post("/api/v1/meetings", **payload)
+    assert accepted.status_code == 201
+    assert accepted.json()["meeting"]["duration_sec"] == 90.0
 
 
 def test_upload_meeting_query_count_budget(
