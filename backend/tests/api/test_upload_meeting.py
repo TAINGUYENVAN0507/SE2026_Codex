@@ -409,6 +409,37 @@ def test_upload_enqueues_audio_with_unknown_duration(
     assert test_db.scalar(select(Job)).status == "queued"
 
 
+@pytest.mark.parametrize("invalid_duration", [float("nan"), float("inf"), -1.0])
+def test_upload_rejects_invalid_duration_and_releases_key(
+    invalid_duration: float,
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    duration = invalid_duration
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=duration, format_name="wav"),
+    )
+    payload = {
+        "data": {"consent_confirmed": "true"},
+        "files": {"file": ("sample.wav", b"sample", "audio/wav")},
+        "headers": {"Idempotency-Key": str(uuid.uuid4())},
+    }
+    rejected = client.post("/api/v1/meetings", **payload)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "AUDIO_INVALID"
+    for model in (Meeting, Job, IdempotencyKey):
+        assert test_db.scalar(select(model)) is None
+    assert not list((test_storage.base_dir / "audio").iterdir())
+
+    duration = 10.0
+    accepted = client.post("/api/v1/meetings", **payload)
+    assert accepted.status_code == 201
+    assert accepted.json()["meeting"]["duration_sec"] == 10.0
+
+
 def test_upload_meeting_query_count_budget(
     client: TestClient,
     test_db: Session,

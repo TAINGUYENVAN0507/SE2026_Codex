@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -169,15 +170,20 @@ def handle_meeting_upload(
     probe_fn = _get_probe_fn()
     try:
         probe_result = probe_fn(file_path=audio_file_path)
-        if (
-            probe_result.duration_sec is not None
-            and probe_result.duration_sec > settings.MAX_DURATION_SEC
-        ):
-            raise APIError(
-                code="AUDIO_TOO_LONG",
-                message="Thời lượng tệp âm thanh vượt quá giới hạn tối đa.",
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            )
+        duration_sec = probe_result.duration_sec
+        if duration_sec is not None:
+            if not math.isfinite(duration_sec) or duration_sec < 0:
+                raise APIError(
+                    code="AUDIO_INVALID",
+                    message="Thời lượng tệp âm thanh không hợp lệ.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
+            if duration_sec > settings.MAX_DURATION_SEC:
+                raise APIError(
+                    code="AUDIO_TOO_LONG",
+                    message="Thời lượng tệp âm thanh vượt quá giới hạn tối đa.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
     except APIError:
         _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
@@ -198,7 +204,7 @@ def handle_meeting_upload(
             title=meeting_title,
             source=source,
             status="queued",
-            duration_sec=probe_result.duration_sec,
+            duration_sec=duration_sec,
             audio_path=upload_result.path,
             audio_sha256=upload_result.sha256,
             num_speakers_hint=num_speakers,
