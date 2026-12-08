@@ -30,7 +30,7 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
-from app.services.storage import LocalStorage, Storage, get_storage
+from app.services.storage import LocalStorage, Storage, StorageError, get_storage
 
 CANARY = "CANARY_PG_ERASURE_5e1c"
 
@@ -251,3 +251,40 @@ def test_delete_account_on_migrated_postgres(
     assert db_session.get(User, bystander.id) is not None
     assert set(_counts(db_session, kept).values()) == {1}
     assert CANARY not in caplog.text
+
+
+def test_account_erasure_resumes_after_storage_recovers(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    owned = {_seed_meeting(db_session, storage, owner) for _ in range(2)}
+    client = _client(db_session, storage, owner)
+    original = storage.delete_meeting_files
+    removed = []
+
+    def fail_second(meeting_id: str) -> None:
+        if removed:
+            raise StorageError("CANARY_ERASURE_IO")
+        original(meeting_id)
+        removed.append(meeting_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "delete_meeting_files", fail_second)
+        response = client.delete("/api/v1/auth/me")
+    assert response.status_code == 500
+    assert "CANARY_ERASURE_IO" not in response.text
+    assert db_session.get(Meeting, removed[0]) is None
+    pending = (owned - set(removed)).pop()
+    assert db_session.get(Meeting, pending) is not None
+    assert set(_counts(db_session, pending).values()) == {1}
+    assert storage.get_audio_path(pending, "wav").is_file()
+
+    assert client.delete("/api/v1/auth/me").status_code == 204
+    assert db_session.get(User, owner.id) is None
+    remaining_key = select(IdempotencyKey).where(IdempotencyKey.user_id == owner.id)
+    assert db_session.scalar(remaining_key) is None
+    for meeting_id in owned:
+        assert db_session.get(Meeting, meeting_id) is None
+        assert set(_counts(db_session, meeting_id).values()) == {0}
+        assert not storage.get_audio_dir(meeting_id).exists()
+        assert not storage.has_meeting_artifacts(meeting_id)
