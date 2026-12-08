@@ -36,6 +36,7 @@ from app.services.storage import LocalStorage, Storage, StorageError, get_storag
 from app.worker import runner
 
 CANARY = "CANARY_PG_ERASURE_5e1c"
+pytestmark = pytest.mark.pg_concurrent
 
 
 @pytest.fixture
@@ -299,7 +300,6 @@ def test_account_erasure_resumes_after_storage_recovers(
         assert not storage.has_meeting_artifacts(meeting_id)
 
 
-@pytest.mark.pg_concurrent
 def test_erasure_discards_artifact_from_late_stage_callback(
     db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
 ) -> None:
