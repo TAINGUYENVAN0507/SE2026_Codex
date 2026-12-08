@@ -9,6 +9,7 @@ File này giữ đường thật: WAV hợp lệ sinh tại chỗ thì qua, `RIF
 import io
 import os
 import shutil
+import subprocess
 import uuid
 import wave
 from collections.abc import Generator
@@ -16,11 +17,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.errors import APIError
 from app.db.base import Base
 from app.db.models.idempotency import IdempotencyKey
@@ -126,3 +128,54 @@ def test_upload_with_real_probe_rejects_fake_riff(client: tuple[TestClient, Sess
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "AUDIO_INVALID"
+
+
+@pytest.mark.parametrize(("seconds", "status_code"), [(1.999, 201), (2.0, 201), (2.001, 422)])
+def test_upload_duration_boundary_uses_real_ffprobe_metadata(
+    seconds: float,
+    status_code: int,
+    client: tuple[TestClient, Session],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None and not REQUIRED:
+        pytest.skip("máy không có ffmpeg")
+    assert ffmpeg is not None, "CI cần ffmpeg để sinh WAV kiểm tra ngưỡng"
+    monkeypatch.setattr(get_settings(), "MAX_DURATION_SEC", 2)
+    audio = tmp_path / "boundary.wav"
+    subprocess.run(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=16000:cl=mono",
+            "-t",
+            f"{seconds:.3f}",
+            "-c:a",
+            "pcm_s16le",
+            str(audio),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=15,
+    )
+
+    c, session = client
+    response = c.post(
+        "/api/v1/meetings",
+        data={"consent_confirmed": "true"},
+        files={"file": ("boundary.wav", audio.read_bytes(), "audio/wav")},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert response.status_code == status_code, response.text
+    if status_code == 201:
+        assert response.json()["meeting"]["duration_sec"] == pytest.approx(seconds, abs=0.00005)
+    else:
+        assert response.json()["error"]["code"] == "AUDIO_TOO_LONG"
+        for model in (Meeting, Job, IdempotencyKey):
+            assert session.scalar(select(model)) is None
+        assert not list((tmp_path / "audio").iterdir())
