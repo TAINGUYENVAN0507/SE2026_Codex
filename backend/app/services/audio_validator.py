@@ -5,6 +5,7 @@ import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import status
 
@@ -40,6 +41,12 @@ class AudioProbeResult:
     format_name: str
     sample_rate: int | None = None
     channels: int | None = None
+
+
+class AudioProbe(Protocol):
+    """Hàm trích xuất metadata cho luồng tải âm thanh lên."""
+
+    def __call__(self, *, file_path: Path) -> AudioProbeResult: ...
 
 
 def validate_extension_and_mime(filename: str, content_type: str | None = None) -> str:

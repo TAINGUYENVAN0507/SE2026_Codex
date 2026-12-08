@@ -20,7 +20,7 @@ from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.schemas.meeting import MeetingCreateOut
-from app.services.audio_validator import probe_audio, validate_extension_and_mime
+from app.services.audio_validator import AudioProbe, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
 from app.services.storage import Storage, StorageError
 from app.services.storage.base import FileTooLargeError
@@ -37,18 +37,6 @@ def _file_too_large() -> APIError:
         message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
         status_code=status.HTTP_413_CONTENT_TOO_LARGE,
     )
-
-
-def _get_probe_fn():
-    """Hỗ trợ kiểm thử khi monkeypatch ở app.api.v1.meetings hoặc app.services.meetings.upload."""
-    try:
-        import app.api.v1.meetings as m
-
-        if hasattr(m, "probe_audio"):
-            return m.probe_audio
-    except Exception:
-        pass
-    return probe_audio
 
 
 def _discard_upload(
@@ -98,6 +86,8 @@ def handle_meeting_upload(
     source: MeetingSource = "upload",
     num_speakers: int | None = None,
     meeting_date: str | None = None,
+    *,
+    probe: AudioProbe,
 ) -> tuple[MeetingCreateOut, bool, int | None]:
     """Xử lý toàn bộ quy trình tải lên âm thanh và khởi tạo cuộc họp:
 
@@ -179,9 +169,8 @@ def handle_meeting_upload(
         _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
 
-    probe_fn = _get_probe_fn()
     try:
-        probe_result = probe_fn(file_path=audio_file_path)
+        probe_result = probe(file_path=audio_file_path)
         duration_sec = probe_result.duration_sec
         if duration_sec is not None:
             if not math.isfinite(duration_sec) or duration_sec < 0:

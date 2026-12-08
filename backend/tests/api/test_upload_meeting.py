@@ -26,7 +26,7 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
-from app.services.audio_validator import AudioProbeResult
+from app.services.audio_validator import AudioProbeResult, probe_audio
 from app.services.meetings.upload import handle_meeting_upload
 from app.services.retention import run_retention_cleanup
 from app.services.storage import LocalStorage, StorageError, get_storage
@@ -465,7 +465,9 @@ def test_upload_stops_hashing_oversized_stream(
             stream, filename="large.wav", headers=Headers({"content-type": "audio/wav"})
         )
         with pytest.raises(APIError) as rejected:
-            handle_meeting_upload(test_db, test_storage, upload, auth_user.id, str(uuid.uuid4()))
+            handle_meeting_upload(
+                test_db, test_storage, upload, auth_user.id, str(uuid.uuid4()), probe=probe_audio
+            )
         assert rejected.value.status_code == 413
         assert stream.bytes_read <= 2 * mib
     assert test_db.scalar(select(IdempotencyKey)) is None
