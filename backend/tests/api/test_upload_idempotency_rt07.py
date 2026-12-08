@@ -18,6 +18,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.idempotency import IdempotencyKey
@@ -181,6 +182,53 @@ def test_rt07_sequential_repeated_upload_with_same_key(
     assert len(meeting_dirs) == 1
     assert meeting_dirs[0].name == meeting_id
     assert (meeting_dirs[0] / "original.wav").is_file()
+
+
+@pytest.mark.parametrize("new_limit_mb", [2, 1])
+def test_upload_replay_respects_new_size_limit_and_keeps_original_result(
+    new_limit_mb: int,
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "MAX_UPLOAD_MB", 2)
+    monkeypatch.setattr(settings, "MAX_DURATION_SEC", 120)
+    route = "/api/v1/meetings"
+    data = {"consent_confirmed": "true"}
+    content = b"a" * (1024 * 1024 + 1)
+    files = {"file": ("sample.wav", content, "audio/wav")}
+    headers = {"Idempotency-Key": str(uuid.uuid4())}
+    initial = client.post(route, data=data, files=files, headers=headers)
+    assert initial.status_code == 201
+
+    monkeypatch.setattr(settings, "MAX_UPLOAD_MB", new_limit_mb)
+    monkeypatch.setattr(settings, "MAX_DURATION_SEC", 90)
+    retry = client.post(route, data=data, files=files, headers=headers)
+    if new_limit_mb == 1:
+        assert retry.status_code == 413
+        assert retry.json()["error"]["code"] == "FILE_TOO_LARGE"
+        monkeypatch.setattr(settings, "MAX_UPLOAD_MB", 2)
+        retry = client.post(route, data=data, files=files, headers=headers)
+    assert retry.status_code == 201
+    assert retry.headers["Idempotent-Replayed"] == "true"
+    assert retry.json() == initial.json()
+
+    new_upload = client.post(
+        route, data=data, files=files, headers={"Idempotency-Key": str(uuid.uuid4())}
+    )
+    assert new_upload.status_code == 422
+    assert new_upload.json()["error"]["code"] == "AUDIO_TOO_LONG"
+    changed_payload = client.post(
+        route, data={**data, "title": "Tiêu đề mới"}, files=files, headers=headers
+    )
+    assert changed_payload.status_code == 422
+    assert changed_payload.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+
+    for model in (Meeting, Job, IdempotencyKey):
+        assert len(list(test_db.scalars(select(model)))) == 1
+    assert len(list((test_storage.base_dir / "audio").glob("*/original.wav"))) == 1
 
 
 def test_rt07_concurrent_repeated_upload_with_same_key(
