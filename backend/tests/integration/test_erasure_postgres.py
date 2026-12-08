@@ -16,7 +16,7 @@ from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token
@@ -43,7 +43,9 @@ def storage(tmp_path: Path) -> Storage:
     return LocalStorage(base_dir=tmp_path)
 
 
-def _client(db: Session, storage: Storage, user: User) -> TestClient:
+def _client(
+    db: Session, storage: Storage, user: User, *, raise_server_exceptions: bool = True
+) -> TestClient:
     app = create_app()
 
     def _db() -> Generator[Session, None, None]:
@@ -51,7 +53,11 @@ def _client(db: Session, storage: Storage, user: User) -> TestClient:
 
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_storage] = lambda: storage
-    return TestClient(app, cookies={"session_token": create_access_token(user.id)})
+    return TestClient(
+        app,
+        cookies={"session_token": create_access_token(user.id)},
+        raise_server_exceptions=raise_server_exceptions,
+    )
 
 
 def _user(db: Session, name: str) -> User:
@@ -337,3 +343,33 @@ def test_erasure_discards_artifact_from_late_stage_callback(
     assert set(_counts(db_session, meeting_id).values()) == {0}
     assert not storage.has_meeting_artifacts(meeting_id)
     assert not storage.get_audio_dir(meeting_id).exists()
+
+
+def test_erasure_recovers_after_database_failure_before_commit(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = _user(db_session, "owner")
+    bystander = _user(db_session, "bystander")
+    erased = _seed_meeting(db_session, storage, owner)
+    kept = _seed_meeting(db_session, storage, bystander, canary=False)
+    client = _client(db_session, storage, owner, raise_server_exceptions=False)
+
+    def fail_commit() -> None:
+        assert not storage.get_audio_dir(erased).exists()
+        assert not storage.has_meeting_artifacts(erased)
+        db_session.execute(text("SELECT 1 / 0"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db_session, "commit", fail_commit)
+        response = client.delete(f"/api/v1/meetings/{erased}")
+    assert response.status_code == 500
+    db_session.rollback()
+    assert db_session.get(Meeting, erased) is not None
+    assert set(_counts(db_session, erased).values()) == {1}
+
+    assert client.delete(f"/api/v1/meetings/{erased}").status_code == 204
+    assert db_session.get(Meeting, erased) is None
+    assert set(_counts(db_session, erased).values()) == {0}
+    assert set(_counts(db_session, kept).values()) == {1}
+    assert storage.get_audio_path(kept, "wav").is_file()
+    assert storage.has_meeting_artifacts(kept)
