@@ -330,14 +330,26 @@ def test_retention_cleans_expired_idempotency_keys(
         response_code=201,
         created_at=fresh_created,
     )
-    test_db.add_all([old_key, fresh_key])
+    cutoff_key = IdempotencyKey(
+        id=str(uuid.uuid4()),
+        user_id=test_user.id,
+        key="key-at-cutoff",
+        endpoint="/api/v1/meetings",
+        status="completed",
+        created_at=now_clock - timedelta(days=settings.OPERATIONAL_RETENTION_DAYS),
+    )
+    test_db.add_all([old_key, fresh_key, cutoff_key])
     test_db.commit()
 
+    preview = run_retention_cleanup(test_db, storage=test_storage, now=now_clock, dry_run=True)
+    assert preview.operational_keys_cleaned == 1
+    assert test_db.get(IdempotencyKey, old_key.id) is not None
     res = run_retention_cleanup(test_db, storage=test_storage, now=now_clock)
     assert res.operational_keys_cleaned == 1
 
     remaining_keys = test_db.execute(select(IdempotencyKey.key)).scalars().all()
     assert "key-still-valid" in remaining_keys
+    assert "key-at-cutoff" in remaining_keys
     assert "key-too-old" not in remaining_keys
 
 

@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Exists, delete, select
+from sqlalchemy import Exists, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -136,31 +136,30 @@ def run_retention_cleanup(
     op_days = settings.OPERATIONAL_RETENTION_DAYS
     op_cutoff = current_time - timedelta(days=op_days)
 
-    expired_idem_ids = (
-        db.execute(select(IdempotencyKey.id).where(IdempotencyKey.created_at < op_cutoff))
-        .scalars()
-        .all()
-    )
-
-    idempotency_cleaned_count = len(expired_idem_ids)
-    if idempotency_cleaned_count > 0:
-        if dry_run:
+    expired_key = IdempotencyKey.created_at < op_cutoff
+    if dry_run:
+        idempotency_cleaned_count = db.scalar(
+            select(func.count()).select_from(IdempotencyKey).where(expired_key)
+        )
+        if idempotency_cleaned_count:
             logger.info(
                 "[dry-run] Sẽ xóa %d idempotency_keys cũ hơn %d ngày (trước %s)",
                 idempotency_cleaned_count,
                 op_days,
                 op_cutoff.isoformat(),
             )
-        else:
-            db.execute(delete(IdempotencyKey).where(IdempotencyKey.id.in_(expired_idem_ids)))
+    else:
+        result = db.execute(
+            delete(IdempotencyKey).where(expired_key).execution_options(synchronize_session=False)
+        )
+        idempotency_cleaned_count = result.rowcount
+        db.commit()
+        if idempotency_cleaned_count:
             logger.info(
                 "Đã xóa %d idempotency_keys cũ hơn %d ngày",
                 idempotency_cleaned_count,
                 op_days,
             )
-
-    if not dry_run:
-        db.commit()
 
     return CleanupResult(
         audio_expired_meetings=audio_cleaned_count,
