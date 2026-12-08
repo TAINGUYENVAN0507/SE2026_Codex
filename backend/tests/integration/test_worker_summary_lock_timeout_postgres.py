@@ -1,6 +1,7 @@
 """Worker phải thử lại việc lưu checkpoint khi PostgreSQL giữ khóa quá lâu."""
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 
@@ -12,7 +13,9 @@ from app.core.config import get_settings
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
+from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
+from app.services.retention import run_retention_cleanup
 from app.services.storage.local import LocalStorage
 from app.worker.runner import run_worker_once
 from tests.integration.test_summary_edit_during_persist_postgres import (
@@ -34,6 +37,9 @@ def test_worker_retries_a_bounded_summary_persist_and_reuses_the_checkpoint(
     monkeypatch.setattr(get_settings(), "DB_LOCK_TIMEOUT_MS", 150)
     job = db_session.get(Job, job_id)
     job.status, job.from_stage = "queued", "summarize"
+    meeting = db_session.get(Meeting, meeting_id)
+    meeting.audio_path = None
+    meeting.retention_until = datetime.now(UTC) - timedelta(days=1)
     item = ActionItem(
         meeting_id=meeting_id, description="Công việc AI cũ", source="ai", status="open", version=1
     )
@@ -62,8 +68,13 @@ def test_worker_retries_a_bounded_summary_persist_and_reuses_the_checkpoint(
 
     checkpoint = next(storage.base_dir.rglob("summary.json"))
     before_retry = checkpoint.stat().st_mtime_ns, checkpoint.read_bytes()
+    assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 0
+    assert (checkpoint.stat().st_mtime_ns, checkpoint.read_bytes()) == before_retry
     assert run_worker_once(db_session, storage, backend="fake", now=job.next_run_at)
     db_session.expire_all()
     assert db_session.get(Job, job_id).status == "succeeded"
     assert db_session.scalars(output).one().payload == json.loads(before_retry[1])
     assert (checkpoint.stat().st_mtime_ns, checkpoint.read_bytes()) == before_retry
+    assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 1
+    assert not checkpoint.exists()
+    assert db_session.scalars(output).one().payload == json.loads(before_retry[1])
