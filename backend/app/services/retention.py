@@ -10,10 +10,11 @@ Bao gồm:
 """
 
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import Exists, delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -24,9 +25,10 @@ from app.services.storage import Storage, StorageError
 
 logger = logging.getLogger("backend.services.retention")
 ACTIVE_JOB_STATUSES = ("queued", "running", "retry_scheduled")
+CLEANUP_BATCH_SIZE = 100
 
 
-def _has_active_job():
+def _has_active_job() -> Exists:
     return (
         select(Job.id)
         .where(
@@ -35,6 +37,24 @@ def _has_active_job():
         )
         .exists()
     )
+
+
+def _expired_meeting_batches(db: Session, now: datetime) -> Iterator[list[Meeting]]:
+    """Duyệt theo ID để meeting lỗi chỉ được xét một lần trong mỗi lượt quét."""
+    candidates = (
+        select(Meeting)
+        .where(Meeting.retention_until < now, ~_has_active_job())
+        .order_by(Meeting.id)
+        .limit(CLEANUP_BATCH_SIZE)
+    )
+    last_id = None
+    while True:
+        statement = candidates if last_id is None else candidates.where(Meeting.id > last_id)
+        batch = list(db.scalars(statement))
+        if not batch:
+            return
+        last_id = batch[-1].id
+        yield batch
 
 
 def is_audio_retention_expired(
@@ -89,38 +109,28 @@ def run_retention_cleanup(
 
     # Tìm cuộc họp đã hết hạn, kể cả bản chạy lại tóm tắt sau khi audio bị xóa.
     # Quy tắc biên: đúng lúc retention_until thì chưa xóa (retention_until < current_time)
-    expired_meetings = (
-        db.execute(
-            select(Meeting).where(
-                Meeting.retention_until.is_not(None),
-                Meeting.retention_until < current_time,
-                ~_has_active_job(),
-            )
-        )
-        .scalars()
-        .all()
-    )
-
     audio_cleaned_count = 0
     file_cleanup_failures = 0
-    for meeting in expired_meetings:
-        try:
-            if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
+    for batch in _expired_meeting_batches(db, current_time):
+        for meeting in batch:
+            try:
+                if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
+                    continue
+                if not dry_run:
+                    storage.delete_meeting_files(meeting.id)
+            except StorageError:
+                file_cleanup_failures += 1
+                logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
                 continue
-            if not dry_run:
-                storage.delete_meeting_files(meeting.id)
-        except StorageError:
-            file_cleanup_failures += 1
-            logger.warning("Dọn tệp hết hạn chưa hoàn tất: meeting_id=%s", meeting.id)
-            continue
-        if dry_run:
-            logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
-        else:
-            # Cập nhật DB: đặt audio_path = None
-            meeting.audio_path = None
-            meeting.updated_at = current_time
-            logger.info("Đã dọn dẹp audio và artifacts hết hạn của cuộc họp: %s", meeting.id)
-        audio_cleaned_count += 1
+            if dry_run:
+                logger.info("[dry-run] Sẽ xóa audio và artifacts của cuộc họp: %s", meeting.id)
+            else:
+                meeting.audio_path = None
+                meeting.updated_at = current_time
+                logger.info("Đã dọn dẹp audio và artifacts hết hạn của cuộc họp: %s", meeting.id)
+            audio_cleaned_count += 1
+        if not dry_run:
+            db.commit()
 
     # 3. Dọn dẹp dữ liệu vận hành (idempotency_keys)
     op_days = settings.OPERATIONAL_RETENTION_DAYS

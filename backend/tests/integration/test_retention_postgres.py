@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,7 @@ from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.services.retention import run_retention_cleanup
-from app.services.storage import LocalStorage
+from app.services.storage import LocalStorage, StorageError
 
 
 def test_retention_loads_only_expired_inactive_meetings(db_session: Session, tmp_path) -> None:
@@ -53,3 +54,42 @@ def test_retention_loads_only_expired_inactive_meetings(db_session: Session, tmp
     assert len(loaded) == 1
     assert isinstance(loaded[0], Meeting)
     assert loaded[0].id == candidate_id
+
+
+def test_retention_visits_each_batch_even_after_an_io_failure(
+    db_session: Session, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.services.retention.CLEANUP_BATCH_SIZE", 2)
+    now = datetime(2026, 12, 8, tzinfo=UTC)
+    owner = User(email="retention-batch@example.com", display_name="Mẫu", password_hash="test")
+    db_session.add(owner)
+    db_session.flush()
+    storage = LocalStorage(tmp_path)
+    ids = sorted(str(uuid.uuid4()) for _ in range(5))
+    for meeting_id in ids:
+        saved = storage.save_upload(meeting_id, "wav", b"sample")
+        db_session.add(
+            Meeting(
+                id=meeting_id,
+                owner_id=owner.id,
+                title="Mẫu",
+                audio_path=saved.path,
+                retention_until=now - timedelta(days=1),
+            )
+        )
+    db_session.commit()
+    delete = storage.delete_meeting_files
+    visited = []
+
+    def fail_once_per_pass(meeting_id: str) -> None:
+        visited.append(meeting_id)
+        if meeting_id == ids[0]:
+            raise StorageError("Lỗi I/O giả")
+        delete(meeting_id)
+
+    monkeypatch.setattr(storage, "delete_meeting_files", fail_once_per_pass)
+    result = run_retention_cleanup(db_session, storage, now=now)
+    assert visited == ids
+    assert (result.audio_expired_meetings, result.file_cleanup_failures) == (4, 1)
+    assert storage.get_audio_path(ids[0], "wav").exists()
+    assert all(not storage.get_audio_path(key, "wav").exists() for key in ids[1:])
