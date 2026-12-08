@@ -24,6 +24,7 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services import retention
 from app.services.retention import run_retention_cleanup
 from app.services.storage import get_storage
 from app.services.storage.local import LocalStorage
@@ -219,6 +220,44 @@ def test_summary_rerun_artifacts_are_cleaned_after_the_audio_expired(
     assert not artifact_dir.exists()
     assert db_session.scalar(select(Summary).where(Summary.meeting_id == meeting.id))
     assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 0
+
+
+def test_cleanup_rechecks_jobs_admitted_after_candidate_selection(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user, meeting = _ready_meeting(db_session, datetime.now(UTC) - timedelta(days=1))
+    meeting_id = meeting.id
+    artifact_dir = storage.base_dir / "artifacts" / meeting_id
+    artifact_dir.mkdir(parents=True)
+    (artifact_dir / "sample.json").write_text("{}", encoding="utf-8")
+    app = create_app()
+    engine = db_session.get_bind()
+
+    def separate_session() -> Generator[Session, None, None]:
+        with Session(engine) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = separate_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_storage] = lambda: storage
+    original = retention._expired_meeting_batches
+
+    def admit_rerun_between_selection_and_cleanup(db, now):
+        for batch in original(db, now):
+            with TestClient(app) as client:
+                response = client.post(
+                    f"/api/v1/meetings/{meeting_id}/jobs",
+                    json={"from_stage": "summarize"},
+                )
+                assert response.status_code == 202
+            yield batch
+
+    monkeypatch.setattr(
+        retention, "_expired_meeting_batches", admit_rerun_between_selection_and_cleanup
+    )
+    result = run_retention_cleanup(db_session, storage)
+    assert result.audio_expired_meetings == 0
+    assert artifact_dir.is_dir()
 
 
 @pytest.mark.parametrize("initial_status", ["ready", "partial"])

@@ -57,6 +57,30 @@ def _expired_meeting_batches(db: Session, now: datetime) -> Iterator[list[Meetin
         yield batch
 
 
+def _lock_cleanup_batch(db: Session, batch: list[Meeting], now: datetime) -> list[Meeting]:
+    """Dùng cùng khóa hàng với POST jobs và kiểm tra lại job trong snapshot mới."""
+    meetings = list(
+        db.scalars(
+            select(Meeting)
+            .where(Meeting.id.in_([meeting.id for meeting in batch]), Meeting.retention_until < now)
+            .order_by(Meeting.id)
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    )
+    if not meetings:
+        return []
+    active_ids = set(
+        db.scalars(
+            select(Job.meeting_id).where(
+                Job.meeting_id.in_([meeting.id for meeting in meetings]),
+                Job.status.in_(ACTIVE_JOB_STATUSES),
+            )
+        )
+    )
+    return [meeting for meeting in meetings if meeting.id not in active_ids]
+
+
 def is_audio_retention_expired(
     retention_until: datetime | None,
     now: datetime | None = None,
@@ -112,6 +136,8 @@ def run_retention_cleanup(
     audio_cleaned_count = 0
     file_cleanup_failures = 0
     for batch in _expired_meeting_batches(db, current_time):
+        if not dry_run:
+            batch = _lock_cleanup_batch(db, batch, current_time)
         for meeting in batch:
             try:
                 if meeting.audio_path is None and not storage.has_meeting_artifacts(meeting.id):
