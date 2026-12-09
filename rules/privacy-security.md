@@ -5,7 +5,7 @@
 ## Secret
 
 - Không commit `.env`, API key, token hay mật khẩu. `.env.example` chỉ chứa placeholder và chú thích.
-- `ANTHROPIC_API_KEY` và `HF_TOKEN` chỉ cấp cho container worker. Không đặt secret trong biến `VITE_*`, vì Vite đưa các biến này vào bundle phía client.
+- `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` và `HF_TOKEN` chỉ cấp cho container worker. Không đặt secret trong biến `VITE_*`, vì Vite đưa các biến này vào bundle phía client.
 - Lỡ push secret: báo nhóm trưởng ngay. Thu hồi key và tạo key mới trước, sau đó mới xóa khỏi lịch sử git. Chỉ xóa commit thì không đủ.
 - CI sẽ chạy gitleaks (`security.yml`, B làm).
 

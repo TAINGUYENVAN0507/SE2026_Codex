@@ -19,7 +19,7 @@ Package này không truy cập database hay HTTP. Worker của backend gọi pip
 | `asr` | Đã có: faster-whisper `large-v3-turbo` int8_float16 (ADR-0001), chuẩn hóa timestamp, lọc hallucination; OOM là transient | AI-06 |
 | `diarize` | Đã có: pyannote `community-1` (torch CPU), gợi ý số người nói, ghi RTTM; lỗi thì runner fallback 1 speaker | AI-07 |
 | `merge` | Đã có: gán speaker cho từng word theo overlap lớn nhất, tách và gộp đoạn, cờ `overlap`/`low_confidence`, đánh số speaker theo thứ tự xuất hiện | AI-08 |
-| `summarize` | Đã có: Claude API (`claude-opus-5-5`) qua `LLMProvider`, prompt `summary-v1`, hậu kiểm evidence, hạn chót, người nhận việc; mặc định tắt (`disabled`) | AI-09 |
+| `summarize` | Đã có: Claude API (`claude-opus-5-5`) hoặc Gemini API (`gemini-3.5-flash-lite`, free tier) qua `LLMProvider`, prompt `summary-v1`, hậu kiểm evidence, hạn chót, người nhận việc; mặc định tắt (`disabled`) | AI-09 |
 
 Cả 6 stage đã có bản `real`. Dùng `PIPELINE_BACKEND=fake` để chạy trọn pipeline bằng dữ liệu mẫu, không cần model.
 
@@ -42,8 +42,25 @@ Biến môi trường của `preprocess`: `PIPELINE_MIN_DURATION_SEC` (mặc đ�
 | không đặt, `disabled` | Không gọi LLM, không có request nào ra ngoài; `status=disabled` (PRIV-16) |
 | `fake` | Bản nháp cố định, không gọi mạng (dev, CI, E2E) |
 | `anthropic` | Claude API. Cài bằng `uv sync --extra llm`; credential do SDK tự tìm (`ANTHROPIC_API_KEY`). Không có credential thì cũng `disabled`, không gửi gì đi |
+| `gemini` | Gemini API của Google. Cài bằng `uv sync --extra gemini`; key từ `GEMINI_API_KEY` (hoặc `GOOGLE_API_KEY`). Không có key thì cũng `disabled` |
 
 Biến của provider `anthropic`: `LLM_MODEL` (`claude-opus-5-5`), `LLM_EFFORT` (`medium`), `LLM_TIMEOUT_SEC` (`180`), `LLM_MAX_RETRIES` (`2`, retry trong SDK, ngoài retry của job).
+
+Biến của provider `gemini`: `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_TIMEOUT_SEC` (`180`), `LLM_MAX_RETRIES` (`2`), `LLM_MAX_OUTPUT_TOKENS` (`16000`).
+
+- Model mặc định `gemini-3.5-flash-lite` có free tier. Theo trang giá của Gemini API ngày 2026-12-09: `gemini-2.5-flash` đã deprecated và được chuyển sang `gemini-3.5-flash-lite`; `gemini-2.5-flash-lite` chỉ còn cho tài khoản đã dùng dòng 2.5. Các model free khác: `gemini-3.6-flash`, `gemini-3.8-flash` (đặt qua `LLM_MODEL`). Giới hạn free tier (RPM, RPD) tính theo project, xem trong Google AI Studio; mỗi cuộc họp chỉ gọi LLM một lần.
+- Free tier: Google được dùng prompt và response để cải thiện sản phẩm. Transcript nhạy cảm thì dùng project trả phí (bật billing) hoặc để `disabled`.
+- 429 (hết quota) là transient như mọi provider; hết quota ngày thì job thất bại sau các lần retry, chạy lại tóm tắt sau khi quota reset.
+- `summary.json` ghi `model_version` mà Google trả về (model thật đã trả lời).
+
+Bật Gemini khi chạy worker ngoài Docker: tạo key ở Google AI Studio, ghi vào `.env` ở gốc repo (file này không commit), rồi export trước khi chạy worker. Stage chạy trong subprocess và đọc biến môi trường của worker, không tự đọc `.env`.
+
+```bash
+uv --directory pipeline sync --inexact --extra gemini     # giữ các extra asr, diarize đã cài
+# trong .env: LLM_PROVIDER=gemini và GEMINI_API_KEY=<key>
+set -a; . ./.env; set +a
+uv --directory backend run python -m app.worker.runner
+```
 
 - Transcript dưới 2 segment hoặc dưới 30 từ thì `insufficient_content`, không gọi LLM.
 - Prompt `summary-v1` (`llm/prompts.py`) đặt transcript trong khối `<transcript>` và dặn model coi đó là dữ liệu, không làm theo lệnh nằm trong transcript. Output là structured output theo model Pydantic `SummaryDraft`.

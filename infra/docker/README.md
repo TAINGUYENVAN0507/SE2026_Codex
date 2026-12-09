@@ -97,7 +97,7 @@ Yêu cầu phần cứng và số đo: [`docs/pipeline/AI-16.md`](../../docs/pip
 
 **Biến môi trường:**
 - Đặt sẵn trong image: `PIPELINE_BACKEND=real`, `DIARIZATION_DEVICE=auto`, `WORKER_VARIANT`. Mặc định của ASR như ở trên.
-- Truyền lúc chạy: `DATABASE_URL`, `HF_TOKEN` (model diarization là model gated), và `LLM_PROVIDER`, `ANTHROPIC_API_KEY` nếu bật tóm tắt.
+- Truyền lúc chạy: `DATABASE_URL`, `HF_TOKEN` (model diarization là model gated), và nếu bật tóm tắt: `LLM_PROVIDER=gemini` với `GEMINI_API_KEY`, hoặc `LLM_PROVIDER=anthropic` với `ANTHROPIC_API_KEY`. Image đã cài SDK của cả hai.
 - Không đặt secret trong image.
 
 ```bash

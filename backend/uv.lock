@@ -763,6 +763,7 @@ dependencies = [
 requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=1,<2" },
     { name = "faster-whisper", marker = "extra == 'asr'", specifier = ">=1.2,<2" },
+    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1,<3" },
     { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' and extra == 'asr'", specifier = ">=12,<13" },
     { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux' and extra == 'asr'", specifier = ">=9,<10" },
     { name = "pyannote-audio", marker = "extra == 'diarize'", specifier = ">=4.0,<5" },
@@ -773,11 +774,12 @@ requires-dist = [
     { name = "torchaudio", marker = "extra == 'diarize'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "meeting-pipeline", extra = "diarize" } },
     { name = "torchaudio", marker = "extra == 'diarize-gpu'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "meeting-pipeline", extra = "diarize-gpu" } },
 ]
-provides-extras = ["asr", "diarize", "diarize-gpu", "llm"]
+provides-extras = ["asr", "diarize", "diarize-gpu", "llm", "gemini"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "anthropic", specifier = ">=1,<2" },
+    { name = "google-genai", specifier = ">=1,<3" },
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "pytest", specifier = ">=8.3" },

@@ -74,8 +74,9 @@ Khi người dùng gọi `DELETE /api/v1/meetings/{id}`:
 ## 5. Gửi dữ liệu ra bên thứ ba (External Services)
 
 - **Nguyên tắc cốt lõi:** Hệ thống **tuyệt đối không gửi tệp âm thanh (audio)** ra bất kỳ dịch vụ bên thứ ba nào. Quá trình xử lý âm thanh (VAD, ASR, Diarization) hoàn toàn diễn ra on-premise (trong container nội bộ).
-- **Dịch vụ LLM tóm tắt (Claude API):**
+- **Dịch vụ LLM tóm tắt (Claude API hoặc Gemini API, chọn bằng `LLM_PROVIDER`):**
   - Chỉ gửi văn bản transcript dạng plain text sau khi đã gộp và gắn nhãn người nói.
+  - Gemini API ở free tier: theo điều khoản của Google, prompt và response được dùng để cải thiện sản phẩm của Google. Triển khai với dữ liệu họp thật nên dùng project trả phí (không dùng dữ liệu để cải thiện sản phẩm) hoặc để `disabled`.
   - Chỉ gửi khi người dùng đã xác nhận consent và hệ thống có cấu hình API key hợp lệ (`LLM_PROVIDER != disabled`).
   - Khi không có API key hoặc ở chế độ ngoại tuyến, tóm tắt ở trạng thái `disabled` và không có bất kỳ kết nối mạng nào ra ngoài (PRIV-16).
   - Tích hợp thông qua một adapter interface duy nhất có bản fake phục vụ môi trường kiểm thử cô lập.
