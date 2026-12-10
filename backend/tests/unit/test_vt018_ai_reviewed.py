@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
+from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
@@ -37,7 +38,7 @@ from app.worker.retry import BACKOFF_DELAYS_SEC, compute_backoff_delay
 T0 = datetime(2026, 11, 12, 8, 0, 0, tzinfo=UTC)
 
 
-TABLES = [User.__table__, Meeting.__table__, Job.__table__]
+TABLES = [User.__table__, Meeting.__table__, Job.__table__, AIOutput.__table__]
 
 
 @pytest.fixture

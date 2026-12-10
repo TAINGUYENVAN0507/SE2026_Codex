@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 200
     MAX_DURATION_SEC: int = 3600
 
+    # Chỉ báo triển khai của worker, để API công bố mà không cần đọc khóa nhà cung cấp.
+    WORKER_SUMMARIZATION_ENABLED: bool = False
+
     # Chính sách lưu trữ (retention policy theo ROADMAP)
     AUDIO_RETENTION_DAYS: int = 14
     OPERATIONAL_RETENTION_DAYS: int = 28

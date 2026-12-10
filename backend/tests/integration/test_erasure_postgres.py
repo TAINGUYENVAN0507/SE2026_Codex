@@ -19,11 +19,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.errors import APIError
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.edit_event import EditEvent
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -298,6 +300,57 @@ def test_account_erasure_resumes_after_storage_recovers(
         assert set(_counts(db_session, meeting_id).values()) == {0}
         assert not storage.get_audio_dir(meeting_id).exists()
         assert not storage.has_meeting_artifacts(meeting_id)
+
+
+def test_account_erasure_retries_failed_upload_files(
+    db_session: Session,
+    storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    owner = _user(db_session, "owner")
+    owner_id = owner.id
+    bystander_id = _user(db_session, "bystander").id
+    other_upload = str(uuid.uuid4())
+    storage.save_upload(other_upload, "wav", b"sample")
+    db_session.add(FailedUploadCleanup(meeting_id=other_upload, owner_id=bystander_id))
+    db_session.commit()
+    client = _client(db_session, storage, owner)
+
+    def reject_audio(**_kwargs) -> None:
+        raise APIError(code="AUDIO_INVALID", message="Tệp âm thanh lỗi", status_code=422)
+
+    def block_cleanup(_meeting_id: str) -> None:
+        raise StorageError("CANARY_FAILED_UPLOAD")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.api.v1.meetings.probe_audio", reject_audio)
+        patch.setattr(storage, "delete_meeting_files", block_cleanup)
+        upload = client.post(
+            "/api/v1/meetings",
+            data={"consent_confirmed": "true"},
+            files={"file": ("sample.wav", b"sample", "audio/wav")},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert upload.status_code == 422, upload.text
+        delete = client.delete("/api/v1/auth/me")
+        assert delete.status_code == 500, delete.text
+        assert "CANARY_FAILED_UPLOAD" not in upload.text + delete.text
+
+    pending_id = db_session.scalar(
+        select(FailedUploadCleanup.meeting_id).where(FailedUploadCleanup.owner_id == owner_id)
+    )
+    assert pending_id is not None
+    assert db_session.get(User, owner_id) is not None
+    assert storage.get_audio_path(pending_id, "wav").is_file()
+
+    assert client.delete("/api/v1/auth/me").status_code == 204
+    assert db_session.get(User, owner_id) is None
+    assert db_session.get(FailedUploadCleanup, pending_id) is None
+    assert not storage.get_audio_dir(pending_id).exists()
+    assert db_session.get(FailedUploadCleanup, other_upload).owner_id == bystander_id
+    assert storage.get_audio_path(other_upload, "wav").is_file()
+    assert "CANARY_FAILED_UPLOAD" not in caplog.text
 
 
 def test_erasure_discards_artifact_from_late_stage_callback(

@@ -49,6 +49,13 @@ Mọi mã lỗi tuân thủ quy ước:
 | `SERVICE_UNAVAILABLE` | 503 | Dịch vụ backend hoặc cơ sở dữ liệu tạm thời không sẵn sàng | Hệ thống tạm thời không sẵn sàng. Vui lòng thử lại sau. |
 | `LEASE_TIMEOUT` | 504 | Job xử lý vượt quá thời hạn giữ khóa lease và đã đạt số lần thử tối đa | Tiến trình xử lý job bị quá hạn thời gian giữ khóa lease. |
 
+### Tải audio và gửi lại yêu cầu
+
+- Frontend lấy `max_upload_mb`, `max_duration_sec` và `allowed_extensions` từ `GET /api/v1/config`. `max_upload_mb` tính theo MiB (1 MiB = 1.048.576 byte). [Fixture config](fixtures/api/config.json) minh họa cấu hình mặc định của Compose.
+- `POST /api/v1/meetings` trả `413 FILE_TOO_LARGE` nếu tệp vượt giới hạn dung lượng hiện hành. Tệp đúng ngưỡng được xét tiếp. Proxy có thể trả HTTP 413 trước khi request tới API nếu vượt giới hạn tổng body multipart của proxy.
+- API trả `422 AUDIO_TOO_LONG` nếu ffprobe xác định thời lượng vượt giới hạn và `422 AUDIO_INVALID` nếu audio không hợp lệ hoặc thời lượng là số âm, NaN hay vô cực. Nếu metadata chưa cho biết thời lượng, API có thể nhận upload với `duration_sec: null`. Worker kiểm tra lại audio thực.
+- Khi lỗi upload được xử lý, API cho phép dùng lại `Idempotency-Key`. Với HTTP 503 do admission, chờ theo `Retry-After` rồi gửi lại cùng khóa. Khi lần trước thành công và tệp vẫn trong giới hạn dung lượng, gửi cùng khóa và cùng nội dung sẽ nhận kết quả cũ với `Idempotent-Replayed: true`, kể cả khi giới hạn thời lượng đã giảm. Cùng khóa với nội dung khác trả `422 IDEMPOTENCY_KEY_REUSED` sau khi qua kiểm tra dung lượng.
+
 ---
 
 ## 2. Bảng mã lỗi Pipeline AI

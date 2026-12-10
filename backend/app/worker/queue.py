@@ -7,11 +7,13 @@ Triển khai:
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.db.models.job import Job
 
@@ -25,6 +27,38 @@ class JobStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True)
+class JobClaim:
+    """Thông tin nhận diện lượt claim được giữ suốt quá trình xử lý."""
+
+    job_id: str
+    worker_id: str | None
+    claim_id: str | None
+
+    def matches(self) -> ColumnElement[bool]:
+        """Điều kiện đối chiếu với lease đang chạy trong cơ sở dữ liệu."""
+        return and_(
+            Job.id == self.job_id,
+            Job.status == JobStatus.RUNNING.value,
+            Job.locked_by == self.worker_id,
+            Job.claim_id == self.claim_id,
+        )
+
+
+class LeaseLostError(RuntimeError):
+    """Báo worker đã mất quyền xử lý lượt claim."""
+
+
+def lock_job_claim(db: Session, claim: JobClaim) -> None:
+    """Giữ khóa hàng job đến khi các thay đổi của lượt claim được commit."""
+    statement = (
+        select(Job.id).where(claim.matches()).with_for_update().execution_options(autoflush=False)
+    )
+    if db.scalar(statement) is None:
+        db.rollback()
+        raise LeaseLostError(f"Job {claim.job_id} lease was lost")
 
 
 class InvalidJobStateTransitionError(Exception):
@@ -118,11 +152,13 @@ def transition_job_status(
     if tgt == JobStatus.QUEUED:
         job.next_run_at = None
         job.locked_by = None
+        job.claim_id = None
         job.locked_until = None
 
     # Nếu hoàn thành hoặc hủy bỏ thì giải phóng khóa
     if tgt in (JobStatus.SUCCEEDED, JobStatus.FAILED, JobStatus.CANCELLED):
         job.locked_by = None
+        job.claim_id = None
         job.locked_until = None
         job.finished_at = current_time
 
@@ -193,6 +229,8 @@ def claim_job(
     validate_transition(candidate.status, JobStatus.RUNNING, job_id=candidate.id)
 
     # Thực hiện atomic update có điều kiện để bảo vệ chống race-condition
+    candidate_id = candidate.id
+    claim_id = str(uuid.uuid4())
     res = db.execute(
         update(Job)
         .where(
@@ -202,6 +240,7 @@ def claim_job(
         .values(
             status=JobStatus.RUNNING.value,
             locked_by=worker_id,
+            claim_id=claim_id,
             locked_until=current_time + timedelta(seconds=lease_duration_sec),
             heartbeat_at=current_time,
             updated_at=current_time,
@@ -213,21 +252,30 @@ def claim_job(
         return None
 
     db.commit()
-    db.refresh(candidate)
-    return candidate
+    return db.scalar(
+        select(Job)
+        .where(JobClaim(candidate_id, worker_id, claim_id).matches())
+        .execution_options(populate_existing=True)
+    )
 
 
 def complete_job(
     db: Session,
     job: Job,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
+    commit: bool = True,
 ) -> None:
     """Đánh dấu job đã hoàn thành thành công và mở khóa."""
+    _lock_transition(db, job, JobStatus.SUCCEEDED, claim)
     transition_job_status(job, JobStatus.SUCCEEDED, now=now)
     job.progress = 1.0
-    job.locked_by = None
-    job.locked_until = None
-    db.commit()
+    job.next_run_at = None
+    job.error_code = None
+    job.error_message = None
+    if commit:
+        db.commit()
 
 
 def fail_job(
@@ -236,14 +284,17 @@ def fail_job(
     error_code: str,
     error_message: str,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
+    commit: bool = True,
 ) -> None:
     """Đánh dấu job thất bại và mở khóa."""
+    _lock_transition(db, job, JobStatus.FAILED, claim)
     transition_job_status(job, JobStatus.FAILED, now=now)
     job.error_code = error_code
     job.error_message = error_message
-    job.locked_by = None
-    job.locked_until = None
-    db.commit()
+    if commit:
+        db.commit()
 
 
 def schedule_retry(
@@ -253,16 +304,27 @@ def schedule_retry(
     error_code: str | None = None,
     error_message: str | None = None,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
 ) -> None:
     """Lên lịch chạy lại (retry) cho job với thời điểm next_run_at."""
+    _lock_transition(db, job, JobStatus.RETRY_SCHEDULED, claim)
     transition_job_status(job, JobStatus.RETRY_SCHEDULED, now=now)
     job.next_run_at = next_run_at
     job.attempt += 1
     job.error_code = error_code
     job.error_message = error_message
     job.locked_by = None
+    job.claim_id = None
     job.locked_until = None
     db.commit()
+
+
+def _lock_transition(db: Session, job: Job, target: JobStatus, claim: JobClaim | None) -> None:
+    if claim is None:
+        validate_transition(job.status, target, job_id=job.id)
+        claim = JobClaim(job.id, job.locked_by, job.claim_id)
+    lock_job_claim(db, claim)
 
 
 def release_job_lock(
@@ -273,6 +335,7 @@ def release_job_lock(
     """Giải phóng khóa lease của job khi worker tắt máy hoặc hủy xử lý."""
     current_time = now or datetime.now(UTC)
     job.locked_by = None
+    job.claim_id = None
     job.locked_until = None
     job.updated_at = current_time
     db.commit()

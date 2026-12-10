@@ -16,7 +16,6 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import app.services.meetings.upload as upload_svc
 from app.api.deps import get_current_user
 from app.db.base import Base
 from app.db.models.user import User
@@ -74,11 +73,8 @@ def run_profiler(num_requests: int = 10) -> None:
         format_name="wav",
     )
     import app.api.v1.meetings as meetings_mod
-    import app.services.audio_validator as validator_mod
 
     meetings_mod.probe_audio = lambda **_: mock_probe
-    validator_mod.probe_audio = lambda **_: mock_probe
-    upload_svc.probe_audio = lambda **_: mock_probe
 
     # Đếm số lượng query SQL thực thi
     query_count = 0

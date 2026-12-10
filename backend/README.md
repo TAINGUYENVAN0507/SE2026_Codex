@@ -96,6 +96,7 @@ Worker chịu trách nhiệm claim các job ở trạng thái `queued` và thự
 
 Hệ thống hỗ trợ các biến môi trường cấu hình kết nối và giám sát sau (tham khảo `.env.example` ở thư mục gốc):
 
+- `WORKER_SUMMARIZATION_ENABLED`: Cờ API công bố trong `GET /api/v1/config`. Đặt `true` nếu worker chạy pipeline fake có tóm tắt hoặc chạy thật với nhà cung cấp tóm tắt đã cấu hình. Đặt `false` nếu worker tắt tóm tắt hoặc thiếu cấu hình nhà cung cấp. Compose mặc định chạy fake và công bố `true`. API chỉ đọc cờ này, còn khóa nhà cung cấp được cấu hình ở worker.
 - `WEB_CONCURRENCY` (hoặc `API_WORKERS`): Số tiến trình uvicorn worker xử lý request API (mặc định trong `Settings`: `1`; Docker Compose đặt `4`).
 - `DB_LOCK_TIMEOUT_MS`: Giới hạn chờ khóa hàng cuộc họp cho sửa đoạn thoại, đổi tên người nói và chạy lại job (mặc định `5000` ms, từ `1` tới `60000`). Hết hạn trả 503 `SERVICE_UNAVAILABLE`, `Retry-After: 2`; SQLite bỏ qua thiết lập PostgreSQL này. Giá trị khởi tạo, chưa phải ngưỡng tối ưu đã đo dưới tải.
   Worker dùng cùng cấu hình khi lưu tóm tắt và công việc. Hết hạn thì rollback và lên lịch thử lại từ artifact đã có với mã `SUMMARY_LOCK_TIMEOUT`, hoặc chuyển job sang `failed` khi hết lượt.

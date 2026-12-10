@@ -19,6 +19,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 import wave
@@ -119,7 +120,40 @@ def check_api_worker_processes() -> None:
         raise RuntimeError(f"API chạy {actual} process nhưng API_WORKERS yêu cầu {expected}.")
 
 
-def run_smoke(base_url: str, timeout_sec: int = 60, skip_docker_logs: bool = False) -> None:
+def check_upload_config(client: httpx.Client, max_mb: int, max_duration_sec: int) -> None:
+    """Đối chiếu giới hạn GET config với phản hồi upload qua cùng proxy."""
+    response = client.get("/api/v1/config")
+    response.raise_for_status()
+    config = response.json()
+    observed = (config["max_upload_mb"], config["max_duration_sec"])
+    if observed != (max_mb, max_duration_sec):
+        raise RuntimeError(f"GET config trả {observed}, cần {(max_mb, max_duration_sec)}.")
+
+    with tempfile.TemporaryFile() as oversized:
+        oversized.truncate(max_mb * 1024 * 1024 + 1)
+        rejected = client.post(
+            "/api/v1/meetings",
+            data={"consent_confirmed": "true"},
+            files={"file": ("oversized.wav", oversized, "audio/wav")},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        )
+    if (
+        rejected.status_code != 413
+        or not rejected.headers.get("content-type", "").startswith("application/json")
+        or rejected.json().get("error", {}).get("code") != "FILE_TOO_LARGE"
+    ):
+        raise RuntimeError(
+            f"Proxy trả HTTP {rejected.status_code}, cần 413 với mã FILE_TOO_LARGE từ API."
+        )
+    print(f"   -> GET config: {max_mb} MiB, {max_duration_sec} giây. Upload: 413 FILE_TOO_LARGE.")
+
+
+def run_smoke(
+    base_url: str,
+    timeout_sec: int = 60,
+    skip_docker_logs: bool = False,
+    upload_limits: tuple[int, int] | None = None,
+) -> None:
     """Chạy toàn bộ luồng smoke test."""
     wait_for_api(base_url, timeout_sec=timeout_sec)
 
@@ -140,6 +174,12 @@ def run_smoke(base_url: str, timeout_sec: int = 60, skip_docker_logs: bool = Fal
         if login_res.status_code != 200:
             raise RuntimeError(f"Đăng nhập thất bại ({login_res.status_code}): {login_res.text}")
         print("   -> Đăng nhập thành công, nhận session cookie.")
+        if upload_limits is not None:
+            try:
+                check_upload_config(client, *upload_limits)
+            finally:
+                client.delete("/api/v1/auth/me").raise_for_status()
+            return
 
         # 4. Upload file WAV tổng hợp kèm tiêu đề canary (AD-018)
         print("4. Tải lên tệp âm thanh WAV tổng hợp...")
@@ -305,6 +345,13 @@ def main() -> None:
         help="Thời gian timeout tối đa cho job (giây)",
     )
     parser.add_argument(
+        "--check-upload-config",
+        type=int,
+        nargs=2,
+        metavar=("MAX_MB", "MAX_SEC"),
+        help="Kiểm riêng giới hạn upload qua URL proxy; dùng stack có cấu hình kiểm thử riêng.",
+    )
+    parser.add_argument(
         "--skip-docker-logs",
         action="store_true",
         default=False,
@@ -317,6 +364,7 @@ def main() -> None:
             args.base_url,
             timeout_sec=args.timeout,
             skip_docker_logs=args.skip_docker_logs,
+            upload_limits=tuple(args.check_upload_config) if args.check_upload_config else None,
         )
     except Exception as exc:
         print(f"\n[THẤT BẠI] Smoke test gặp lỗi: {exc}", file=sys.stderr)

@@ -3,19 +3,24 @@
 import hashlib
 import json
 import logging
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import APIError
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.user import User
 from app.schemas.meeting import MeetingCreateOut
-from app.services.audio_validator import probe_audio, validate_extension_and_mime
+from app.services.audio_validator import AudioProbe, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
 from app.services.storage import Storage, StorageError
 from app.services.storage.base import FileTooLargeError
@@ -23,35 +28,52 @@ from app.services.storage.base import FileTooLargeError
 logger = logging.getLogger(__name__)
 
 MeetingSource = Literal["upload", "recording"]
+UPLOAD_HASH_CHUNK_BYTES = 1024 * 1024
 
 
-def _get_probe_fn():
-    """Hỗ trợ kiểm thử khi monkeypatch ở app.api.v1.meetings hoặc app.services.meetings.upload."""
-    try:
-        import app.api.v1.meetings as m
-
-        if hasattr(m, "probe_audio"):
-            return m.probe_audio
-    except Exception:
-        pass
-    return probe_audio
+def _file_too_large() -> APIError:
+    return APIError(
+        code="FILE_TOO_LARGE",
+        message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+    )
 
 
 def _discard_upload(
     db: Session,
     storage: Storage,
     meeting_id: str,
+    user_id: str,
     idempotency_service: IdempotencyService,
     record_id: str | None,
 ) -> None:
     """Giữ lỗi upload ban đầu và nhả key kể cả khi còn tệp cần dọn."""
+    cleanup_pending = False
     try:
         storage.delete_meeting_files(meeting_id)
     except StorageError:
+        cleanup_pending = True
         logger.warning("Dọn tệp upload chưa hoàn tất: meeting_id=%s", meeting_id)
-    if record_id:
-        idempotency_service.fail(session=db, record_id=record_id)
+
+    if not cleanup_pending and not record_id:
+        return
+    try:
+        if cleanup_pending:
+            # Giữ chủ sở hữu nếu tài khoản còn tồn tại để DELETE /auth/me dọn được tệp.
+            owner_id = db.scalar(
+                select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+            )
+            db.add(FailedUploadCleanup(meeting_id=meeting_id, owner_id=owner_id))
+        if record_id:
+            idempotency_service.fail(session=db, record_id=record_id)
         db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        logger.error(
+            "Không lưu được kết quả dọn upload: meeting_id=%s",
+            meeting_id,
+            extra={"event": "upload_cleanup_state_write_failed", "meeting_id": meeting_id},
+        )
 
 
 def handle_meeting_upload(
@@ -64,6 +86,8 @@ def handle_meeting_upload(
     source: MeetingSource = "upload",
     num_speakers: int | None = None,
     meeting_date: str | None = None,
+    *,
+    probe: AudioProbe,
 ) -> tuple[MeetingCreateOut, bool, int | None]:
     """Xử lý toàn bộ quy trình tải lên âm thanh và khởi tạo cuộc họp:
 
@@ -75,6 +99,10 @@ def handle_meeting_upload(
     6. Hoàn tất idempotency key và trả về kết quả tạo cuộc họp.
     """
     clean_ext = validate_extension_and_mime(file.filename or "", file.content_type)
+    settings = get_settings()
+    max_upload_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    if file.size is not None and file.size > max_upload_bytes:
+        raise _file_too_large()
 
     meeting_title = (
         title.strip()
@@ -98,7 +126,11 @@ def handle_meeting_upload(
         ).encode("utf-8")
     )
     file.file.seek(0)
-    while chunk := file.file.read(1024 * 1024):
+    bytes_read = 0
+    while chunk := file.file.read(UPLOAD_HASH_CHUNK_BYTES):
+        bytes_read += len(chunk)
+        if bytes_read > max_upload_bytes:
+            raise _file_too_large()
         request_digest.update(chunk)
     file.file.seek(0)
 
@@ -129,26 +161,35 @@ def handle_meeting_upload(
             extension=clean_ext,
             stream=file.file,
         )
+        audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
     except FileTooLargeError as exc:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
-        raise APIError(
-            code="FILE_TOO_LARGE",
-            message="Dung lượng tệp âm thanh vượt quá giới hạn cho phép.",
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-        ) from exc
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        raise _file_too_large() from exc
     except Exception:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
 
-    audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
-    probe_fn = _get_probe_fn()
     try:
-        probe_result = probe_fn(file_path=audio_file_path)
+        probe_result = probe(file_path=audio_file_path)
+        duration_sec = probe_result.duration_sec
+        if duration_sec is not None:
+            if not math.isfinite(duration_sec) or duration_sec < 0:
+                raise APIError(
+                    code="AUDIO_INVALID",
+                    message="Thời lượng tệp âm thanh không hợp lệ.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
+            if duration_sec > settings.MAX_DURATION_SEC:
+                raise APIError(
+                    code="AUDIO_TOO_LONG",
+                    message="Thời lượng tệp âm thanh vượt quá giới hạn tối đa.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                )
     except APIError:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
     except Exception as exc:
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise APIError(
             code="AUDIO_INVALID",
             message="Tệp âm thanh bị lỗi hoặc định dạng không được hỗ trợ.",
@@ -156,7 +197,6 @@ def handle_meeting_upload(
         ) from exc
 
     try:
-        settings = get_settings()
         now = datetime.now(UTC)
         retention_until = now + timedelta(days=settings.AUDIO_RETENTION_DAYS)
         meeting = Meeting(
@@ -165,7 +205,7 @@ def handle_meeting_upload(
             title=meeting_title,
             source=source,
             status="queued",
-            duration_sec=probe_result.duration_sec,
+            duration_sec=duration_sec,
             audio_path=upload_result.path,
             audio_sha256=upload_result.sha256,
             num_speakers_hint=num_speakers,
@@ -252,22 +292,22 @@ def handle_meeting_upload(
                 response_body=response_data,
             )
         db.commit()
-        logger.info(
-            "Job %s đã được tạo cho cuộc họp %s",
-            job_id,
-            meeting_id,
-            extra={
-                "event": "job_created",
-                "job_id": job_id,
-                "meeting_id": meeting_id,
-                "stage": "preprocess",
-                "attempt": 1,
-                "status": "queued",
-            },
-        )
     except Exception:
         db.rollback()
-        _discard_upload(db, storage, meeting_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
         raise
 
+    logger.info(
+        "Job %s đã được tạo cho cuộc họp %s",
+        job_id,
+        meeting_id,
+        extra={
+            "event": "job_created",
+            "job_id": job_id,
+            "meeting_id": meeting_id,
+            "stage": "preprocess",
+            "attempt": 1,
+            "status": "queued",
+        },
+    )
     return MeetingCreateOut.model_validate(response_data), False, None

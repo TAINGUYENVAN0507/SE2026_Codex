@@ -1,19 +1,30 @@
 """Kiểm thử API tải lên cuộc họp POST /meetings (BE-04)."""
 
+import asyncio
 import io
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
+from fastapi import UploadFile
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.datastructures import Headers
+from starlette.responses import Response
+from starlette.types import Receive, Scope, Send
 
 from app.api.deps import get_current_user
+from app.core.admission import AdmissionControlMiddleware
+from app.core.config import get_settings
+from app.core.errors import APIError
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -21,7 +32,9 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
-from app.services.audio_validator import AudioProbeResult
+from app.services.audio_validator import AudioProbeResult, probe_audio
+from app.services.meetings.upload import handle_meeting_upload
+from app.services.retention import run_retention_cleanup
 from app.services.storage import LocalStorage, StorageError, get_storage
 from app.services.storage.base import FileTooLargeError
 
@@ -45,6 +58,7 @@ def test_db() -> Generator[Session, None, None]:
         Meeting.__table__,
         Job.__table__,
         IdempotencyKey.__table__,
+        FailedUploadCleanup.__table__,
         Speaker.__table__,
         Segment.__table__,
     ]
@@ -234,7 +248,6 @@ def test_upload_meeting_audio_invalid_cleans_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Tệp audio hỏng qua ffprobe phải trả về 422 AUDIO_INVALID và dọn dẹp file rác."""
-    from app.core.errors import APIError
 
     def mock_probe_error(*args, **kwargs):
         raise APIError(
@@ -309,22 +322,209 @@ def test_upload_preserves_rejection_and_releases_key_when_file_cleanup_fails(
     def fail_cleanup(_meeting_id: str) -> None:
         raise StorageError("CANARY_CLEANUP_ERROR")
 
-    monkeypatch.setattr(test_storage, "delete_meeting_files", fail_cleanup)
-    monkeypatch.setattr(
-        test_storage,
-        "max_upload_bytes",
-        1,
-    )
-    response = client.post(
-        "/api/v1/meetings",
-        data={"consent_confirmed": "true"},
-        files={"file": ("sample.wav", b"sample", "audio/wav")},
-        headers={"Idempotency-Key": str(uuid.uuid4())},
-    )
+    original_unlink = Path.unlink
+
+    def fail_temp_unlink(path: Path, *args, **kwargs) -> None:
+        if path.suffix == ".tmp" and path.is_relative_to(test_storage.base_dir / "audio"):
+            raise PermissionError("CANARY_CLEANUP_ERROR")
+        original_unlink(path, *args, **kwargs)
+
+    data = {"consent_confirmed": "true"}
+    files = {"file": ("sample.wav", b"sample", "audio/wav")}
+    headers = {"Idempotency-Key": str(uuid.uuid4())}
+    with monkeypatch.context() as failed_storage:
+        failed_storage.setattr(test_storage, "delete_meeting_files", fail_cleanup)
+        failed_storage.setattr(test_storage, "chunk_size", 2)
+        failed_storage.setattr(test_storage, "max_upload_bytes", 2)
+        failed_storage.setattr(Path, "unlink", fail_temp_unlink)
+        response = client.post("/api/v1/meetings", data=data, files=files, headers=headers)
 
     assert response.status_code == 413
     assert "CANARY_CLEANUP_ERROR" not in response.text
     assert test_db.scalar(select(IdempotencyKey)) is None
+    assert test_db.scalar(select(Meeting)) is None
+    [leftover] = list((test_storage.base_dir / "audio").glob("*/upload_*.tmp"))
+    assert leftover.read_bytes() == b"sa"
+
+    retry = client.post("/api/v1/meetings", data=data, files=files, headers=headers)
+    assert retry.status_code == 201
+    retry_id = retry.json()["meeting"]["id"]
+
+    # Phiên và storage khác mô phỏng worker tiếp nhận sau khi API đã kết thúc.
+    worker_storage = LocalStorage(base_dir=test_storage.base_dir)
+    with Session(test_db.get_bind()) as worker_db:
+        preview = run_retention_cleanup(worker_db, worker_storage, dry_run=True)
+        assert preview.failed_uploads_cleaned == 1
+        assert leftover.is_file()
+        with monkeypatch.context() as failed_storage:
+            failed_storage.setattr(worker_storage, "delete_meeting_files", fail_cleanup)
+            result = run_retention_cleanup(worker_db, worker_storage)
+            assert result.file_cleanup_failures == 1
+        assert leftover.is_file()
+        result = run_retention_cleanup(worker_db, worker_storage)
+        assert (result.failed_uploads_cleaned, result.file_cleanup_failures) == (1, 0)
+        assert worker_db.get(FailedUploadCleanup, leftover.parent.name) is None
+
+    assert not leftover.exists()
+    assert worker_storage.get_audio_path(retry_id, "wav").read_bytes() == b"sample"
+
+
+def test_upload_rejects_overlong_audio_before_enqueue(
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "MAX_DURATION_SEC", 90)
+    duration = 90.001
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=duration, format_name="wav"),
+    )
+    payload = {
+        "data": {"consent_confirmed": "true"},
+        "files": {"file": ("sample.wav", b"sample", "audio/wav")},
+        "headers": {"Idempotency-Key": str(uuid.uuid4())},
+    }
+    rejected = client.post("/api/v1/meetings", **payload)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "AUDIO_TOO_LONG"
+    for model in (Meeting, Job, IdempotencyKey):
+        assert test_db.scalar(select(model)) is None
+    assert not list((test_storage.base_dir / "audio").iterdir())
+
+    duration = 90.0
+    accepted = client.post("/api/v1/meetings", **payload)
+    assert accepted.status_code == 201
+    assert accepted.json()["meeting"]["duration_sec"] == 90.0
+
+
+def test_upload_enqueues_audio_with_unknown_duration(
+    client: TestClient, test_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=None, format_name="webm"),
+    )
+    response = client.post(
+        "/api/v1/meetings",
+        data={"consent_confirmed": "true"},
+        files={"file": ("sample.webm", b"sample", "audio/webm")},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert response.status_code == 201
+    assert response.json()["meeting"]["duration_sec"] is None
+    assert test_db.scalar(select(Meeting)).duration_sec is None
+    assert test_db.scalar(select(Job)).status == "queued"
+
+
+@pytest.mark.parametrize("invalid_duration", [float("nan"), float("inf"), -1.0])
+def test_upload_rejects_invalid_duration_and_releases_key(
+    invalid_duration: float,
+    client: TestClient,
+    test_db: Session,
+    test_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    duration = invalid_duration
+    monkeypatch.setattr(
+        "app.api.v1.meetings.probe_audio",
+        lambda **_: AudioProbeResult(duration_sec=duration, format_name="wav"),
+    )
+    payload = {
+        "data": {"consent_confirmed": "true"},
+        "files": {"file": ("sample.wav", b"sample", "audio/wav")},
+        "headers": {"Idempotency-Key": str(uuid.uuid4())},
+    }
+    rejected = client.post("/api/v1/meetings", **payload)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "AUDIO_INVALID"
+    for model in (Meeting, Job, IdempotencyKey):
+        assert test_db.scalar(select(model)) is None
+    assert not list((test_storage.base_dir / "audio").iterdir())
+
+    duration = 10.0
+    accepted = client.post("/api/v1/meetings", **payload)
+    assert accepted.status_code == 201
+    assert accepted.json()["meeting"]["duration_sec"] == 10.0
+
+
+def test_upload_stops_hashing_oversized_stream(
+    test_db: Session,
+    test_storage: LocalStorage,
+    auth_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class MeteredFile(io.BytesIO):
+        bytes_read = 0
+
+        def read(self, size: int = -1) -> bytes:
+            chunk = super().read(size)
+            self.bytes_read += len(chunk)
+            return chunk
+
+    mib = 1024 * 1024
+    monkeypatch.setattr(get_settings(), "MAX_UPLOAD_MB", 1)
+    monkeypatch.setattr(test_storage, "max_upload_bytes", mib)
+    with MeteredFile(b"a" * (4 * mib)) as stream:
+        upload = UploadFile(
+            stream, filename="large.wav", headers=Headers({"content-type": "audio/wav"})
+        )
+        with pytest.raises(APIError) as rejected:
+            handle_meeting_upload(
+                test_db, test_storage, upload, auth_user.id, str(uuid.uuid4()), probe=probe_audio
+            )
+        assert rejected.value.status_code == 413
+        assert stream.bytes_read <= 2 * mib
+    assert test_db.scalar(select(IdempotencyKey)) is None
+    assert not (test_storage.base_dir / "audio").exists()
+
+
+def test_upload_rejected_by_admission_leaves_no_partial_resources(
+    client: TestClient, test_db: Session, test_storage: LocalStorage
+) -> None:
+    entered = Event()
+    release = Event()
+
+    async def hold_one_slot(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == "/hold":
+            entered.set()
+            assert await asyncio.to_thread(release.wait, 5)
+            await Response(status_code=204)(scope, receive, send)
+            return
+        await client.app(scope, receive, send)
+
+    gateway = AdmissionControlMiddleware(hold_one_slot, max_inflight=1, queue_timeout_sec=0.1)
+    route = "/api/v1/meetings"
+    data = {"consent_confirmed": "true"}
+    files = {"file": ("sample.wav", b"sample", "audio/wav")}
+    key = str(uuid.uuid4())
+    headers = {"Idempotency-Key": key}
+    with TestClient(gateway) as gateway_client, ThreadPoolExecutor(max_workers=1) as executor:
+        busy = executor.submit(gateway_client.get, "/hold")
+        try:
+            assert entered.wait(3)
+            rejected = gateway_client.post(route, data=data, files=files, headers=headers)
+            assert rejected.status_code == 503
+            assert rejected.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+            assert int(rejected.headers["Retry-After"]) > 0
+            for model in (Meeting, Job, IdempotencyKey):
+                assert test_db.scalar(select(model)) is None
+            assert not (test_storage.base_dir / "audio").exists()
+        finally:
+            release.set()
+        assert busy.result(timeout=3).status_code == 204
+        retry = gateway_client.post(route, data=data, files=files, headers=headers)
+
+    assert retry.status_code == 201
+    meeting_id = retry.json()["meeting"]["id"]
+    assert test_db.scalar(select(Meeting)).id == meeting_id
+    assert test_db.scalar(select(Job)).meeting_id == meeting_id
+    record = test_db.scalars(select(IdempotencyKey)).one()
+    assert (record.key, record.status) == (key, "completed")
+    assert list((test_storage.base_dir / "audio").glob("*/*")) == [
+        test_storage.get_audio_path(meeting_id, "wav")
+    ]
 
 
 def test_upload_meeting_query_count_budget(
@@ -375,8 +575,6 @@ def test_meeting_audio_reports_real_size_and_null_when_removed(
 ) -> None:
     """GET /meetings/{id} và /meetings trả size_bytes thật, hoặc null + available=False khi mất."""
     from datetime import UTC, datetime, timedelta
-
-    from app.services.retention import run_retention_cleanup
 
     payload_bytes = b"RIFF" + b"\x01" * 1230
     expected_size = len(payload_bytes)

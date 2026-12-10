@@ -7,6 +7,7 @@ Tuân thủ nghiêm ngặt ranh giới module:
 - Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling).
 """
 
+import contextlib
 import logging
 import os
 import shutil
@@ -37,10 +38,12 @@ from app.services.retention import is_audio_retention_expired, run_retention_cle
 from app.services.storage import Storage
 from app.worker.persister import SummaryLockTimeoutError, persist_summary, persist_transcript
 from app.worker.queue import (
+    JobClaim,
     JobStatus,
     claim_job,
     complete_job,
     fail_job,
+    lock_job_claim,
     schedule_retry,
     transition_job_status,
 )
@@ -199,6 +202,58 @@ def process_job(
     env: Mapping[str, str] | None = None,
 ) -> Job:
     """Thực thi pipeline cho một Job đã được claim."""
+    claim = JobClaim(job.id, job.locked_by, job.claim_id)
+    meeting_id = job.meeting_id
+    attempt = job.attempt
+    try:
+        return _process_job(
+            db,
+            job,
+            storage,
+            claim,
+            backend,
+            on_stage_done_callback,
+            is_cancelled,
+            sigterm_check,
+            heartbeat_sec,
+            clock,
+            now,
+            env,
+        )
+    except LeaseLostError:
+        db.rollback()
+        logger.warning(
+            "Worker %s đã mất lease cho job %s.",
+            claim.worker_id,
+            claim.job_id,
+            extra={
+                "event": "job_lease_lost",
+                "job_id": claim.job_id,
+                "meeting_id": meeting_id,
+                "worker_id": claim.worker_id,
+                "claim_id": claim.claim_id,
+                "attempt": attempt,
+                "error_code": "LEASE_TIMEOUT",
+                "status": "lease_lost",
+            },
+        )
+        return job
+
+
+def _process_job(
+    db: Session,
+    job: Job,
+    storage: Storage,
+    claim: JobClaim,
+    backend: str | None,
+    on_stage_done_callback: Callable[[Stage, Path], None] | None,
+    is_cancelled: Callable[[], bool] | None,
+    sigterm_check: Callable[[], bool] | None,
+    heartbeat_sec: float,
+    clock: Callable[[], datetime] | None,
+    now: datetime | None,
+    env: Mapping[str, str] | None,
+) -> Job:
 
     def get_now() -> datetime:
         if clock is not None:
@@ -209,7 +264,8 @@ def process_job(
 
     last_cancel_db_check = 0.0
     cached_db_cancelled = False
-    job_id = job.id
+    job_id = claim.job_id
+    current_worker_id = claim.worker_id
 
     def database_cancelled(*, lock: bool = False) -> bool:
         statement = select(Job.status).where(Job.id == job_id)
@@ -240,15 +296,13 @@ def process_job(
                 pass
         return False
 
-    current_worker_id = job.locked_by
-
     def handle_heartbeat() -> None:
         heartbeat_job(
             db,
             job,
             lease_duration_sec=DEFAULT_LEASE_SEC,
             now=get_now(),
-            worker_id=current_worker_id,
+            claim=claim,
         )
 
     meeting = db.get(Meeting, job.meeting_id)
@@ -259,6 +313,7 @@ def process_job(
             error_code="MEETING_NOT_FOUND",
             error_message="Không tìm thấy cuộc họp",
             now=get_now(),
+            claim=claim,
         )
         return job
 
@@ -271,7 +326,10 @@ def process_job(
     )
     transcript_written = False
 
-    def mark_meeting_after_failure(failed_stage: Stage | None, at: datetime) -> None:
+    def finish_failed_job(
+        error_code: str, error_message: str, failed_stage: Stage | None, at: datetime
+    ) -> None:
+        fail_job(db, job, error_code, error_message, now=at, claim=claim, commit=False)
         # Giữ transcript đã có khi lần chạy lại hỏng trước khi ghi transcript mới.
         if had_transcript and not transcript_written and previous_status in {"ready", "partial"}:
             meeting.status = previous_status
@@ -294,14 +352,7 @@ def process_job(
         else:
             error_code = "AUDIO_NOT_FOUND"
             error_message = "Không tìm thấy tệp âm thanh trên hệ thống lưu trữ."
-        fail_job(
-            db,
-            job,
-            error_code=error_code,
-            error_message=error_message,
-            now=current_time,
-        )
-        mark_meeting_after_failure(None, current_time)
+        finish_failed_job(error_code, error_message, None, current_time)
         return job
 
     settings = get_settings()
@@ -357,11 +408,7 @@ def process_job(
             cur_time = get_now()
             res = db.execute(
                 update(Job)
-                .where(
-                    Job.id == job.id,
-                    Job.status == JobStatus.RUNNING.value,
-                    Job.locked_by == current_worker_id,
-                )
+                .where(claim.matches())
                 .values(
                     stage=stage.value,
                     progress=calc_progress,
@@ -381,12 +428,6 @@ def process_job(
                 raise LeaseLostError(f"Lease for job {job.id} was lost during progress update")
 
             db.commit()
-            job.stage = stage.value
-            job.progress = calc_progress
-            job.stage_status = stages
-            job.heartbeat_at = cur_time
-            job.locked_until = cur_time + timedelta(seconds=DEFAULT_LEASE_SEC)
-            job.updated_at = cur_time
             last_db_update = now_ts
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
@@ -395,6 +436,7 @@ def process_job(
         if stage in (Stage.MERGE, Stage.SUMMARIZE) and database_cancelled(lock=True):
             raise PipelineCancelledError(stage)
         if stage == Stage.MERGE:
+            lock_job_claim(db, claim)
             persist_transcript(
                 db,
                 meeting_id=meeting.id,
@@ -403,6 +445,7 @@ def process_job(
             )
             transcript_written = True
         elif stage == Stage.SUMMARIZE:
+            lock_job_claim(db, claim)
             persist_summary(
                 db,
                 meeting_id=meeting.id,
@@ -437,12 +480,10 @@ def process_job(
                 stg_name = stg.value if hasattr(stg, "value") else str(stg)
                 PIPELINE_STAGE_DURATION_SECONDS.labels(stage=stg_name).observe(duration)
 
-        if job.error_code == SummaryLockTimeoutError.code:
-            job.error_code = None
-            job.error_message = None
-        complete_job(db, job, now=get_now())
+        finished_at = get_now()
+        complete_job(db, job, now=finished_at, claim=claim, commit=False)
         meeting.status = "ready"
-        meeting.updated_at = get_now()
+        meeting.updated_at = finished_at
         db.commit()
         logger.info(
             "Job %s đã hoàn thành thành công",
@@ -452,6 +493,7 @@ def process_job(
                 "job_id": job.id,
                 "meeting_id": job.meeting_id,
                 "worker_id": current_worker_id,
+                "claim_id": claim.claim_id,
                 "stage": job.stage,
                 "attempt": job.attempt,
                 "status": "succeeded",
@@ -459,6 +501,7 @@ def process_job(
         )
 
     except PermanentPipelineError as err:
+        finish_failed_job(err.code.value, err.message, err.stage, get_now())
         logger.error(
             "Job %s gặp lỗi vĩnh viễn (mã lỗi=%s, stage=%s)",
             job.id,
@@ -475,20 +518,27 @@ def process_job(
                 "status": "failed",
             },
         )
-        fail_job(db, job, error_code=err.code.value, error_message=err.message, now=get_now())
-        mark_meeting_after_failure(err.stage, get_now())
-
     except (TransientPipelineError, SummaryLockTimeoutError) as err:
         error_code = str(err.code)
         current_time = get_now()
         if job.can_retry:
-            delay_sec = compute_backoff_delay(job.attempt)
+            attempt = job.attempt
+            delay_sec = compute_backoff_delay(attempt)
             next_run = current_time + timedelta(seconds=delay_sec)
+            schedule_retry(
+                db,
+                job,
+                next_run_at=next_run,
+                error_code=error_code,
+                error_message=err.message,
+                now=current_time,
+                claim=claim,
+            )
             logger.warning(
                 "Job %s gặp lỗi tạm thời (mã lỗi=%s, attempt=%d/%d), lên lịch retry sau %ds",
                 job.id,
                 error_code,
-                job.attempt,
+                attempt,
                 job.max_attempts,
                 delay_sec,
                 extra={
@@ -497,20 +547,13 @@ def process_job(
                     "meeting_id": job.meeting_id,
                     "worker_id": current_worker_id,
                     "stage": err.stage.value if err.stage else job.stage,
-                    "attempt": job.attempt,
+                    "attempt": attempt,
                     "error_code": error_code,
                     "status": "retry_scheduled",
                 },
             )
-            schedule_retry(
-                db,
-                job,
-                next_run_at=next_run,
-                error_code=error_code,
-                error_message=err.message,
-                now=current_time,
-            )
         else:
+            finish_failed_job(error_code, err.message, err.stage, current_time)
             logger.error(
                 "Job %s thất bại vĩnh viễn sau %d lần thử (mã lỗi=%s)",
                 job.id,
@@ -527,68 +570,31 @@ def process_job(
                     "status": "failed",
                 },
             )
-            fail_job(
-                db,
-                job,
-                error_code=error_code,
-                error_message=err.message,
-                now=current_time,
-            )
-            mark_meeting_after_failure(err.stage, current_time)
-
-    except LeaseLostError as err:
-        logger.warning(
-            "Worker đã mất lease cho job %s (worker=%s): %s. "
-            "Dừng xử lý mà không ghi kết quả hay đổi trạng thái.",
-            job.id,
-            current_worker_id,
-            err,
-            extra={
-                "event": "job_lease_lost",
-                "job_id": job.id,
-                "meeting_id": job.meeting_id,
-                "worker_id": current_worker_id,
-                "stage": job.stage,
-                "attempt": job.attempt,
-                "error_code": "LEASE_TIMEOUT",
-                "status": "lease_lost",
-            },
-        )
-        return job
-
     except PipelineCancelledError:
         existing_job = db.scalar(
             select(Job)
             .where(Job.id == job_id)
             .execution_options(autoflush=False, populate_existing=True)
         )
-        if (
-            existing_job is not None
-            and existing_job.status == JobStatus.RUNNING.value
-            and sigterm_check
-            and sigterm_check()
-        ):
-            logger.info("Worker nhận SIGTERM: giải phóng job %s về queued", job_id)
-            release_job_on_sigterm(db, job, now=get_now())
+        if existing_job is not None and existing_job.status != JobStatus.CANCELLED.value:
+            if sigterm_check and sigterm_check():
+                release_job_on_sigterm(db, existing_job, now=get_now(), claim=claim)
+                return job
+            lock_job_claim(db, claim)
+            transition_job_status(existing_job, JobStatus.CANCELLED, now=get_now())
+            db.commit()
         else:
-            logger.info("Job %s đã bị hủy", job_id)
-            if existing_job is not None and existing_job.status == JobStatus.RUNNING.value:
-                transition_job_status(existing_job, JobStatus.CANCELLED, now=get_now())
-                db.commit()
-            else:
-                db.rollback()
-            if workdir.exists():
-                shutil.rmtree(workdir, ignore_errors=True)
-            meeting_artifacts_dir = workdir.parent
-            try:
-                if meeting_artifacts_dir.exists() and not any(meeting_artifacts_dir.iterdir()):
-                    meeting_artifacts_dir.rmdir()
-            except OSError:
-                pass
+            db.rollback()
+        logger.info("Job %s đã bị hủy", job_id)
+        if workdir.exists():
+            shutil.rmtree(workdir, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            workdir.parent.rmdir()
 
     except PipelineError as err:
         error_code_val = err.code.value if hasattr(err, "code") else "INTERNAL_ERROR"
         stage_val = getattr(err, "stage", None)
+        finish_failed_job(error_code_val, err.message, stage_val, get_now())
         logger.error(
             "Job %s gặp lỗi pipeline (mã lỗi=%s)",
             job.id,
@@ -604,8 +610,6 @@ def process_job(
                 "status": "failed",
             },
         )
-        fail_job(db, job, error_code=error_code_val, error_message=err.message, now=get_now())
-        mark_meeting_after_failure(stage_val, get_now())
 
     return job
 
@@ -641,6 +645,7 @@ def run_worker_once(
             "job_id": job.id,
             "meeting_id": job.meeting_id,
             "worker_id": worker_id,
+            "claim_id": job.claim_id,
             "stage": job.stage,
             "attempt": job.attempt,
             "status": "running",
@@ -709,33 +714,52 @@ def run_worker_loop(
             now_mono = time.monotonic()
             if now_mono - last_reaper_run >= reaper_interval_sec:
                 try:
-                    reaped = reap_expired_jobs(db)
+                    with session_factory() as maintenance_db:
+                        reaped = reap_expired_jobs(maintenance_db)
                     if reaped:
                         logger.info("Reaper đã thu hồi %d job hết hạn", len(reaped))
                 except Exception as e:
-                    logger.error("Lỗi khi chạy reaper trong worker: %s", e)
+                    logger.error(
+                        "Lỗi khi chạy reaper trong worker",
+                        extra={
+                            "event": "worker_reaper_error",
+                            "worker_id": w_id,
+                            "exception_type": type(e).__name__,
+                        },
+                    )
                 last_reaper_run = now_mono
 
             if now_mono - last_cleanup_run >= cleanup_interval_sec:
                 try:
-                    cleanup_res = run_retention_cleanup(db, storage=storage)
+                    with session_factory() as maintenance_db:
+                        cleanup_res = run_retention_cleanup(maintenance_db, storage=storage)
                     if cleanup_res.file_cleanup_failures:
                         logger.warning(
-                            "Cleanup chưa hoàn tất: %d cuộc họp còn lỗi tệp",
+                            "Cleanup chưa hoàn tất: %d mục còn lỗi tệp",
                             cleanup_res.file_cleanup_failures,
                             extra={"event": "retention_incomplete"},
                         )
                     if (
                         cleanup_res.audio_expired_meetings > 0
                         or cleanup_res.operational_keys_cleaned > 0
+                        or cleanup_res.failed_uploads_cleaned > 0
                     ):
                         logger.info(
-                            "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, %d idempotency_keys",
+                            "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, "
+                            "%d idempotency_keys, %d lượt tải lên lỗi",
                             cleanup_res.audio_expired_meetings,
                             cleanup_res.operational_keys_cleaned,
+                            cleanup_res.failed_uploads_cleaned,
                         )
                 except Exception as e:
-                    logger.error("Lỗi khi chạy cleanup trong worker: %s", e)
+                    logger.error(
+                        "Lỗi khi chạy cleanup trong worker",
+                        extra={
+                            "event": "worker_cleanup_error",
+                            "worker_id": w_id,
+                            "exception_type": type(e).__name__,
+                        },
+                    )
                 last_cleanup_run = now_mono
 
             try:
@@ -749,7 +773,14 @@ def run_worker_loop(
                 if not processed and running:
                     time.sleep(poll_interval_sec)
             except Exception as e:
-                logger.error("Lỗi không mong muốn trong worker loop: %s", e)
+                logger.error(
+                    "Lỗi không mong muốn trong worker loop",
+                    extra={
+                        "event": "worker_loop_error",
+                        "worker_id": w_id,
+                        "exception_type": type(e).__name__,
+                    },
+                )
                 if running:
                     time.sleep(poll_interval_sec)
 

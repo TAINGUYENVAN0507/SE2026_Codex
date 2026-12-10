@@ -5,6 +5,7 @@ import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import status
 
@@ -36,10 +37,16 @@ SUPPORTED_MIME_TYPES = {
 class AudioProbeResult:
     """Kết quả phân tích tệp âm thanh qua ffprobe."""
 
-    duration_sec: float
+    duration_sec: float | None
     format_name: str
     sample_rate: int | None = None
     channels: int | None = None
+
+
+class AudioProbe(Protocol):
+    """Hàm trích xuất metadata cho luồng tải âm thanh lên."""
+
+    def __call__(self, *, file_path: Path) -> AudioProbeResult: ...
 
 
 def validate_extension_and_mime(filename: str, content_type: str | None = None) -> str:
@@ -138,11 +145,15 @@ def probe_audio(
     audio = audio_streams[0]
     format_info = data.get("format", {})
 
-    duration_raw = audio.get("duration") or format_info.get("duration")
-    try:
-        duration_sec = float(duration_raw) if duration_raw is not None else 0.0
-    except (ValueError, TypeError):
-        duration_sec = 0.0
+    duration_sec = None
+    for duration_raw in (audio.get("duration"), format_info.get("duration")):
+        if duration_raw is None:
+            continue
+        try:
+            duration_sec = float(duration_raw)
+        except (ValueError, TypeError):
+            continue
+        break
 
     sample_rate_raw = audio.get("sample_rate")
     sample_rate = int(sample_rate_raw) if sample_rate_raw and sample_rate_raw.isdigit() else None

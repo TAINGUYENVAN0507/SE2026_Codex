@@ -88,6 +88,11 @@ class Job(Base):
         nullable=True,
         comment="Worker instance ID đang giữ khóa lease",
     )
+    claim_id: Mapped[str | None] = mapped_column(
+        String(36),
+        nullable=True,
+        comment="UUID định danh một lượt nhận lease",
+    )
     locked_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,

@@ -1,14 +1,14 @@
 {
   "max_upload_mb": 200,
-  "max_duration_sec": 14400,
+  "max_duration_sec": 3600,
   "allowed_extensions": [
-    ".mp3",
-    ".m4a",
-    ".wav",
     ".aac",
+    ".flac",
+    ".m4a",
+    ".mp3",
     ".ogg",
-    ".webm",
-    ".flac"
+    ".wav",
+    ".webm"
   ],
   "export_formats": [
     "txt",

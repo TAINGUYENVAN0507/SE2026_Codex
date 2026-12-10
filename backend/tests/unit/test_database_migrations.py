@@ -30,6 +30,7 @@ def test_alembic_upgrade_and_downgrade(require_postgres: str) -> None:
             "action_items",
             "edit_events",
             "idempotency_keys",
+            "failed_upload_cleanups",
         ]:
             assert t in tables
 
@@ -49,6 +50,7 @@ def test_alembic_upgrade_and_downgrade(require_postgres: str) -> None:
             "action_items",
             "edit_events",
             "idempotency_keys",
+            "failed_upload_cleanups",
         ]:
             assert t not in tables_after
     finally:

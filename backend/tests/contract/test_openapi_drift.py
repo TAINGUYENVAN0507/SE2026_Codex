@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import Settings, get_settings
 from app.main import create_app
 from app.schemas.action_item import ActionItemListOut, ActionItemOut
 from app.schemas.auth import LoginResponse, UserMeOut
@@ -25,6 +26,7 @@ from app.schemas.transcript import (
     TranscriptOut,
     TranscriptSegmentOut,
 )
+from app.services.audio_validator import SUPPORTED_EXTENSIONS
 from app.services.storage import LocalStorage, get_storage
 
 
@@ -855,15 +857,41 @@ def test_edits_fixture_validates() -> None:
     assert result.items[0].entity_type == "segment"
 
 
-def test_get_config_endpoint() -> None:
-    """Kiểm tra GET /api/v1/config trả về 200."""
+@pytest.mark.parametrize(("max_upload_mb", "max_duration_sec"), [(200, 3600), (7, 90)])
+def test_get_config_endpoint(max_upload_mb: int, max_duration_sec: int) -> None:
+    """Cấu hình API cùng nguồn giới hạn và phần mở rộng với luồng tải lên."""
     app = create_app()
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        MAX_UPLOAD_MB=max_upload_mb, MAX_DURATION_SEC=max_duration_sec
+    )
     with TestClient(app) as client:
         response = client.get("/api/v1/config")
         assert response.status_code == 200
         data = response.json()
         result = ConfigOut.model_validate(data)
-        assert result.max_upload_mb == 200
+        assert result.max_upload_mb == max_upload_mb
+        assert result.max_duration_sec == max_duration_sec
+        assert result.allowed_extensions == sorted(f".{ext}" for ext in SUPPORTED_EXTENSIONS)
+
+
+@pytest.mark.parametrize(
+    ("declared_capability", "expected"),
+    [
+        pytest.param("true", True, id="fake"),
+        pytest.param("false", False, id="disabled"),
+        pytest.param("true", True, id="real-provider-configured"),
+    ],
+)
+def test_config_reports_declared_worker_capability(
+    declared_capability: str, expected: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("WORKER_SUMMARIZATION_ENABLED", declared_capability)
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: Settings()
+    with TestClient(app) as client:
+        response = client.get("/api/v1/config")
+    assert response.status_code == 200
+    assert response.json()["llm_enabled"] is expected
 
 
 def _setup_openapi_auth_app():

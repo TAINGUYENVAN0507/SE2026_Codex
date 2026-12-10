@@ -46,6 +46,7 @@ from app.schemas.meeting import (
     MeetingSource,
     MeetingStatus,
 )
+from app.services.audio_validator import probe_audio
 from app.services.audit import record_edit
 from app.services.erasure import erase_meeting
 from app.services.meetings.queries import (
@@ -54,7 +55,7 @@ from app.services.meetings.queries import (
     serialize_meeting_detail,
     serialize_meeting_summary,
 )
-from app.services.meetings.upload import handle_meeting_upload, probe_audio
+from app.services.meetings.upload import handle_meeting_upload
 from app.services.storage import Storage, get_storage
 
 router = APIRouter(
@@ -184,6 +185,7 @@ def create_meeting(
         source=source,
         num_speakers=num_speakers,
         meeting_date=cleaned_meeting_date,
+        probe=probe_audio,
     )
 
     if is_replayed:
