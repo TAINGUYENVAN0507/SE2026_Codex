@@ -28,7 +28,8 @@ PROVIDERS = ("disabled", "fake", "anthropic", "gemini")
 
 
 def provider() -> LLMProvider:
-    name = os.environ.get("LLM_PROVIDER", "disabled")
+    # Rỗng cũng là disabled: Compose truyền `LLM_PROVIDER=` khi .env không đặt biến này.
+    name = os.environ.get("LLM_PROVIDER") or "disabled"
     if name == "disabled":
         from meeting_pipeline.llm.fake import DisabledProvider
 

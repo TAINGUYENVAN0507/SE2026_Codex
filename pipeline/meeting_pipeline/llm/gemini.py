@@ -59,7 +59,8 @@ class GeminiConfig:
     def from_env(cls) -> GeminiConfig:
         d = cls()
         return cls(
-            model=os.environ.get("LLM_MODEL", d.model),
+            # Rỗng (Compose truyền `LLM_MODEL=` khi .env không đặt) cũng dùng mặc định.
+            model=os.environ.get("LLM_MODEL") or d.model,
             max_output_tokens=int(os.environ.get("LLM_MAX_OUTPUT_TOKENS", d.max_output_tokens)),
             timeout_sec=float(os.environ.get("LLM_TIMEOUT_SEC", d.timeout_sec)),
             max_retries=int(os.environ.get("LLM_MAX_RETRIES", d.max_retries)),
