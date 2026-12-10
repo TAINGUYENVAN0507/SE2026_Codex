@@ -265,14 +265,14 @@ def complete_job(
     now: datetime | None = None,
     *,
     claim: JobClaim | None = None,
+    commit: bool = True,
 ) -> None:
     """Đánh dấu job đã hoàn thành thành công và mở khóa."""
     _lock_transition(db, job, JobStatus.SUCCEEDED, claim)
     transition_job_status(job, JobStatus.SUCCEEDED, now=now)
     job.progress = 1.0
-    job.locked_by = None
-    job.locked_until = None
-    db.commit()
+    if commit:
+        db.commit()
 
 
 def fail_job(
@@ -283,16 +283,15 @@ def fail_job(
     now: datetime | None = None,
     *,
     claim: JobClaim | None = None,
+    commit: bool = True,
 ) -> None:
     """Đánh dấu job thất bại và mở khóa."""
     _lock_transition(db, job, JobStatus.FAILED, claim)
     transition_job_status(job, JobStatus.FAILED, now=now)
     job.error_code = error_code
     job.error_message = error_message
-    job.locked_by = None
-    job.claim_id = None
-    job.locked_until = None
-    db.commit()
+    if commit:
+        db.commit()
 
 
 def schedule_retry(

@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
 from meeting_pipeline.runner import PipelineOutcome, Stage
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -239,3 +240,54 @@ def test_summarize_after_losing_claim_preserves_edits(
         item = replacement_db.get(ActionItem, item_id)
         assert (summary.content, summary.version) == ({"overview": "Tóm tắt đã sửa"}, 3)
         assert (item.description, item.version) == ("Công việc đã sửa", 2)
+
+
+@pytest.mark.parametrize(
+    ("failed_stage", "expected"),
+    [
+        (None, ("succeeded", "ready")),
+        (Stage.ASR, ("failed", "failed")),
+        (Stage.SUMMARIZE, ("failed", "partial")),
+    ],
+)
+def test_job_and_meeting_terminal_states_are_committed_together(
+    db_session: Session,
+    leased_job: Job,
+    job_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    failed_stage: Stage | None,
+    expected: tuple[str, str],
+) -> None:
+    job_id, meeting_id = leased_job.id, leased_job.meeting_id
+    meeting = db_session.get(Meeting, meeting_id)
+    commit = db_session.commit
+
+    def run_pipeline(*args, **kwargs):
+        if failed_stage:
+            raise PermanentPipelineError(
+                ErrorCode.PIPELINE_OUTPUT_INVALID, failed_stage, "Lỗi tổng hợp"
+            )
+        return PipelineOutcome({}, None, None, [], {})
+
+    def interrupt_terminal_commit() -> None:
+        if meeting.status != "queued":
+            db_session.flush()
+            with Session(db_session.get_bind()) as observer:
+                assert observer.get(Job, job_id).status == "running"
+                assert observer.get(Meeting, meeting_id).status == "queued"
+            raise RuntimeError("Ngắt transaction trước commit")
+        commit()
+
+    monkeypatch.setattr(runner, "run_job", run_pipeline)
+    monkeypatch.setattr(db_session, "commit", interrupt_terminal_commit)
+    with pytest.raises(RuntimeError, match="Ngắt transaction"):
+        runner.process_job(db_session, leased_job, job_storage, now=BASE_TIME)
+    db_session.rollback()
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    runner.process_job(db_session, leased_job, job_storage, now=BASE_TIME)
+    with Session(db_session.get_bind()) as observer:
+        assert (
+            observer.get(Job, job_id).status,
+            observer.get(Meeting, meeting_id).status,
+        ) == expected

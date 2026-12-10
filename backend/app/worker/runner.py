@@ -325,7 +325,10 @@ def _process_job(
     )
     transcript_written = False
 
-    def mark_meeting_after_failure(failed_stage: Stage | None, at: datetime) -> None:
+    def finish_failed_job(
+        error_code: str, error_message: str, failed_stage: Stage | None, at: datetime
+    ) -> None:
+        fail_job(db, job, error_code, error_message, now=at, claim=claim, commit=False)
         # Giữ transcript đã có khi lần chạy lại hỏng trước khi ghi transcript mới.
         if had_transcript and not transcript_written and previous_status in {"ready", "partial"}:
             meeting.status = previous_status
@@ -348,15 +351,7 @@ def _process_job(
         else:
             error_code = "AUDIO_NOT_FOUND"
             error_message = "Không tìm thấy tệp âm thanh trên hệ thống lưu trữ."
-        fail_job(
-            db,
-            job,
-            error_code=error_code,
-            error_message=error_message,
-            now=current_time,
-            claim=claim,
-        )
-        mark_meeting_after_failure(None, current_time)
+        finish_failed_job(error_code, error_message, None, current_time)
         return job
 
     settings = get_settings()
@@ -487,9 +482,10 @@ def _process_job(
         if job.error_code == SummaryLockTimeoutError.code:
             job.error_code = None
             job.error_message = None
-        complete_job(db, job, now=get_now(), claim=claim)
+        finished_at = get_now()
+        complete_job(db, job, now=finished_at, claim=claim, commit=False)
         meeting.status = "ready"
-        meeting.updated_at = get_now()
+        meeting.updated_at = finished_at
         db.commit()
         logger.info(
             "Job %s đã hoàn thành thành công",
@@ -506,7 +502,7 @@ def _process_job(
         )
 
     except PermanentPipelineError as err:
-        fail_job(db, job, err.code.value, err.message, now=get_now(), claim=claim)
+        finish_failed_job(err.code.value, err.message, err.stage, get_now())
         logger.error(
             "Job %s gặp lỗi vĩnh viễn (mã lỗi=%s, stage=%s)",
             job.id,
@@ -523,8 +519,6 @@ def _process_job(
                 "status": "failed",
             },
         )
-        mark_meeting_after_failure(err.stage, get_now())
-
     except (TransientPipelineError, SummaryLockTimeoutError) as err:
         error_code = str(err.code)
         current_time = get_now()
@@ -560,7 +554,7 @@ def _process_job(
                 },
             )
         else:
-            fail_job(db, job, error_code, err.message, now=current_time, claim=claim)
+            finish_failed_job(error_code, err.message, err.stage, current_time)
             logger.error(
                 "Job %s thất bại vĩnh viễn sau %d lần thử (mã lỗi=%s)",
                 job.id,
@@ -577,8 +571,6 @@ def _process_job(
                     "status": "failed",
                 },
             )
-            mark_meeting_after_failure(err.stage, current_time)
-
     except PipelineCancelledError:
         existing_job = db.scalar(
             select(Job)
@@ -603,7 +595,7 @@ def _process_job(
     except PipelineError as err:
         error_code_val = err.code.value if hasattr(err, "code") else "INTERNAL_ERROR"
         stage_val = getattr(err, "stage", None)
-        fail_job(db, job, error_code_val, err.message, now=get_now(), claim=claim)
+        finish_failed_job(error_code_val, err.message, stage_val, get_now())
         logger.error(
             "Job %s gặp lỗi pipeline (mã lỗi=%s)",
             job.id,
@@ -619,7 +611,6 @@ def _process_job(
                 "status": "failed",
             },
         )
-        mark_meeting_after_failure(stage_val, get_now())
 
     return job
 
