@@ -479,9 +479,6 @@ def _process_job(
                 stg_name = stg.value if hasattr(stg, "value") else str(stg)
                 PIPELINE_STAGE_DURATION_SECONDS.labels(stage=stg_name).observe(duration)
 
-        if job.error_code == SummaryLockTimeoutError.code:
-            job.error_code = None
-            job.error_message = None
         finished_at = get_now()
         complete_job(db, job, now=finished_at, claim=claim, commit=False)
         meeting.status = "ready"

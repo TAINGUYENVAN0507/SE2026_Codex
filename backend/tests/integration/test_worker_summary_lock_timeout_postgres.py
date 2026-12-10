@@ -72,7 +72,10 @@ def test_worker_retries_a_bounded_summary_persist_and_reuses_the_checkpoint(
     assert (checkpoint.stat().st_mtime_ns, checkpoint.read_bytes()) == before_retry
     assert run_worker_once(db_session, storage, backend="fake", now=job.next_run_at)
     db_session.expire_all()
-    assert db_session.get(Job, job_id).status == "succeeded"
+    recovered = db_session.get(Job, job_id)
+    assert recovered.status == "succeeded"
+    assert recovered.error_code is None and recovered.error_message is None
+    assert recovered.next_run_at is None
     assert db_session.scalars(output).one().payload == json.loads(before_retry[1])
     assert (checkpoint.stat().st_mtime_ns, checkpoint.read_bytes()) == before_retry
     assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 1

@@ -271,6 +271,9 @@ def complete_job(
     _lock_transition(db, job, JobStatus.SUCCEEDED, claim)
     transition_job_status(job, JobStatus.SUCCEEDED, now=now)
     job.progress = 1.0
+    job.next_run_at = None
+    job.error_code = None
+    job.error_message = None
     if commit:
         db.commit()
 

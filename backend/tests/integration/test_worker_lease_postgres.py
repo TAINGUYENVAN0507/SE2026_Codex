@@ -9,6 +9,7 @@ from meeting_pipeline.runner import PipelineOutcome, Stage
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.jobs import serialize_job
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
@@ -291,3 +292,20 @@ def test_job_and_meeting_terminal_states_are_committed_together(
             observer.get(Job, job_id).status,
             observer.get(Meeting, meeting_id).status,
         ) == expected
+
+
+def test_success_clears_retry_metadata_from_job_response(
+    db_session: Session, leased_job: Job
+) -> None:
+    retry_at = BASE_TIME + timedelta(seconds=30)
+    schedule_retry(db_session, leased_job, retry_at, "ASR_TIMEOUT", "Lỗi tạm thời", now=BASE_TIME)
+    scheduled = serialize_job(leased_job)
+    assert scheduled.next_run_at == retry_at and scheduled.error.code == "ASR_TIMEOUT"
+
+    replacement = claim_job(db_session, "worker-test", now=retry_at)
+    assert replacement is not None
+    complete_job(db_session, replacement, now=retry_at)
+    finished = serialize_job(replacement)
+    assert (
+        finished.status == "succeeded" and finished.next_run_at is None and finished.error is None
+    )
