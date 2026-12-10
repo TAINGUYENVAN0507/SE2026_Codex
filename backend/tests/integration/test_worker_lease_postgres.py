@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
 from meeting_pipeline.runner import PipelineOutcome, Stage
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.api.v1.jobs import serialize_job
@@ -309,3 +309,41 @@ def test_success_clears_retry_metadata_from_job_response(
     assert (
         finished.status == "succeeded" and finished.next_run_at is None and finished.error is None
     )
+
+
+@pytest.mark.parametrize("fault", ["reap_expired_jobs", "run_retention_cleanup"])
+def test_worker_loop_claims_and_finishes_after_maintenance_sql_error(
+    db_session: Session,
+    leased_job: Job,
+    job_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    fault: str,
+) -> None:
+    job_id = leased_job.id
+    release_job_on_sigterm(db_session, leased_job, now=BASE_TIME)
+    calls = []
+
+    def fail_maintenance(db: Session, **kwargs) -> None:
+        calls.append(fault)
+        db.execute(text("SELECT 1 / 0"))
+
+    def stop(*args) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner, fault, fail_maintenance)
+    monkeypatch.setattr(
+        runner, "run_job", lambda *args, **kwargs: PipelineOutcome({}, None, None, [], {})
+    )
+    monkeypatch.setattr(
+        "app.db.session.get_session_factory", lambda: lambda: Session(db_session.get_bind())
+    )
+    monkeypatch.setattr("app.services.storage.get_storage", lambda: job_storage)
+    monkeypatch.setattr("signal.signal", lambda *args: None)
+    monkeypatch.setattr(runner.time, "sleep", stop)
+
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_worker_loop(reaper_interval_sec=0, cleanup_interval_sec=0)
+
+    db_session.expire_all()
+    assert calls
+    assert db_session.get(Job, job_id).status == "succeeded"

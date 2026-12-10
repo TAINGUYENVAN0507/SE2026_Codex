@@ -711,7 +711,8 @@ def run_worker_loop(
             now_mono = time.monotonic()
             if now_mono - last_reaper_run >= reaper_interval_sec:
                 try:
-                    reaped = reap_expired_jobs(db)
+                    with session_factory() as maintenance_db:
+                        reaped = reap_expired_jobs(maintenance_db)
                     if reaped:
                         logger.info("Reaper đã thu hồi %d job hết hạn", len(reaped))
                 except Exception as e:
@@ -720,7 +721,8 @@ def run_worker_loop(
 
             if now_mono - last_cleanup_run >= cleanup_interval_sec:
                 try:
-                    cleanup_res = run_retention_cleanup(db, storage=storage)
+                    with session_factory() as maintenance_db:
+                        cleanup_res = run_retention_cleanup(maintenance_db, storage=storage)
                     if cleanup_res.file_cleanup_failures:
                         logger.warning(
                             "Cleanup chưa hoàn tất: %d mục còn lỗi tệp",
