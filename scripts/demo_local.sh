@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Chạy toàn bộ hệ thống trên máy để demo, pipeline AI thật trên GPU (docs/demo/demo-plan.md).
+#
+#   scripts/demo_local.sh check    # kiểm điều kiện: GPU, ffmpeg, venv pipeline, model, key LLM
+#   scripts/demo_local.sh start    # Postgres (Docker), API, worker, giao diện
+#   scripts/demo_local.sh user EMAIL "TÊN"   # tạo tài khoản, mật khẩu nhập từ bàn phím
+#   scripts/demo_local.sh status   # tiến trình nào đang chạy, dòng log cuối
+#   scripts/demo_local.sh stop     # dừng API, worker, giao diện (giữ Postgres và dữ liệu)
+#   scripts/demo_local.sh down     # dừng cả Postgres (dữ liệu vẫn trong volume pgdata)
+#
+# Đọc .env ở gốc repo (LLM_PROVIDER, GEMINI_API_KEY, HF_TOKEN, POSTGRES_PORT, ...). Postgres
+# chạy bằng service `db` của docker-compose.yml; API, worker, Vite chạy trực tiếp trên máy để
+# worker dùng được GPU (Docker trên máy này không có nvidia-container-toolkit).
+# Log, PID và file upload nằm trong .demo/ (không commit).
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+STATE="$ROOT/.demo"
+mkdir -p "$STATE"
+
+if [ -f "$ROOT/.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$ROOT/.env"
+    set +a
+fi
+
+API_PORT=${API_PORT:-8000}
+WEB_PORT=${WEB_PORT:-5173}
+POSTGRES_PORT=${POSTGRES_PORT:-5432}
+
+# Ghi đè các giá trị của .env.example dành cho Docker hoặc pipeline giả.
+export DATABASE_URL="postgresql+psycopg://postgres:postgrespassword@127.0.0.1:${POSTGRES_PORT}/meeting_assistant"
+export STORAGE_DIR="$STATE/storage"
+export PROMETHEUS_MULTIPROC_DIR="$STATE/prometheus"
+export ENVIRONMENT=development
+export PIPELINE_BACKEND=real
+export PIPELINE_PYTHON="$ROOT/pipeline/.venv/bin/python"
+export ASR_DEVICE=${DEMO_ASR_DEVICE:-cuda}
+export ASR_COMPUTE_TYPE=${DEMO_ASR_COMPUTE_TYPE:-int8_float16}
+export LLM_PROVIDER=${LLM_PROVIDER:-disabled}
+# Model đã có trong cache thì không gọi mạng tới Hugging Face lúc chạy.
+export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+
+ensure_node() {
+    if ! command -v npm >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
+        # shellcheck disable=SC1091
+        . "$HOME/.nvm/nvm.sh" >/dev/null
+    fi
+    command -v npm >/dev/null 2>&1 || { echo "Không tìm thấy npm (Node.js 24+)." >&2; exit 1; }
+}
+
+running() { [ -f "$STATE/$1.pid" ] && kill -0 "$(cat "$STATE/$1.pid")" 2>/dev/null; }
+
+launch() {  # launch NAME CMD...: chạy nền trong process group riêng, log vào .demo/NAME.log
+    local name=$1
+    shift
+    if running "$name"; then
+        echo "$name đang chạy (pid $(cat "$STATE/$name.pid"))"
+        return
+    fi
+    setsid "$@" >"$STATE/$name.log" 2>&1 < /dev/null &
+    echo $! >"$STATE/$name.pid"
+    echo "$name: pid $!, log .demo/$name.log"
+}
+
+wait_http() {  # wait_http URL TÊN GIÂY
+    local i
+    for ((i = 0; i < $3; i++)); do
+        if curl -fsS -o /dev/null "$1" 2>/dev/null; then
+            echo "$2 sẵn sàng: $1"
+            return 0
+        fi
+        sleep 1
+    done
+    echo "$2 chưa sẵn sàng sau $3 giây, xem log trong .demo/" >&2
+    return 1
+}
+
+check() {
+    local ok=1
+    echo "== Kiểm điều kiện chạy demo"
+    if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
+        echo "GPU: $(nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader)"
+    else
+        echo "Không thấy GPU NVIDIA: đặt DEMO_ASR_DEVICE=cpu DEMO_ASR_COMPUTE_TYPE=int8 (chậm hơn khoảng 6 lần)."
+        ok=0
+    fi
+    command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && echo "ffmpeg: có" \
+        || { echo "Thiếu ffmpeg/ffprobe trong PATH."; ok=0; }
+    command -v docker >/dev/null && docker info >/dev/null 2>&1 && echo "Docker: chạy được" \
+        || { echo "Docker không chạy được (cần cho Postgres)."; ok=0; }
+    if [ -x "$PIPELINE_PYTHON" ] && "$PIPELINE_PYTHON" -c "import faster_whisper, pyannote.audio" 2>/dev/null; then
+        echo "Venv pipeline: có faster-whisper và pyannote"
+    else
+        echo "Venv pipeline thiếu model runtime: cd pipeline && uv sync --extra asr --extra diarize-gpu --extra gemini"
+        ok=0
+    fi
+    if (cd "$ROOT/pipeline" && HF_HUB_OFFLINE=0 "$PIPELINE_PYTHON" -m meeting_pipeline download-models --check >/dev/null 2>&1); then
+        echo "Model ASR và diarization: đã có trong cache"
+    else
+        echo "Chưa có model trong cache: cd pipeline && uv run python -m meeting_pipeline download-models (cần HF_TOKEN)"
+        ok=0
+    fi
+    case "$LLM_PROVIDER" in
+        gemini)
+            if [ -n "${GEMINI_API_KEY:-}${GOOGLE_API_KEY:-}" ]; then echo "LLM: gemini, có key"
+            else echo "LLM_PROVIDER=gemini nhưng thiếu GEMINI_API_KEY trong .env: tóm tắt sẽ tắt"; ok=0; fi
+            "$PIPELINE_PYTHON" -c "import google.genai" 2>/dev/null \
+                || { echo "Venv pipeline thiếu google-genai: uv sync --inexact --extra gemini"; ok=0; } ;;
+        anthropic)
+            [ -n "${ANTHROPIC_API_KEY:-}" ] && echo "LLM: anthropic, có key" \
+                || { echo "LLM_PROVIDER=anthropic nhưng thiếu ANTHROPIC_API_KEY"; ok=0; } ;;
+        *) echo "LLM: $LLM_PROVIDER (tóm tắt không gọi LLM thật)" ;;
+    esac
+    [ "$ok" = 1 ] && echo "== Đủ điều kiện" || { echo "== Còn thiếu, xem các dòng trên"; return 1; }
+}
+
+start() {
+    ensure_node
+    echo "== Postgres (docker compose, cổng $POSTGRES_PORT)"
+    (cd "$ROOT" && POSTGRES_PORT=$POSTGRES_PORT docker compose up -d db)
+    local i
+    for ((i = 0; i < 60; i++)); do
+        (cd "$ROOT" && docker compose exec -T db pg_isready -U postgres -d meeting_assistant >/dev/null 2>&1) && break
+        sleep 1
+    done
+    mkdir -p "$STORAGE_DIR" "$PROMETHEUS_MULTIPROC_DIR"
+    echo "== Migration"
+    uv --directory "$ROOT/backend" run alembic upgrade head
+    echo "== API, worker, giao diện"
+    launch api uv --directory "$ROOT/backend" run uvicorn app.main:create_app --factory \
+        --host 127.0.0.1 --port "$API_PORT"
+    launch worker uv --directory "$ROOT/backend" run python -m app.worker.runner
+    VITE_API_MOCK=0 VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
+        launch web npm --prefix "$ROOT/frontend" run dev -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+    wait_http "http://127.0.0.1:$API_PORT/ready" API 60
+    wait_http "http://127.0.0.1:$WEB_PORT/" "Giao diện" 60
+    echo "== Mở http://localhost:$WEB_PORT (LLM_PROVIDER=$LLM_PROVIDER, ASR trên $ASR_DEVICE)"
+}
+
+stop_one() {
+    if running "$1"; then
+        kill -- "-$(cat "$STATE/$1.pid")" 2>/dev/null || kill "$(cat "$STATE/$1.pid")"
+        echo "Đã dừng $1"
+    fi
+    rm -f "$STATE/$1.pid"
+}
+
+status() {
+    local name
+    for name in api worker web; do
+        if running "$name"; then echo "$name: chạy (pid $(cat "$STATE/$name.pid"))"; else echo "$name: dừng"; fi
+        [ -f "$STATE/$name.log" ] && tail -n 3 "$STATE/$name.log" | sed 's/^/    /'
+    done
+}
+
+case "${1:-}" in
+    check) check ;;
+    start) start ;;
+    stop) for n in web worker api; do stop_one "$n"; done ;;
+    down)
+        for n in web worker api; do stop_one "$n"; done
+        (cd "$ROOT" && docker compose stop db)
+        ;;
+    status) status ;;
+    user)
+        [ $# -eq 3 ] || { echo "Dùng: $0 user EMAIL \"TÊN HIỂN THỊ\"" >&2; exit 2; }
+        uv --directory "$ROOT/backend" run python -m app.scripts.create_user --email "$2" --name "$3"
+        ;;
+    *)
+        sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+        exit 2
+        ;;
+esac
