@@ -5,6 +5,7 @@
 | không đặt, `disabled` | Không gọi LLM; summary `disabled` |
 | `fake` | Bản nháp cố định, không gọi mạng (dev, CI, E2E) |
 | `anthropic` | Claude API (`llm/anthropic.py`), cần `uv sync --extra llm` và credential |
+| `gemini` | Gemini API (`llm/gemini.py`), cần `uv sync --extra gemini` và `GEMINI_API_KEY` |
 
 Mặc định là `disabled`: transcript không rời máy khi chưa cấu hình rõ ràng (PRIV-16).
 """
@@ -23,7 +24,7 @@ from meeting_pipeline.llm.base import (
     SummaryResult,
 )
 
-PROVIDERS = ("disabled", "fake", "anthropic")
+PROVIDERS = ("disabled", "fake", "anthropic", "gemini")
 
 
 def provider() -> LLMProvider:
@@ -40,6 +41,10 @@ def provider() -> LLMProvider:
         from meeting_pipeline.llm.anthropic import AnthropicProvider
 
         return AnthropicProvider.from_env()
+    if name == "gemini":
+        from meeting_pipeline.llm.gemini import GeminiProvider
+
+        return GeminiProvider.from_env()
     raise PermanentPipelineError(
         ErrorCode.INTERNAL_ERROR, None, f"LLM_PROVIDER không hợp lệ: {name!r}"
     )

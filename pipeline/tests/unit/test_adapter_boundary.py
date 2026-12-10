@@ -14,6 +14,7 @@ PACKAGE = Path(__file__).resolve().parents[2] / "meeting_pipeline"
 # SDK -> các file (tính từ meeting_pipeline/) được phép import
 RULES: dict[str, set[str]] = {
     "anthropic": {"llm/anthropic.py"},
+    "google": {"llm/gemini.py"},
     "faster_whisper": {"engines/whisper.py"},
     "pyannote": {"engines/pyannote.py"},
     "torch": {"engines/pyannote.py"},

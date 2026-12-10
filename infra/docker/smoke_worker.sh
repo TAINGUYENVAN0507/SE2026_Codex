@@ -11,7 +11,9 @@ ffmpeg -hide_banner -version | head -1
 echo "2. venv pipeline có runtime của model"
 "$PIPELINE_PYTHON" -c "
 import ctranslate2, faster_whisper, pyannote.audio, torch
+import anthropic, google.genai
 print('faster-whisper', faster_whisper.__version__, '| pyannote', pyannote.audio.__version__, '| torch', torch.__version__)
+print('anthropic', anthropic.__version__, '| google-genai', google.genai.__version__)
 "
 
 echo "2b. bản ${WORKER_VARIANT}: torch, thư viện CUDA và mặc định của ASR"

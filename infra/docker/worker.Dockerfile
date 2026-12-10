@@ -8,8 +8,9 @@
 # Hai venv, mỗi venv dựng từ lock của chính nó:
 # - /app/backend/.venv: worker loop (`python -m app.worker.runner`), không có model.
 # - /app/pipeline/.venv: extra `asr` (faster-whisper) và `diarize` (bản cpu, torch CPU) hoặc
-#   `diarize-gpu` (bản cuda, torch CUDA 12). Worker chạy subprocess của từng stage bằng
-#   interpreter này qua `PIPELINE_PYTHON`.
+#   `diarize-gpu` (bản cuda, torch CUDA 12), cùng SDK của LLM tóm tắt (extra `llm` cho Claude,
+#   `gemini` cho Gemini; `LLM_PROVIDER` chọn lúc chạy). Worker chạy subprocess của từng stage
+#   bằng interpreter này qua `PIPELINE_PYTHON`.
 #
 # VARIANT=cpu bỏ cuBLAS, cuDNN, NVRTC mà extra `asr` kéo theo trên Linux (image 2.57 GB so với
 # 8.38 GB của bản cuda có torch CUDA, đo trên CI ngày 2026-10-29).
@@ -55,7 +56,7 @@ RUN case "$VARIANT" in \
 COPY pipeline/pyproject.toml pipeline/uv.lock pipeline/README.md pipeline/
 # hadolint ignore=SC2046
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv --directory pipeline sync --locked --no-dev --extra asr \
+    uv --directory pipeline sync --locked --no-dev --extra asr --extra llm --extra gemini \
         --no-install-project $(cat /app/.uv-args)
 
 COPY backend/pyproject.toml backend/uv.lock backend/README.md backend/
@@ -68,7 +69,7 @@ COPY backend/ backend/
 COPY --chmod=0755 infra/docker/worker-entrypoint.sh /usr/local/bin/worker-entrypoint
 # hadolint ignore=SC2046
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv --directory pipeline sync --locked --no-dev --extra asr \
+    uv --directory pipeline sync --locked --no-dev --extra asr --extra llm --extra gemini \
         $(cat /app/.uv-args) \
     && uv --directory backend sync --locked --no-dev
 
