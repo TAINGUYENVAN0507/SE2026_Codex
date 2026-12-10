@@ -37,6 +37,7 @@ from app.services.retention import is_audio_retention_expired, run_retention_cle
 from app.services.storage import Storage
 from app.worker.persister import SummaryLockTimeoutError, persist_summary, persist_transcript
 from app.worker.queue import (
+    JobClaim,
     JobStatus,
     claim_job,
     complete_job,
@@ -210,6 +211,8 @@ def process_job(
     last_cancel_db_check = 0.0
     cached_db_cancelled = False
     job_id = job.id
+    current_worker_id = job.locked_by
+    claim = JobClaim(job_id, current_worker_id, job.claim_id)
 
     def database_cancelled(*, lock: bool = False) -> bool:
         statement = select(Job.status).where(Job.id == job_id)
@@ -240,15 +243,13 @@ def process_job(
                 pass
         return False
 
-    current_worker_id = job.locked_by
-
     def handle_heartbeat() -> None:
         heartbeat_job(
             db,
             job,
             lease_duration_sec=DEFAULT_LEASE_SEC,
             now=get_now(),
-            worker_id=current_worker_id,
+            claim=claim,
         )
 
     meeting = db.get(Meeting, job.meeting_id)
@@ -357,11 +358,7 @@ def process_job(
             cur_time = get_now()
             res = db.execute(
                 update(Job)
-                .where(
-                    Job.id == job.id,
-                    Job.status == JobStatus.RUNNING.value,
-                    Job.locked_by == current_worker_id,
-                )
+                .where(claim.matches())
                 .values(
                     stage=stage.value,
                     progress=calc_progress,
@@ -381,12 +378,6 @@ def process_job(
                 raise LeaseLostError(f"Lease for job {job.id} was lost during progress update")
 
             db.commit()
-            job.stage = stage.value
-            job.progress = calc_progress
-            job.stage_status = stages
-            job.heartbeat_at = cur_time
-            job.locked_until = cur_time + timedelta(seconds=DEFAULT_LEASE_SEC)
-            job.updated_at = cur_time
             last_db_update = now_ts
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
