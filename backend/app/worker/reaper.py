@@ -19,7 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models.job import Job
-from app.worker.queue import JobStatus, fail_job, transition_job_status
+from app.worker.queue import JobStatus, transition_job_status
 
 logger = logging.getLogger("backend.worker.reaper")
 
@@ -92,10 +92,12 @@ def reap_expired_jobs(
     """
     current_time = now or datetime.now(UTC)
 
-    stmt = select(Job).where(
-        Job.status == JobStatus.RUNNING.value,
-        Job.locked_until.is_not(None),
-        Job.locked_until < current_time,
+    stmt = (
+        select(Job)
+        .where(Job.status == JobStatus.RUNNING.value, Job.locked_until < current_time)
+        .order_by(Job.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
     )
     expired_jobs = db.execute(stmt).scalars().all()
     reaped: list[Job] = []
@@ -119,15 +121,11 @@ def reap_expired_jobs(
                 job.attempt,
                 job.max_attempts,
             )
-            fail_job(
-                db,
-                job,
-                error_code="LEASE_TIMEOUT",
-                error_message=(
-                    f"Job vượt quá thời gian lease ({DEFAULT_LEASE_SEC}s) và đã thử tối đa "
-                    f"{job.max_attempts} lần"
-                ),
-                now=current_time,
+            transition_job_status(job, JobStatus.FAILED, now=current_time)
+            job.error_code = "LEASE_TIMEOUT"
+            job.error_message = (
+                f"Job vượt quá thời gian lease ({DEFAULT_LEASE_SEC}s) và đã thử tối đa "
+                f"{job.max_attempts} lần"
             )
             reaped.append(job)
 
