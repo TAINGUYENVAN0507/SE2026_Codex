@@ -405,3 +405,53 @@ def test_persist_transcript_errors_never_echo_canary_content(
     assert response.status_code == 200
     assert canary not in response.text
     assert str(tmp_path) not in response.text
+
+
+def test_speakers_read_back_in_order_of_first_appearance(
+    test_db: Session,
+    sample_meeting_and_job: tuple[Meeting, Job],
+    valid_transcript_file: Path,
+) -> None:
+    """Đọc theo created_at (như mọi route) ra đúng "Người nói 1, 2, ..." theo thứ tự xuất hiện.
+
+    Nhãn của diarization không theo thứ tự xuất hiện: ở đây SPEAKER_03 nói trước. Trước khi sửa,
+    mọi speaker cùng created_at nên thứ tự đọc ra tùy DB.
+    """
+    meeting, job = sample_meeting_and_job
+    data = json.loads(valid_transcript_file.read_text(encoding="utf-8"))
+    labels = ["SPEAKER_03", "SPEAKER_00", "SPEAKER_02", "SPEAKER_01"]
+    data["speakers"] = [
+        {"label": label, "first_start_sec": float(i * 2)} for i, label in enumerate(labels)
+    ]
+    data["segments"] = [
+        {
+            "index": i,
+            "start_sec": float(i * 2),
+            "end_sec": float(i * 2 + 1),
+            "text": f"Câu thứ {i + 1}.",
+            "speaker_label": label,
+            "confidence": 0.9,
+            "words": [],
+            "flags": [],
+        }
+        for i, label in enumerate(labels)
+    ]
+    valid_transcript_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    persist_transcript(
+        test_db, meeting_id=meeting.id, job_id=job.id, artifact_path=valid_transcript_file
+    )
+
+    rows = test_db.execute(
+        select(Speaker.label, Speaker.default_name, Speaker.created_at)
+        .where(Speaker.meeting_id == meeting.id)
+        # Hòa created_at thì xếp ngược nhãn: thứ tự đúng chỉ có thể đến từ created_at.
+        .order_by(Speaker.created_at.asc(), Speaker.label.desc())
+    ).all()
+    assert len({r.created_at for r in rows}) == len(rows), "created_at trùng nhau"
+    assert [(r.label, r.default_name) for r in rows] == [
+        ("SPEAKER_03", "Người nói 1"),
+        ("SPEAKER_00", "Người nói 2"),
+        ("SPEAKER_02", "Người nói 3"),
+        ("SPEAKER_01", "Người nói 4"),
+    ]
