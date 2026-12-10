@@ -93,8 +93,7 @@ cd backend
 # Chạy worker với pipeline giả lập (không cần GPU hay API key LLM)
 PIPELINE_BACKEND=fake uv run python -m app.worker.runner
 
-# Hoặc chạy với pipeline AI thật (yêu cầu cài đặt thêm extras của pipeline)
-# PIPELINE_BACKEND=real uv run python -m app.worker.runner
+# Pipeline AI thật: xem mục 4.4 (scripts/demo_local.sh đặt sẵn các biến cần thiết)
 ```
 
 #### Bước 4: Khởi động Frontend Web App
@@ -121,7 +120,7 @@ docker compose up --build -d
 |---|---|---|---|
 | `db` | `postgres:16` | Cơ sở dữ liệu chính, cổng 5432, lưu trữ persistent trên volume `pgdata`. | `pg_isready -U postgres` |
 | `api` | `infra/docker/api.Dockerfile` | FastAPI backend, tự động chạy migration `alembic upgrade head` khi khởi động, cổng 8000. | `curl -f http://localhost:8000/ready` |
-| `worker` | `infra/docker/api.Dockerfile` | Background worker xử lý audio qua pipeline, chia sẻ volume `appdata` với `api`. | DB query `SELECT 1` |
+| `worker` | `infra/docker/api.Dockerfile` (pipeline giả); `infra/docker/worker.Dockerfile` khi thêm `docker-compose.real.yml` | Background worker xử lý audio qua pipeline, chia sẻ volume `appdata` với `api`. | DB query `SELECT 1` |
 | `web` | `infra/docker/web.Dockerfile` | Nginx reverse proxy phục vụ frontend SPA trên cổng 80. Proxy `/api/` và `/health` về `api:8000`, **chặn hoàn toàn `/metrics`** để bảo mật hệ thống. | `wget http://127.0.0.1:8080/` |
 
 #### Smoke Test Luồng Xử lý Hoàn chỉnh (Upload → Transcript):
@@ -130,17 +129,18 @@ Sau khi các container đều ở trạng thái `healthy`:
 # 1. Kiểm tra trạng thái các service
 docker compose ps
 
-# 2. Thực hiện smoke test nhanh qua API (hoặc truy cập http://localhost trên trình duyệt):
-# Đăng nhập lấy phiên:
+# 2. Tạo tài khoản (mật khẩu nhập từ bàn phím), rồi mở http://localhost để đăng nhập:
+docker compose exec api python -m app.scripts.create_user --email demo@example.com --name "Người demo"
+
+# Hoặc thử qua API: đăng nhập (phiên nằm trong cookie session_token), rồi tải lên một file audio.
 curl -c cookies.txt -X POST http://localhost/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"demo@example.com","password":"demopassword123"}'
-
-# Tải lên tệp âm thanh WAV (có gắn cờ consent):
+  -d '{"email":"demo@example.com","password":"<mật khẩu vừa đặt>"}'
 curl -b cookies.txt -X POST http://localhost/api/v1/meetings \
+  -H "Idempotency-Key: $(uuidgen)" \
   -F "title=Smoke Test Cuộc Họp" \
-  -F "consent=true" \
-  -F "audio=@contracts/fixtures/pipeline/sample.wav"
+  -F "consent_confirmed=true" \
+  -F "file=@<đường dẫn tới file .wav/.mp3/.webm>"
 
 # Worker tự động nhận job từ hàng đợi, hoàn thành các stage và chuyển meeting sang ready!
 
@@ -150,6 +150,30 @@ make smoke
 # Dừng cụm service (hoặc: make down):
 docker compose down
 ```
+
+Compose mặc định chạy worker với **pipeline giả** (`PIPELINE_BACKEND=fake`): transcript và biên bản là dữ liệu mẫu, dùng để kiểm luồng hệ thống. Pipeline AI thật xem mục 4.4.
+
+### 4.4. Chạy với pipeline AI thật (ASR, diarization, tóm tắt)
+
+Kế hoạch demo đầy đủ (chuẩn bị, kịch bản cuộc họp mẫu, kịch bản trình bày, phương án dự phòng): [docs/demo/demo-plan.md](docs/demo/demo-plan.md).
+
+Tóm tắt dùng LLM, chọn bằng `LLM_PROVIDER` trong `.env`: `gemini` (Gemini API, model mặc định `gemini-3.5-flash-lite` có free tier, cần `GEMINI_API_KEY`), `anthropic` (cần `ANTHROPIC_API_KEY`) hoặc `disabled` (không gửi gì ra ngoài). Chi tiết ở [pipeline/README.md](pipeline/README.md).
+
+**Trên máy có GPU NVIDIA** (nhanh nhất; API, worker, giao diện chạy trực tiếp, Postgres trong Docker):
+```bash
+cd pipeline && uv sync --extra asr --extra diarize-gpu --extra gemini && cd ..
+uv --directory pipeline run python -m meeting_pipeline download-models   # lần đầu, cần HF_TOKEN
+scripts/demo_local.sh check      # kiểm GPU, ffmpeg, model, key LLM
+scripts/demo_local.sh start      # mở http://localhost:5173
+scripts/demo_local.sh user demo@example.com "Người demo"
+scripts/demo_local.sh stop
+```
+
+**Bằng Docker Compose** (worker dùng `infra/docker/worker.Dockerfile`, mặc định chạy CPU):
+```bash
+docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
+```
+Biến trong `.env`: `HF_TOKEN` (tải model diarization lần đầu), `HF_HUB_DIR` (thư mục cache Hugging Face trên máy để dùng lại model đã tải), `HF_HUB_OFFLINE=1`, `LLM_PROVIDER`, `GEMINI_API_KEY`. Máy có `nvidia-container-toolkit`: thêm `WORKER_VARIANT=cuda` và `-f docker-compose.gpu.yml`. Trên CPU, 1 phút audio mất khoảng 2 phút xử lý; trên GTX 1650 Ti, cuộc họp 60 phút mất khoảng 10 phút (`evaluation/performance/results/`).
 
 ---
 
