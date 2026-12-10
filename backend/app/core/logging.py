@@ -27,6 +27,7 @@ class JSONLogFormatter(logging.Formatter):
         "stage",
         "attempt",
         "error_code",
+        "exception_type",
         "duration_sec",
         "status",
         "method",

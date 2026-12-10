@@ -716,7 +716,14 @@ def run_worker_loop(
                     if reaped:
                         logger.info("Reaper đã thu hồi %d job hết hạn", len(reaped))
                 except Exception as e:
-                    logger.error("Lỗi khi chạy reaper trong worker: %s", e)
+                    logger.error(
+                        "Lỗi khi chạy reaper trong worker",
+                        extra={
+                            "event": "worker_reaper_error",
+                            "worker_id": w_id,
+                            "exception_type": type(e).__name__,
+                        },
+                    )
                 last_reaper_run = now_mono
 
             if now_mono - last_cleanup_run >= cleanup_interval_sec:
@@ -742,7 +749,14 @@ def run_worker_loop(
                             cleanup_res.failed_uploads_cleaned,
                         )
                 except Exception as e:
-                    logger.error("Lỗi khi chạy cleanup trong worker: %s", e)
+                    logger.error(
+                        "Lỗi khi chạy cleanup trong worker",
+                        extra={
+                            "event": "worker_cleanup_error",
+                            "worker_id": w_id,
+                            "exception_type": type(e).__name__,
+                        },
+                    )
                 last_cleanup_run = now_mono
 
             try:
@@ -756,7 +770,14 @@ def run_worker_loop(
                 if not processed and running:
                     time.sleep(poll_interval_sec)
             except Exception as e:
-                logger.error("Lỗi không mong muốn trong worker loop: %s", e)
+                logger.error(
+                    "Lỗi không mong muốn trong worker loop",
+                    extra={
+                        "event": "worker_loop_error",
+                        "worker_id": w_id,
+                        "exception_type": type(e).__name__,
+                    },
+                )
                 if running:
                     time.sleep(poll_interval_sec)
 
