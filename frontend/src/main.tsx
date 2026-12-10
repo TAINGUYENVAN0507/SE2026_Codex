@@ -2,11 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import App from './App'
+import { usesMockApi } from './api/mockMode'
 import { AppProviders } from './app/AppProviders'
 import './index.css'
 
 async function startApp() {
-  if (import.meta.env.DEV && import.meta.env.VITE_API_MOCK !== '0') {
+  if (usesMockApi()) {
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledRequest: 'bypass' })
   }
