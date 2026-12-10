@@ -7,7 +7,9 @@ import { AppProviders } from './app/AppProviders'
 import './index.css'
 
 async function startApp() {
-  if (usesMockApi()) {
+  // `import.meta.env.DEV` phải đứng trực tiếp ở đây: Vite thay nó bằng `false` khi build
+  // production nên bỏ hẳn import MSW và fixture khỏi bundle (Docker build không có fixture).
+  if (import.meta.env.DEV && usesMockApi()) {
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledRequest: 'bypass' })
   }
