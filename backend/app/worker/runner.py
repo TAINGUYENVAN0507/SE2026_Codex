@@ -449,6 +449,7 @@ def _process_job(
             )
             transcript_written = True
         elif stage == Stage.SUMMARIZE:
+            lock_job_claim(db, claim)
             persist_summary(
                 db,
                 meeting_id=meeting.id,

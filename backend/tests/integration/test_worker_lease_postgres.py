@@ -8,9 +8,11 @@ from meeting_pipeline.runner import PipelineOutcome, Stage
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.services.storage import LocalStorage
@@ -185,3 +187,55 @@ def test_merge_after_losing_claim_cannot_persist_transcript(
         assert replacement.status == "succeeded"
         assert replacement_db.scalar(select(func.count()).select_from(AIOutput)) == 1
         assert replacement_db.scalar(select(func.count()).select_from(Segment)) > 0
+
+
+def test_summarize_after_losing_claim_preserves_edits(
+    db_session: Session,
+    leased_job: Job,
+    job_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    meeting_id = leased_job.meeting_id
+    summary = Summary(
+        meeting_id=meeting_id,
+        status="ready",
+        content={"overview": "Tóm tắt đã sửa"},
+        ai_content={"overview": "Tóm tắt cũ"},
+        version=3,
+    )
+    item = ActionItem(
+        meeting_id=meeting_id, description="Công việc đã sửa", status="open", source="ai", version=2
+    )
+    db_session.add_all([summary, item])
+    db_session.commit()
+    summary_id, item_id = summary.id, item.id
+    at = BASE_TIME + timedelta(seconds=11)
+    artifact = FIXTURES / "summary.json"
+
+    def emit_summary(spec, *, on_stage_done, **kwargs):
+        on_stage_done(Stage.SUMMARIZE, artifact)
+        return PipelineOutcome({Stage.SUMMARIZE: "succeeded"}, None, artifact, [], {})
+
+    def handoff_before_summary(spec, **kwargs):
+        with Session(db_session.get_bind()) as replacement_db:
+            assert len(reap_expired_jobs(replacement_db, now=at)) == 1
+            assert claim_job(replacement_db, "worker-test", now=at) is not None
+        return emit_summary(spec, **kwargs)
+
+    monkeypatch.setattr(runner, "run_job", handoff_before_summary)
+    runner.process_job(db_session, leased_job, job_storage, now=BASE_TIME)
+    with Session(db_session.get_bind()) as replacement_db:
+        replacement = replacement_db.get(Job, leased_job.id)
+        assert replacement.status == "running"
+        assert replacement_db.scalar(select(func.count()).select_from(AIOutput)) == 0
+        assert replacement_db.get(Summary, summary_id).ai_content == {"overview": "Tóm tắt cũ"}
+        assert replacement_db.scalar(select(func.count()).select_from(ActionItem)) == 1
+
+        monkeypatch.setattr(runner, "run_job", emit_summary)
+        runner.process_job(replacement_db, replacement, job_storage, now=at)
+        assert replacement.status == "succeeded"
+        assert replacement_db.scalar(select(func.count()).select_from(AIOutput)) == 1
+        summary = replacement_db.get(Summary, summary_id)
+        item = replacement_db.get(ActionItem, item_id)
+        assert (summary.content, summary.version) == ({"overview": "Tóm tắt đã sửa"}, 3)
+        assert (item.description, item.version) == ("Công việc đã sửa", 2)
