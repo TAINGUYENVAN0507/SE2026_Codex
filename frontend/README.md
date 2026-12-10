@@ -328,3 +328,11 @@ và focus đạt. Bộ frontend đạt 435 test/73 file, 0 skipped; coverage
 lines **89.91%**, branches **85.29%**, giữ ngưỡng **88/84** và toàn bộ
 include/exclude. [Số đo](../docs/frontend/coverage-2026-12-07.json).
 Đợt này mới kiểm local, chưa push/mở PR hoặc có CI cho nhánh mới.
+
+## Sửa phân công công việc sau xung đột — 08/12/2026
+
+Tên người phụ trách có thể lấy từ speaker ID khi tên tự nhập trống. Khi xác
+nhận tiếp tục sau 409, giữ phân công mới nếu trường này chưa được sửa trong
+nháp; thay đổi hoặc bỏ phân công chủ động vẫn được giữ.
+[Hành vi FE-13](../docs/frontend/FE-13.md),
+[bằng chứng sửa review PR #104](../docs/frontend/fix-pr104-assignee-2026-12-08.md).

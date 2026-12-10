@@ -19,7 +19,12 @@ import { useUnsavedDraft } from './useUnsavedDraft'
 
 type TaskSnapshot = Pick<
   ActionItemData,
-  'id' | 'version' | 'description' | 'assignee_name' | 'due_date'
+  | 'id'
+  | 'version'
+  | 'description'
+  | 'assignee_name'
+  | 'assignee_speaker_id'
+  | 'due_date'
 >
 
 function conflictSnapshot(cause: ApiError): TaskSnapshot | null {
@@ -34,6 +39,10 @@ function conflictSnapshot(cause: ApiError): TaskSnapshot | null {
     item.version < 1 ||
     typeof item.description !== 'string' ||
     !(item.assignee_name === null || typeof item.assignee_name === 'string') ||
+    !(
+      item.assignee_speaker_id === null ||
+      typeof item.assignee_speaker_id === 'string'
+    ) ||
     !(item.due_date === null || typeof item.due_date === 'string')
   )
     return null
@@ -42,6 +51,7 @@ function conflictSnapshot(cause: ApiError): TaskSnapshot | null {
     version: item.version,
     description: item.description,
     assignee_name: item.assignee_name,
+    assignee_speaker_id: item.assignee_speaker_id,
     due_date: item.due_date,
   }
 }
@@ -153,20 +163,38 @@ export function RemoteTasks({
     }
   }
 
+  function assigneeLabel(
+    name: string | null | undefined,
+    speakerId: string | null | undefined,
+  ) {
+    return (
+      name ||
+      meeting.speakers.find((speaker) => speaker.id === speakerId)?.name ||
+      (speakerId ? 'Người nói đã được gán (chưa có tên)' : 'Chưa giao')
+    )
+  }
+
   function currentPreview() {
     if (!resumeItem || resumeItem.id !== editing) return null
+    const SectionHeading = conflict ? 'h3' : 'h2'
+    const VersionHeading = conflict ? 'h4' : 'h3'
     return (
       <section className="note-section" aria-label="Bản công việc hiện tại">
-        <h3>Đối chiếu trước khi tiếp tục</h3>
+        <SectionHeading>Đối chiếu trước khi tiếp tục</SectionHeading>
         <p>
           Phiên bản {resumeItem.version}. Chỉ xác nhận khi bạn muốn tiếp tục
           dùng bản nháp.
         </p>
-        <h4>Bản hiện tại</h4>
+        <VersionHeading>Bản hiện tại</VersionHeading>
         <p>{resumeItem.description}</p>
         <dl>
           <dt>Người phụ trách</dt>
-          <dd>{resumeItem.assignee_name || 'Chưa giao'}</dd>
+          <dd>
+            {assigneeLabel(
+              resumeItem.assignee_name,
+              resumeItem.assignee_speaker_id,
+            )}
+          </dd>
           <dt>Hạn</dt>
           <dd>
             {resumeItem.due_date
@@ -174,17 +202,32 @@ export function RemoteTasks({
               : 'Chưa có hạn'}
           </dd>
         </dl>
-        <h4>Bản nháp của bạn</h4>
+        <VersionHeading>Bản nháp của bạn</VersionHeading>
         <p>{draft.description}</p>
         <dl>
           <dt>Người phụ trách</dt>
-          <dd>{draft.assigneeName || 'Chưa giao'}</dd>
+          <dd>{assigneeLabel(draft.assigneeName, draft.speakerId)}</dd>
           <dt>Hạn</dt>
           <dd>{draft.dueDate ? formatDate(draft.dueDate) : 'Chưa có hạn'}</dd>
         </dl>
-        <p>Xác nhận giữ nguyên nháp; vẫn cần bấm Lưu công việc riêng để gửi.</p>
+        <p>
+          Giữ nội dung nháp. Nếu bạn chưa đổi người phụ trách, giữ phân công của
+          bản hiện tại. Vẫn cần bấm Lưu công việc riêng để gửi.
+        </p>
         <button
           onClick={() => {
+            // Chỉ giữ phân công mới khi người dùng chưa đổi trường này trong nháp.
+            if (
+              editingItem &&
+              draft.assigneeName === (editingItem.assignee_name ?? '') &&
+              draft.speakerId === (editingItem.assignee_speaker_id ?? '')
+            ) {
+              setDraft((previous) => ({
+                ...previous,
+                assigneeName: resumeItem.assignee_name ?? '',
+                speakerId: resumeItem.assignee_speaker_id ?? '',
+              }))
+            }
             setEditingItem((previous) =>
               previous?.id === resumeItem.id
                 ? { ...previous, ...resumeItem }
@@ -421,7 +464,12 @@ export function RemoteTasks({
                 <>
                   <strong>{item.description}</strong>
                   <div className="task-meta">
-                    <span>{item.assignee_name || 'Chưa giao'}</span>
+                    <span>
+                      {assigneeLabel(
+                        item.assignee_name,
+                        item.assignee_speaker_id,
+                      )}
+                    </span>
                     <span>
                       {item.due_date
                         ? formatDate(item.due_date)
@@ -479,7 +527,8 @@ export function RemoteTasks({
             value={draft.description}
           />
           <p>
-            Người phụ trách: {draft.assigneeName || 'Chưa giao'} · Hạn:{' '}
+            Người phụ trách:{' '}
+            {assigneeLabel(draft.assigneeName, draft.speakerId)} · Hạn:{' '}
             {draft.dueDate || 'Chưa có hạn'}
           </p>
           <button onClick={closeDraft}>Đóng bản nháp cũ</button>

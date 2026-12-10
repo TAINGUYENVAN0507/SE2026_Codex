@@ -1,0 +1,297 @@
+{
+  "date": "2026-12-08",
+  "base_main": "6b9931991c93861ea8766eb154f848587f162f16",
+  "review_comment": "https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/104#discussion_r4827577329",
+  "changes": [
+    "Hiện tên người phụ trách từ speaker ID khi tên tự nhập trống, không đồng nhất ID chưa tải tên với chưa giao.",
+    "Giữ phân công hiện tại khi nháp chưa đổi trường tên/ID; giữ thay đổi hoặc bỏ phân công chủ động. Chỉ nhận bản hiện tại sau xác nhận, vẫn cần Lưu riêng.",
+    "Dùng cấp heading theo ngữ cảnh hộp thoại/trang để không bỏ cấp."
+  ],
+  "red_green": {
+    "component_before": {
+      "failed": 7,
+      "passed": 0
+    },
+    "targeted_after": {
+      "passed": 19,
+      "files": 4,
+      "skipped": 0
+    },
+    "first_e2e": {
+      "passed": 2,
+      "failed": 1,
+      "reason": "axe heading-order trong đối chiếu nằm ngoài hộp thoại"
+    },
+    "format_note": "Chạy formatter lần hai để ổn định chuỗi locator của spec; không bỏ kiểm format."
+  },
+  "tests": {
+    "passed": 443,
+    "files": 74,
+    "failed": 0,
+    "skipped": 0,
+    "command": "npm run test:coverage"
+  },
+  "coverage": {
+    "lines": {
+      "total": 1642,
+      "covered": 1477,
+      "skipped": 0,
+      "pct": 89.95
+    },
+    "statements": {
+      "total": 1822,
+      "covered": 1601,
+      "skipped": 0,
+      "pct": 87.87
+    },
+    "functions": {
+      "total": 553,
+      "covered": 469,
+      "skipped": 0,
+      "pct": 84.81
+    },
+    "branches": {
+      "total": 1805,
+      "covered": 1547,
+      "skipped": 0,
+      "pct": 85.7
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "thresholds": {
+    "lines": 88,
+    "branches": 84
+  },
+  "checks": [
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 15.23,
+      "finished_at_utc": "2026-12-08T06:44:27.223027+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 7.38,
+      "finished_at_utc": "2026-12-08T06:44:21.166729+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 2.63,
+      "finished_at_utc": "2026-12-08T06:46:48.146097+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.23,
+      "finished_at_utc": "2026-12-08T06:43:45.650635+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 82.95,
+      "finished_at_utc": "2026-12-08T06:45:36.481508+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 5.94,
+      "finished_at_utc": "2026-12-08T06:46:54.198617+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "duration_sec": 6.56,
+      "finished_at_utc": "2026-12-08T06:47:00.888006+00:00"
+    },
+    {
+      "head": "6b9931991c93861ea8766eb154f848587f162f16",
+      "command": [
+        "C:/Users/ASUS/.codex/skills/impeccable/scripts/impeccable.cmd",
+        "detect",
+        "--json",
+        "frontend/src/features/meetings/RemoteTasks.tsx"
+      ],
+      "cwd": "root",
+      "exit_code": 0,
+      "duration_sec": 4.5,
+      "finished_at_utc": "2026-12-08T06:45:15.924198+00:00"
+    }
+  ],
+  "source_sha256": {
+    "frontend/src/features/meetings/RemoteTasks.tsx": "ea2f0304363a617f071248daefb024483279f8bb08349ec25eaee3cd3adf62ba",
+    "frontend/src/features/meetings/TaskAssigneeConflict.test.tsx": "4375a836c9dbbc0997dbd8a8adcf46689371af2b370408ff654cc96c6fc29ea8",
+    "frontend/e2e/flows/two-tab-task-assignee.spec.ts": "714ea8b8613ea183cecbfa44ed1bf43569193c901ac878496a797ba665e9f797",
+    "frontend/playwright.config.ts": "837654978506dd32adb5cdffa9e4354a955d1f16cb1e2ffd8cfde1bc34812f70"
+  },
+  "e2e": {
+    "mode": "regression-fixed",
+    "head": "6b9931991c93861ea8766eb154f848587f162f16",
+    "exit_code": 0,
+    "scenario": "slow",
+    "database": "meeting_day25_regression-fixed_e2e",
+    "appdata_unchanged": true,
+    "appdata_counts": {
+      "audio": 144,
+      "artifacts": 155
+    },
+    "temporary_storage_removed": true,
+    "manual_worker_env_set": false,
+    "timestamp_utc": "2026-12-08T06:46:09.039700+00:00",
+    "two-tab-summary-result": {
+      "kind": "summary",
+      "twoContexts": true,
+      "originalVersion": 1,
+      "firstSavedVersion": 2,
+      "finalVersion": 3,
+      "conflictStatus": 409,
+      "secondRequestVersions": [
+        1,
+        1,
+        2
+      ],
+      "sawNewerContent": true,
+      "keptDraft": true,
+      "persistedAfterReload": true,
+      "focusEntered": true,
+      "focusReturned": true,
+      "cancelledReloadKeptDraft": true,
+      "axeStates": [
+        {
+          "width": 1280,
+          "violations": []
+        },
+        {
+          "width": 375,
+          "violations": []
+        }
+      ],
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "secondContextClosed": true,
+      "retries": 0,
+      "syntheticOnly": true,
+      "apiInterception": false,
+      "pageErrors": []
+    },
+    "task-assignee-result": {
+      "twoContexts": true,
+      "conflictStatus": 409,
+      "savedVersion": 3,
+      "speakerPreserved": true,
+      "afterReload": true,
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "secondContextClosed": true,
+      "apiInterception": false,
+      "syntheticOnly": true,
+      "retries": 0,
+      "axe": [
+        {
+          "width": 1280,
+          "violations": []
+        },
+        {
+          "width": 375,
+          "violations": []
+        }
+      ]
+    },
+    "two-tab-task-result": {
+      "kind": "task",
+      "twoContexts": true,
+      "originalVersion": 1,
+      "firstSavedVersion": 2,
+      "finalVersion": 3,
+      "conflictStatus": 409,
+      "secondRequestVersions": [
+        1,
+        1,
+        2
+      ],
+      "sawNewerContent": true,
+      "keptDraft": true,
+      "persistedAfterReload": true,
+      "focusEntered": true,
+      "focusReturned": true,
+      "cancelledReloadKeptDraft": true,
+      "axeStates": [
+        {
+          "width": 1280,
+          "violations": []
+        },
+        {
+          "width": 375,
+          "violations": []
+        }
+      ],
+      "cleanedMeeting": true,
+      "cleanedUser": true,
+      "secondContextClosed": true,
+      "retries": 0,
+      "syntheticOnly": true,
+      "apiInterception": false,
+      "pageErrors": []
+    },
+    "stats": {
+      "startTime": "2026-12-08T06:43:50.365Z",
+      "duration": 138476.679,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "container_removed": true,
+  "scope": "API/PostgreSQL 16 thật, pipeline fake, dữ liệu tổng hợp; full/minimal details.current được kiểm bằng MSW, API thật hiện trả metadata tối thiểu. Hai ảnh desktop/mobile đã xem; axe không lọc impact. Không kiểm AI thật hoặc screen reader vật lý.",
+  "publication": "Local only, chưa push/mở PR mới hoặc phản hồi comment GitHub.",
+  "recorded_at_utc": "2026-12-08T06:48:20.978188+00:00"
+}
