@@ -24,6 +24,7 @@ class JSONLogFormatter(logging.Formatter):
         "meeting_id",
         "request_id",
         "worker_id",
+        "claim_id",
         "stage",
         "attempt",
         "error_code",

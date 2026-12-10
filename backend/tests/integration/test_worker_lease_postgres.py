@@ -1,5 +1,7 @@
 """Kiểm tra tranh chấp quyền giữ lease trên PostgreSQL (BE-08)."""
 
+import json
+import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.api.v1.jobs import serialize_job
+from app.core.logging import JSONLogFormatter
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
@@ -381,3 +384,47 @@ def test_reaper_reconciles_meeting_with_durable_stage_results(
         job = observer.get(Job, job_id)
         meeting = observer.get(Meeting, meeting_id)
         assert (job.status, job.error_code, meeting.status) == ("failed", "LEASE_TIMEOUT", expected)
+
+
+def test_claim_events_identify_the_only_worker_that_completed_the_job(
+    db_session: Session,
+    leased_job: Job,
+    job_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    job_id = leased_job.id
+    release_job_on_sigterm(db_session, leased_job, now=BASE_TIME)
+    at = BASE_TIME + timedelta(seconds=61)
+    caplog.set_level(logging.INFO, logger="backend.worker")
+
+    def replace_on_first_attempt(spec, **kwargs):
+        if spec.attempt == 1:
+            with Session(db_session.get_bind()) as other:
+                assert len(reap_expired_jobs(other, now=at)) == 1
+                assert runner.run_worker_once(other, job_storage, "worker-test", now=at)
+        return PipelineOutcome({}, None, None, [], {})
+
+    monkeypatch.setattr(runner, "run_job", replace_on_first_attempt)
+    assert runner.run_worker_once(db_session, job_storage, "worker-test", now=BASE_TIME)
+    formatter = JSONLogFormatter()
+    events = [
+        json.loads(formatter.format(record))
+        for record in caplog.records
+        if getattr(record, "job_id", None) == job_id
+    ]
+    assert [event["event"] for event in events] == [
+        "job_claimed",
+        "job_lease_expired",
+        "job_claimed",
+        "job_succeeded",
+        "job_lease_lost",
+    ]
+    first, expired, replacement, succeeded, lost = events
+    assert first["claim_id"] == expired["claim_id"] == lost["claim_id"]
+    assert replacement["claim_id"] == succeeded["claim_id"] != first["claim_id"]
+    assert [event["attempt"] for event in events] == [1, 1, 2, 2, 1]
+    assert {event["worker_id"] for event in events} == {"worker-test"}
+    with Session(db_session.get_bind()) as observer:
+        job = observer.get(Job, job_id)
+        assert (job.status, job.attempt, job.claim_id) == ("succeeded", 2, None)

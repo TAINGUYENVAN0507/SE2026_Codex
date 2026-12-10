@@ -94,6 +94,14 @@ def reap_expired_jobs(
     reaped: list[Job] = []
 
     for job in expired_jobs:
+        lease_event = {
+            "event": "job_lease_expired",
+            "job_id": job.id,
+            "meeting_id": job.meeting_id,
+            "worker_id": job.locked_by,
+            "claim_id": job.claim_id,
+            "attempt": job.attempt,
+        }
         if job.can_retry:
             logger.warning(
                 "Job %s hết hạn lease (locked_until=%s), đưa về queued và tăng attempt %d -> %d",
@@ -101,6 +109,7 @@ def reap_expired_jobs(
                 job.locked_until,
                 job.attempt,
                 job.attempt + 1,
+                extra={**lease_event, "status": "queued"},
             )
             job.attempt += 1
             transition_job_status(job, JobStatus.QUEUED, now=current_time)
@@ -111,6 +120,7 @@ def reap_expired_jobs(
                 job.id,
                 job.attempt,
                 job.max_attempts,
+                extra={**lease_event, "status": "failed", "error_code": "LEASE_TIMEOUT"},
             )
             transition_job_status(job, JobStatus.FAILED, now=current_time)
             job.error_code = "LEASE_TIMEOUT"
