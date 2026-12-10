@@ -19,7 +19,7 @@ Package này không truy cập database hay HTTP. Worker của backend gọi pip
 | `asr` | Đã có: faster-whisper `large-v3-turbo` int8_float16 (ADR-0001), chuẩn hóa timestamp, lọc hallucination; OOM là transient | AI-06 |
 | `diarize` | Đã có: pyannote `community-1` (torch CPU), gợi ý số người nói, ghi RTTM; lỗi thì runner fallback 1 speaker | AI-07 |
 | `merge` | Đã có: gán speaker cho từng word theo overlap lớn nhất, tách và gộp đoạn, cờ `overlap`/`low_confidence`, đánh số speaker theo thứ tự xuất hiện | AI-08 |
-| `summarize` | Đã có: Claude API (`claude-opus-5-5`) hoặc Gemini API (`gemini-3.5-flash-lite`, free tier) qua `LLMProvider`, prompt `summary-v1`, hậu kiểm evidence, hạn chót, người nhận việc; mặc định tắt (`disabled`) | AI-09 |
+| `summarize` | Đã có: Claude API (`claude-opus-5-5`) hoặc Gemini API (`gemini-3.5-flash-lite`, free tier) qua `LLMProvider`, prompt `summary-v2`, hậu kiểm evidence, hạn chót, người nhận việc; mặc định tắt (`disabled`) | AI-09 |
 
 Cả 6 stage đã có bản `real`. Dùng `PIPELINE_BACKEND=fake` để chạy trọn pipeline bằng dữ liệu mẫu, không cần model.
 
@@ -63,7 +63,7 @@ uv --directory backend run python -m app.worker.runner
 ```
 
 - Transcript dưới 2 segment hoặc dưới 30 từ thì `insufficient_content`, không gọi LLM.
-- Prompt `summary-v1` (`llm/prompts.py`) đặt transcript trong khối `<transcript>` và dặn model coi đó là dữ liệu, không làm theo lệnh nằm trong transcript. Output là structured output theo model Pydantic `SummaryDraft`.
+- Prompt `summary-v2` (`llm/prompts.py`; v2 đổi tên speaker chưa đặt tên từ "Speaker N" thành "Người nói N", trùng tên mặc định của backend) đặt transcript trong khối `<transcript>` và dặn model coi đó là dữ liệu, không làm theo lệnh nằm trong transcript. Output là structured output theo model Pydantic `SummaryDraft`.
 - Hậu kiểm (`llm/postcheck.py`): bỏ evidence trỏ tới segment không tồn tại; mỗi ý chính và quyết định giữ tối đa 50 evidence theo thứ tự trong transcript (bằng giới hạn của `PUT /meetings/{id}/summary`, phần bỏ được đếm trong warning `SUMMARY_EVIDENCE_DROPPED`); action item không còn evidence hoặc bị bỏ hạn chót thì `needs_review=true`; `due_date` chỉ giữ khi có `due_date_text` và ngày họp; người nhận việc trùng tên speaker thì gắn `assignee_speaker_label`.
 - Lỗi: 408, 409, 429, 5xx, timeout, lỗi mạng là transient `LLM_UNAVAILABLE`; 4xx khác là permanent `LLM_REQUEST_INVALID`; model từ chối, hết `max_tokens` hoặc output sai schema là `LLM_OUTPUT_INVALID`. Thông điệp lỗi và log không chứa prompt hay response.
 

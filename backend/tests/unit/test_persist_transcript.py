@@ -178,9 +178,9 @@ def test_persist_transcript_happy_path(
     )
     assert len(speakers) == 2
     assert speakers[0].label == "SPEAKER_00"
-    assert speakers[0].display_name == "Speaker 1"
+    assert speakers[0].display_name == "Người nói 1"
     assert speakers[1].label == "SPEAKER_01"
-    assert speakers[1].display_name == "Speaker 2"
+    assert speakers[1].display_name == "Người nói 2"
 
     # 3. Kiểm tra segments
     segments = (

@@ -231,7 +231,7 @@ def persist_transcript(
         if existing_spk is not None:
             speaker_map[spk_item.label] = existing_spk
         else:
-            display_name = f"Speaker {idx + 1}"
+            display_name = f"Người nói {idx + 1}"
             new_speaker = Speaker(
                 id=str(uuid.uuid4()),
                 meeting_id=meeting_id,
