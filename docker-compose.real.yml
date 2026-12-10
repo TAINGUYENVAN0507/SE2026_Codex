@@ -1,0 +1,35 @@
+# Chạy worker với pipeline AI thật (ASR, diarization, tóm tắt) thay cho pipeline giả.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
+#
+# Worker dùng image infra/docker/worker.Dockerfile (bản cpu, mặc định). Máy có GPU NVIDIA và
+# nvidia-container-toolkit thì thêm `-f docker-compose.gpu.yml` (bản cuda).
+#
+# Biến lấy từ .env ở gốc repo (Compose tự đọc để thay ${...}); xem docs/demo/README.md:
+# - HF_TOKEN: model diarization pyannote là model gated, cần token khi tải lần đầu.
+# - LLM_PROVIDER (disabled, gemini, anthropic, fake), GEMINI_API_KEY hoặc ANTHROPIC_API_KEY,
+#   LLM_MODEL (bỏ trống thì dùng mặc định của provider).
+# - HF_HUB_DIR: thư mục cache model trên máy (ví dụ ~/.cache/huggingface/hub) để dùng lại
+#   model đã tải; bỏ trống thì dùng volume `models` và tải lần đầu (khoảng 2 GB).
+# - HF_HUB_OFFLINE=1: không gọi mạng tới Hugging Face, chỉ dùng model đã có trong cache.
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
+      args:
+        VARIANT: ${WORKER_VARIANT:-cpu}
+    image: meeting-worker:${WORKER_VARIANT:-cpu}
+    environment:
+      PIPELINE_BACKEND: real
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
+      LLM_MODEL: ${LLM_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ${HF_HUB_DIR:-models}:/models/huggingface/hub
+
+volumes:
+  models:

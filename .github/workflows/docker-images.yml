@@ -10,6 +10,7 @@ on:
       - "contracts/openapi.json"
       - "pipeline/**"
       - ".dockerignore"
+      - "docker-compose*.yml"
       - ".github/workflows/docker-images.yml"
   push:
     branches: [main, haquang]
@@ -20,6 +21,7 @@ on:
       - "contracts/openapi.json"
       - "pipeline/**"
       - ".dockerignore"
+      - "docker-compose*.yml"
       - ".github/workflows/docker-images.yml"
 
 jobs:
@@ -35,6 +37,13 @@ jobs:
         uses: hadolint/hadolint-action@v3.1.0
         with:
           dockerfile: infra/docker/web.Dockerfile
+      # Pipeline giả (mặc định), pipeline thật bản cpu, và bản cuda có GPU.
+      - name: Validate Compose files
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.real.yml config --quiet
+          WORKER_VARIANT=cuda docker compose -f docker-compose.yml \
+            -f docker-compose.real.yml -f docker-compose.gpu.yml config --quiet
 
   build-api:
     runs-on: ubuntu-latest
