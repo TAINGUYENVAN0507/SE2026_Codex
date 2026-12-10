@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
-from app.worker.queue import JobClaim, claim_job, enqueue_job
+from app.worker.queue import (
+    JobClaim,
+    claim_job,
+    complete_job,
+    enqueue_job,
+    fail_job,
+    schedule_retry,
+)
 from app.worker.reaper import (
     LeaseLostError,
     heartbeat_job,
@@ -79,3 +86,30 @@ def test_restart_with_same_worker_name_does_not_inherit_old_heartbeat(
 
         other.refresh(replacement)
         assert replacement.locked_until == expected_deadline
+
+
+@pytest.mark.parametrize("transition", ["success", "failure", "retry"])
+def test_replacement_rejects_old_terminal_or_retry_update(
+    db_session: Session, leased_job: Job, transition: str
+) -> None:
+    old_claim = JobClaim(leased_job.id, leased_job.locked_by, leased_job.claim_id)
+    at = BASE_TIME + timedelta(seconds=11)
+    with Session(db_session.get_bind()) as other:
+        assert len(reap_expired_jobs(other, now=at)) == 1
+        replacement = claim_job(other, "worker-test", now=at)
+        assert replacement is not None
+        with pytest.raises(LeaseLostError):
+            if transition == "success":
+                complete_job(db_session, leased_job, now=at, claim=old_claim)
+            elif transition == "failure":
+                fail_job(
+                    db_session, leased_job, "TEST_FAILURE", "Lỗi tổng hợp", now=at, claim=old_claim
+                )
+            else:
+                schedule_retry(
+                    db_session, leased_job, at + timedelta(seconds=30), now=at, claim=old_claim
+                )
+
+        other.refresh(replacement)
+        assert (replacement.status, replacement.attempt, replacement.progress) == ("running", 2, 0)
+        assert replacement.error_code is None and replacement.next_run_at is None

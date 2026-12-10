@@ -20,18 +20,13 @@ from sqlalchemy.orm import Session
 
 from app.db.models.job import Job
 from app.worker.queue import JobClaim, JobStatus, transition_job_status
+from app.worker.queue import LeaseLostError as LeaseLostError
 
 logger = logging.getLogger("backend.worker.reaper")
 
 DEFAULT_LEASE_SEC = 60
 DEFAULT_HEARTBEAT_SEC = 15
 DEFAULT_REAPER_INTERVAL_SEC = 30
-
-
-class LeaseLostError(RuntimeError):
-    """Ngoại lệ khi worker bị mất lease (reaper thu hồi hoặc worker khác claim)."""
-
-    pass
 
 
 def heartbeat_job(

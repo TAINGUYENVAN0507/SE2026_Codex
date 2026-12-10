@@ -200,6 +200,57 @@ def process_job(
     env: Mapping[str, str] | None = None,
 ) -> Job:
     """Thực thi pipeline cho một Job đã được claim."""
+    claim = JobClaim(job.id, job.locked_by, job.claim_id)
+    meeting_id = job.meeting_id
+    attempt = job.attempt
+    try:
+        return _process_job(
+            db,
+            job,
+            storage,
+            claim,
+            backend,
+            on_stage_done_callback,
+            is_cancelled,
+            sigterm_check,
+            heartbeat_sec,
+            clock,
+            now,
+            env,
+        )
+    except LeaseLostError:
+        db.rollback()
+        logger.warning(
+            "Worker %s đã mất lease cho job %s.",
+            claim.worker_id,
+            claim.job_id,
+            extra={
+                "event": "job_lease_lost",
+                "job_id": claim.job_id,
+                "meeting_id": meeting_id,
+                "worker_id": claim.worker_id,
+                "attempt": attempt,
+                "error_code": "LEASE_TIMEOUT",
+                "status": "lease_lost",
+            },
+        )
+        return job
+
+
+def _process_job(
+    db: Session,
+    job: Job,
+    storage: Storage,
+    claim: JobClaim,
+    backend: str | None,
+    on_stage_done_callback: Callable[[Stage, Path], None] | None,
+    is_cancelled: Callable[[], bool] | None,
+    sigterm_check: Callable[[], bool] | None,
+    heartbeat_sec: float,
+    clock: Callable[[], datetime] | None,
+    now: datetime | None,
+    env: Mapping[str, str] | None,
+) -> Job:
 
     def get_now() -> datetime:
         if clock is not None:
@@ -210,9 +261,8 @@ def process_job(
 
     last_cancel_db_check = 0.0
     cached_db_cancelled = False
-    job_id = job.id
-    current_worker_id = job.locked_by
-    claim = JobClaim(job_id, current_worker_id, job.claim_id)
+    job_id = claim.job_id
+    current_worker_id = claim.worker_id
 
     def database_cancelled(*, lock: bool = False) -> bool:
         statement = select(Job.status).where(Job.id == job_id)
@@ -260,6 +310,7 @@ def process_job(
             error_code="MEETING_NOT_FOUND",
             error_message="Không tìm thấy cuộc họp",
             now=get_now(),
+            claim=claim,
         )
         return job
 
@@ -301,6 +352,7 @@ def process_job(
             error_code=error_code,
             error_message=error_message,
             now=current_time,
+            claim=claim,
         )
         mark_meeting_after_failure(None, current_time)
         return job
@@ -431,7 +483,7 @@ def process_job(
         if job.error_code == SummaryLockTimeoutError.code:
             job.error_code = None
             job.error_message = None
-        complete_job(db, job, now=get_now())
+        complete_job(db, job, now=get_now(), claim=claim)
         meeting.status = "ready"
         meeting.updated_at = get_now()
         db.commit()
@@ -450,6 +502,7 @@ def process_job(
         )
 
     except PermanentPipelineError as err:
+        fail_job(db, job, err.code.value, err.message, now=get_now(), claim=claim)
         logger.error(
             "Job %s gặp lỗi vĩnh viễn (mã lỗi=%s, stage=%s)",
             job.id,
@@ -466,20 +519,29 @@ def process_job(
                 "status": "failed",
             },
         )
-        fail_job(db, job, error_code=err.code.value, error_message=err.message, now=get_now())
         mark_meeting_after_failure(err.stage, get_now())
 
     except (TransientPipelineError, SummaryLockTimeoutError) as err:
         error_code = str(err.code)
         current_time = get_now()
         if job.can_retry:
-            delay_sec = compute_backoff_delay(job.attempt)
+            attempt = job.attempt
+            delay_sec = compute_backoff_delay(attempt)
             next_run = current_time + timedelta(seconds=delay_sec)
+            schedule_retry(
+                db,
+                job,
+                next_run_at=next_run,
+                error_code=error_code,
+                error_message=err.message,
+                now=current_time,
+                claim=claim,
+            )
             logger.warning(
                 "Job %s gặp lỗi tạm thời (mã lỗi=%s, attempt=%d/%d), lên lịch retry sau %ds",
                 job.id,
                 error_code,
-                job.attempt,
+                attempt,
                 job.max_attempts,
                 delay_sec,
                 extra={
@@ -488,20 +550,13 @@ def process_job(
                     "meeting_id": job.meeting_id,
                     "worker_id": current_worker_id,
                     "stage": err.stage.value if err.stage else job.stage,
-                    "attempt": job.attempt,
+                    "attempt": attempt,
                     "error_code": error_code,
                     "status": "retry_scheduled",
                 },
             )
-            schedule_retry(
-                db,
-                job,
-                next_run_at=next_run,
-                error_code=error_code,
-                error_message=err.message,
-                now=current_time,
-            )
         else:
+            fail_job(db, job, error_code, err.message, now=current_time, claim=claim)
             logger.error(
                 "Job %s thất bại vĩnh viễn sau %d lần thử (mã lỗi=%s)",
                 job.id,
@@ -518,34 +573,7 @@ def process_job(
                     "status": "failed",
                 },
             )
-            fail_job(
-                db,
-                job,
-                error_code=error_code,
-                error_message=err.message,
-                now=current_time,
-            )
             mark_meeting_after_failure(err.stage, current_time)
-
-    except LeaseLostError as err:
-        logger.warning(
-            "Worker đã mất lease cho job %s (worker=%s): %s. "
-            "Dừng xử lý mà không ghi kết quả hay đổi trạng thái.",
-            job.id,
-            current_worker_id,
-            err,
-            extra={
-                "event": "job_lease_lost",
-                "job_id": job.id,
-                "meeting_id": job.meeting_id,
-                "worker_id": current_worker_id,
-                "stage": job.stage,
-                "attempt": job.attempt,
-                "error_code": "LEASE_TIMEOUT",
-                "status": "lease_lost",
-            },
-        )
-        return job
 
     except PipelineCancelledError:
         existing_job = db.scalar(
@@ -580,6 +608,7 @@ def process_job(
     except PipelineError as err:
         error_code_val = err.code.value if hasattr(err, "code") else "INTERNAL_ERROR"
         stage_val = getattr(err, "stage", None)
+        fail_job(db, job, error_code_val, err.message, now=get_now(), claim=claim)
         logger.error(
             "Job %s gặp lỗi pipeline (mã lỗi=%s)",
             job.id,
@@ -595,7 +624,6 @@ def process_job(
                 "status": "failed",
             },
         )
-        fail_job(db, job, error_code=error_code_val, error_message=err.message, now=get_now())
         mark_meeting_after_failure(stage_val, get_now())
 
     return job

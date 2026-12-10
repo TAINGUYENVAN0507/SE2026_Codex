@@ -47,6 +47,20 @@ class JobClaim:
         )
 
 
+class LeaseLostError(RuntimeError):
+    """Báo worker đã mất quyền xử lý lượt claim."""
+
+
+def lock_job_claim(db: Session, claim: JobClaim) -> None:
+    """Giữ khóa hàng job đến khi các thay đổi của lượt claim được commit."""
+    statement = (
+        select(Job.id).where(claim.matches()).with_for_update().execution_options(autoflush=False)
+    )
+    if db.scalar(statement) is None:
+        db.rollback()
+        raise LeaseLostError(f"Job {claim.job_id} lease was lost")
+
+
 class InvalidJobStateTransitionError(Exception):
     """Ngoại lệ khi chuyển đổi trạng thái Job không hợp lệ."""
 
@@ -249,8 +263,11 @@ def complete_job(
     db: Session,
     job: Job,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
 ) -> None:
     """Đánh dấu job đã hoàn thành thành công và mở khóa."""
+    _lock_transition(db, job, JobStatus.SUCCEEDED, claim)
     transition_job_status(job, JobStatus.SUCCEEDED, now=now)
     job.progress = 1.0
     job.locked_by = None
@@ -264,8 +281,11 @@ def fail_job(
     error_code: str,
     error_message: str,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
 ) -> None:
     """Đánh dấu job thất bại và mở khóa."""
+    _lock_transition(db, job, JobStatus.FAILED, claim)
     transition_job_status(job, JobStatus.FAILED, now=now)
     job.error_code = error_code
     job.error_message = error_message
@@ -282,8 +302,11 @@ def schedule_retry(
     error_code: str | None = None,
     error_message: str | None = None,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
 ) -> None:
     """Lên lịch chạy lại (retry) cho job với thời điểm next_run_at."""
+    _lock_transition(db, job, JobStatus.RETRY_SCHEDULED, claim)
     transition_job_status(job, JobStatus.RETRY_SCHEDULED, now=now)
     job.next_run_at = next_run_at
     job.attempt += 1
@@ -293,6 +316,13 @@ def schedule_retry(
     job.claim_id = None
     job.locked_until = None
     db.commit()
+
+
+def _lock_transition(db: Session, job: Job, target: JobStatus, claim: JobClaim | None) -> None:
+    if claim is None:
+        validate_transition(job.status, target, job_id=job.id)
+        claim = JobClaim(job.id, job.locked_by, job.claim_id)
+    lock_job_claim(db, claim)
 
 
 def release_job_lock(
