@@ -1,14 +1,20 @@
 """Kiểm tra tranh chấp quyền giữ lease trên PostgreSQL (BE-08)."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
-from sqlalchemy import select
+from meeting_pipeline.runner import PipelineOutcome, Stage
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
+from app.services.storage import LocalStorage
+from app.worker import runner
 from app.worker.queue import (
     JobClaim,
     claim_job,
@@ -26,6 +32,7 @@ from app.worker.reaper import (
 
 pytestmark = pytest.mark.pg_concurrent
 BASE_TIME = datetime(2026, 12, 10, tzinfo=UTC)
+FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "pipeline"
 
 
 @pytest.fixture
@@ -132,3 +139,49 @@ def test_replacement_rejects_late_sigterm_from_previous_claim(
         release_job_on_sigterm(other, replacement, now=at)
         assert (replacement.status, replacement.attempt) == ("queued", 2)
         assert replacement.claim_id is None
+
+
+@pytest.fixture
+def job_storage(db_session: Session, leased_job: Job, tmp_path: Path) -> LocalStorage:
+    storage = LocalStorage(base_dir=tmp_path)
+    meeting = db_session.get(Meeting, leased_job.meeting_id)
+    saved = storage.save_upload(meeting.id, "wav", b"RIFF____WAVE")
+    meeting.audio_path = saved.path
+    db_session.commit()
+    return storage
+
+
+def test_merge_after_losing_claim_cannot_persist_transcript(
+    db_session: Session,
+    leased_job: Job,
+    job_storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at = BASE_TIME + timedelta(seconds=11)
+    artifact = FIXTURES / "transcript.json"
+
+    def emit_merge(spec, *, on_stage_done, **kwargs):
+        on_stage_done(Stage.MERGE, artifact)
+        return PipelineOutcome({Stage.MERGE: "succeeded"}, artifact, None, [], {})
+
+    def handoff_before_merge(spec, **kwargs):
+        with Session(db_session.get_bind()) as replacement_db:
+            assert len(reap_expired_jobs(replacement_db, now=at)) == 1
+            assert claim_job(replacement_db, "worker-test", now=at) is not None
+        return emit_merge(spec, **kwargs)
+
+    monkeypatch.setattr(runner, "run_job", handoff_before_merge)
+    runner.process_job(db_session, leased_job, job_storage, now=BASE_TIME)
+    with Session(db_session.get_bind()) as replacement_db:
+        replacement = replacement_db.get(Job, leased_job.id)
+        assert replacement.status == "running"
+        assert all(
+            replacement_db.scalar(select(func.count()).select_from(model)) == 0
+            for model in (AIOutput, Segment, Speaker)
+        )
+
+        monkeypatch.setattr(runner, "run_job", emit_merge)
+        runner.process_job(replacement_db, replacement, job_storage, now=at)
+        assert replacement.status == "succeeded"
+        assert replacement_db.scalar(select(func.count()).select_from(AIOutput)) == 1
+        assert replacement_db.scalar(select(func.count()).select_from(Segment)) > 0

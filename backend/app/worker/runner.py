@@ -440,6 +440,7 @@ def _process_job(
         if stage in (Stage.MERGE, Stage.SUMMARIZE) and database_cancelled(lock=True):
             raise PipelineCancelledError(stage)
         if stage == Stage.MERGE:
+            lock_job_claim(db, claim)
             persist_transcript(
                 db,
                 meeting_id=meeting.id,
