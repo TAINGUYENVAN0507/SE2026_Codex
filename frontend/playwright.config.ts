@@ -17,6 +17,7 @@ const cases: Record<string, string[]> = {
     'flows/summary-edit.spec.ts',
     'flows/summary-edit-rerun.spec.ts',
     'flows/two-tab-task.spec.ts',
+    'flows/two-tab-task-assignee.spec.ts',
     'flows/two-tab-summary.spec.ts',
     'flows/evidence-seek.spec.ts',
     'flows/delete.spec.ts',
