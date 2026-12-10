@@ -39,6 +39,7 @@ def test_reaper_requeues_before_last_attempt_and_fails_on_last() -> None:
     from sqlalchemy.pool import StaticPool
 
     from app.db.base import Base
+    from app.db.models.ai_output import AIOutput
     from app.db.models.meeting import Meeting
     from app.db.models.user import User
     from app.worker.reaper import reap_expired_jobs
@@ -46,7 +47,9 @@ def test_reaper_requeues_before_last_attempt_and_fails_on_last() -> None:
     engine = create_engine(
         "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    Base.metadata.create_all(bind=engine, tables=[User.__table__, Meeting.__table__, Job.__table__])
+    Base.metadata.create_all(
+        bind=engine, tables=[User.__table__, Meeting.__table__, Job.__table__, AIOutput.__table__]
+    )
     db = sessionmaker(bind=engine)()
     now = datetime.now(UTC)
     db.add(User(id="u", email="r@example.com", display_name="R", password_hash="x"))

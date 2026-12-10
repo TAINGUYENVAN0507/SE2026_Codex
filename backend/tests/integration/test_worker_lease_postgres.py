@@ -347,3 +347,37 @@ def test_worker_loop_claims_and_finishes_after_maintenance_sql_error(
     db_session.expire_all()
     assert calls
     assert db_session.get(Job, job_id).status == "succeeded"
+
+
+@pytest.mark.parametrize(
+    ("previous_status", "persisted_stages", "expected"),
+    [
+        ("queued", (), "failed"),
+        ("queued", ("merge",), "partial"),
+        ("queued", ("merge", "summarize"), "ready"),
+        ("ready", (), "ready"),
+        ("partial", (), "partial"),
+    ],
+)
+def test_reaper_reconciles_meeting_with_durable_stage_results(
+    db_session: Session,
+    leased_job: Job,
+    previous_status: str,
+    persisted_stages: tuple[str, ...],
+    expected: str,
+) -> None:
+    job_id, meeting_id = leased_job.id, leased_job.meeting_id
+    leased_job.attempt = leased_job.max_attempts
+    db_session.get(Meeting, meeting_id).status = previous_status
+    db_session.add_all(
+        AIOutput(job_id=job_id, meeting_id=meeting_id, stage=stage, payload={})
+        for stage in persisted_stages
+    )
+    db_session.commit()
+
+    at = BASE_TIME + timedelta(seconds=11)
+    assert len(reap_expired_jobs(db_session, now=at)) == 1
+    with Session(db_session.get_bind()) as observer:
+        job = observer.get(Job, job_id)
+        meeting = observer.get(Meeting, meeting_id)
+        assert (job.status, job.error_code, meeting.status) == ("failed", "LEASE_TIMEOUT", expected)

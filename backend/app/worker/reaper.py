@@ -18,7 +18,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.db.models.ai_output import AIOutput
 from app.db.models.job import Job
+from app.db.models.meeting import Meeting
 from app.worker.queue import JobClaim, JobStatus, lock_job_claim, transition_job_status
 from app.worker.queue import LeaseLostError as LeaseLostError
 
@@ -116,12 +118,34 @@ def reap_expired_jobs(
                 f"Job vượt quá thời gian lease ({DEFAULT_LEASE_SEC}s) và đã thử tối đa "
                 f"{job.max_attempts} lần"
             )
+            _reconcile_meeting(db, job, current_time)
             reaped.append(job)
 
     if reaped:
         db.commit()
 
     return reaped
+
+
+def _reconcile_meeting(db: Session, job: Job, now: datetime) -> None:
+    """Phản ánh kết quả đã commit khi job hết lượt vì mất lease."""
+    meeting = db.get(Meeting, job.meeting_id)
+    if meeting is None:
+        return
+    stages = set(
+        db.scalars(
+            select(AIOutput.stage)
+            .where(AIOutput.job_id == job.id, AIOutput.stage.in_(("merge", "summarize")))
+            .execution_options(autoflush=False)
+        )
+    )
+    if "summarize" in stages:
+        meeting.status = "ready"
+    elif "merge" in stages:
+        meeting.status = "partial"
+    elif meeting.status not in {"ready", "partial"}:
+        meeting.status = "failed"
+    meeting.updated_at = now
 
 
 def release_job_on_sigterm(
