@@ -113,3 +113,22 @@ def test_replacement_rejects_old_terminal_or_retry_update(
         other.refresh(replacement)
         assert (replacement.status, replacement.attempt, replacement.progress) == ("running", 2, 0)
         assert replacement.error_code is None and replacement.next_run_at is None
+
+
+def test_replacement_rejects_late_sigterm_from_previous_claim(
+    db_session: Session, leased_job: Job
+) -> None:
+    old_claim = JobClaim(leased_job.id, leased_job.locked_by, leased_job.claim_id)
+    at = BASE_TIME + timedelta(seconds=11)
+    with Session(db_session.get_bind()) as other:
+        assert len(reap_expired_jobs(other, now=at)) == 1
+        replacement = claim_job(other, "worker-test", now=at)
+        assert replacement is not None
+        with pytest.raises(LeaseLostError):
+            release_job_on_sigterm(db_session, leased_job, now=at, claim=old_claim)
+        other.refresh(replacement)
+        assert (replacement.status, replacement.attempt) == ("running", 2)
+
+        release_job_on_sigterm(other, replacement, now=at)
+        assert (replacement.status, replacement.attempt) == ("queued", 2)
+        assert replacement.claim_id is None

@@ -7,6 +7,7 @@ Tuân thủ nghiêm ngặt ranh giới module:
 - Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling).
 """
 
+import contextlib
 import logging
 import os
 import shutil
@@ -42,6 +43,7 @@ from app.worker.queue import (
     claim_job,
     complete_job,
     fail_job,
+    lock_job_claim,
     schedule_retry,
     transition_job_status,
 )
@@ -581,29 +583,20 @@ def _process_job(
             .where(Job.id == job_id)
             .execution_options(autoflush=False, populate_existing=True)
         )
-        if (
-            existing_job is not None
-            and existing_job.status == JobStatus.RUNNING.value
-            and sigterm_check
-            and sigterm_check()
-        ):
-            logger.info("Worker nhận SIGTERM: giải phóng job %s về queued", job_id)
-            release_job_on_sigterm(db, job, now=get_now())
+        if existing_job is not None and existing_job.status != JobStatus.CANCELLED.value:
+            if sigterm_check and sigterm_check():
+                release_job_on_sigterm(db, existing_job, now=get_now(), claim=claim)
+                return job
+            lock_job_claim(db, claim)
+            transition_job_status(existing_job, JobStatus.CANCELLED, now=get_now())
+            db.commit()
         else:
-            logger.info("Job %s đã bị hủy", job_id)
-            if existing_job is not None and existing_job.status == JobStatus.RUNNING.value:
-                transition_job_status(existing_job, JobStatus.CANCELLED, now=get_now())
-                db.commit()
-            else:
-                db.rollback()
-            if workdir.exists():
-                shutil.rmtree(workdir, ignore_errors=True)
-            meeting_artifacts_dir = workdir.parent
-            try:
-                if meeting_artifacts_dir.exists() and not any(meeting_artifacts_dir.iterdir()):
-                    meeting_artifacts_dir.rmdir()
-            except OSError:
-                pass
+            db.rollback()
+        logger.info("Job %s đã bị hủy", job_id)
+        if workdir.exists():
+            shutil.rmtree(workdir, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            workdir.parent.rmdir()
 
     except PipelineError as err:
         error_code_val = err.code.value if hasattr(err, "code") else "INTERNAL_ERROR"

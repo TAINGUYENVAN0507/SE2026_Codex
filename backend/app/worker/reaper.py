@@ -19,7 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models.job import Job
-from app.worker.queue import JobClaim, JobStatus, transition_job_status
+from app.worker.queue import JobClaim, JobStatus, lock_job_claim, transition_job_status
 from app.worker.queue import LeaseLostError as LeaseLostError
 
 logger = logging.getLogger("backend.worker.reaper")
@@ -128,9 +128,16 @@ def release_job_on_sigterm(
     db: Session,
     job: Job,
     now: datetime | None = None,
+    *,
+    claim: JobClaim | None = None,
 ) -> None:
     """Xử lý khi worker nhận SIGTERM: đưa job về queued mà KHÔNG tăng attempt."""
     current_time = now or datetime.now(UTC)
-    logger.info("Worker nhận SIGTERM: giải phóng job %s về queued mà không tăng attempt", job.id)
+    active_claim = claim or JobClaim(job.id, job.locked_by, job.claim_id)
+    lock_job_claim(db, active_claim)
     transition_job_status(job, JobStatus.QUEUED, now=current_time)
     db.commit()
+    logger.info(
+        "Worker nhận SIGTERM: giải phóng job %s về queued mà không tăng attempt",
+        active_claim.job_id,
+    )
