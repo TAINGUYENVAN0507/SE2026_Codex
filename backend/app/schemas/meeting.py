@@ -43,7 +43,9 @@ class SpeakerOut(BaseModel):
     id: str = Field(..., description="UUID của speaker")
     meeting_id: str | None = Field(default=None, description="UUID của cuộc họp")
     label: str = Field(..., description="Nhãn thô từ diarization, ví dụ SPEAKER_00")
-    default_name: str = Field(..., description="Tên mặc định có thứ tự xuất hiện, ví dụ Speaker 1")
+    default_name: str = Field(
+        ..., description="Tên mặc định theo thứ tự xuất hiện, ví dụ Người nói 1"
+    )
     display_name: str = Field(..., description="Tên hiển thị do người dùng đặt hoặc mặc định")
     is_edited: bool = Field(
         default=False,
@@ -73,6 +75,12 @@ class MeetingOut(BaseModel):
     num_speakers_hint: int | None = Field(
         default=None,
         description="Số lượng người nói gợi ý từ người dùng",
+    )
+    speaker_count: int | None = Field(
+        default=None,
+        description=(
+            "Số người nói hệ thống phát hiện (sau diarization); null khi transcript chưa sẵn sàng"
+        ),
     )
     audio: MeetingAudioOut = Field(..., description="Thông tin tệp âm thanh")
     artifacts: MeetingArtifactsOut = Field(..., description="Trạng thái các artifacts được sinh ra")

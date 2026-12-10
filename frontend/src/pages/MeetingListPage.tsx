@@ -198,8 +198,18 @@ export function MeetingListPage() {
                     ? '—'
                     : `${Math.floor(m.duration_sec / 60)} phút`}
                 </span>
-                <span className="speaker-avatars">
-                  {m.num_speakers_hint ?? <span className="muted">—</span>}
+                {/* Số người nói phát hiện được khi transcript đã xong; trước đó là số dự kiến. */}
+                <span
+                  className="speaker-avatars"
+                  title={
+                    m.speaker_count == null && m.num_speakers_hint != null
+                      ? 'Số người nói dự kiến (chưa xử lý xong)'
+                      : undefined
+                  }
+                >
+                  {m.speaker_count ?? m.num_speakers_hint ?? (
+                    <span className="muted">—</span>
+                  )}
                 </span>
                 <span
                   className={`status-label ${rerunning ? 'processing' : m.status}`}

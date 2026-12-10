@@ -2,9 +2,11 @@
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.schemas.meeting import MeetingDetailOut, MeetingOut, SpeakerOut
 from app.services.storage import Storage, get_storage
@@ -57,6 +59,28 @@ def load_latest_jobs_by_meeting(db: Session, meeting_ids: list[str]) -> dict[str
     return {job.meeting_id: job for job in latest_jobs}
 
 
+def speaker_count_column() -> ScalarSelect[int]:
+    """Cột con đếm speaker của Meeting đang chọn. Gắn vào câu SELECT Meeting sẵn có, nên
+    không thêm lượt truy vấn (ngân sách truy vấn của route đọc, AD-018)."""
+    return (
+        select(func.count(Speaker.id))
+        .where(Speaker.meeting_id == Meeting.id)
+        .correlate(Meeting)
+        .scalar_subquery()
+    )
+
+
+def summary_status_column() -> ScalarSelect[str]:
+    """Cột con lấy trạng thái bản tóm tắt đã lưu (ready, disabled, ...) của Meeting đang chọn."""
+    return (
+        select(Summary.status)
+        .where(Summary.meeting_id == Meeting.id)
+        .correlate(Meeting)
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
 def _resolve_audio_size(
     meeting: Meeting,
     clean_ext: str,
@@ -74,13 +98,27 @@ def serialize_meeting_summary(
     db: Session,
     latest_job: Job | None | object = _UNSET_JOB,
     storage: Storage | None = None,
+    speaker_count: int | None | object = _UNSET_JOB,
+    stored_summary_status: str | None | object = _UNSET_JOB,
 ) -> MeetingOut:
-    """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut."""
+    """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut.
+
+    Route đọc truyền sẵn job mới nhất, số speaker và trạng thái tóm tắt (lấy cùng câu truy vấn
+    Meeting) để tránh N+1; không truyền thì hàm tự truy vấn cho cuộc họp này.
+    """
     resolved_job: Job | None
     if latest_job is _UNSET_JOB:
         resolved_job = get_latest_job_for_meeting(db, meeting.id)
     else:
         resolved_job = latest_job if isinstance(latest_job, Job) else None
+    if speaker_count is _UNSET_JOB:
+        speaker_count = db.scalar(
+            select(func.count(Speaker.id)).where(Speaker.meeting_id == meeting.id)
+        )
+    if stored_summary_status is _UNSET_JOB:
+        stored_summary_status = db.scalar(
+            select(Summary.status).where(Summary.meeting_id == meeting.id).limit(1)
+        )
 
     clean_ext = (
         meeting.audio_path.rsplit(".", 1)[-1].lower()
@@ -92,10 +130,18 @@ def serialize_meeting_summary(
     transcript_status = "pending"
     diarization_status = "pending"
     summary_status = "pending"
-    if meeting.status in ("ready", "partial"):
+    has_transcript = meeting.status in ("ready", "partial")
+    if has_transcript:
         transcript_status = "ready"
         diarization_status = "ok"
-        summary_status = "failed" if meeting.status == "partial" else "ready"
+        if meeting.status == "partial":
+            summary_status = "failed"
+        elif isinstance(stored_summary_status, str):
+            # Trạng thái thật của bản tóm tắt: disabled khi chưa bật LLM, insufficient_content
+            # khi transcript quá ngắn. Trước đây mọi cuộc họp ready đều báo "ready".
+            summary_status = stored_summary_status
+        else:
+            summary_status = "ready"
     elif meeting.status == "failed":
         transcript_status = "failed"
         diarization_status = "failed"
@@ -112,6 +158,7 @@ def serialize_meeting_summary(
         meeting_date=meeting.meeting_date,
         duration_sec=meeting.duration_sec,
         num_speakers_hint=meeting.num_speakers_hint,
+        speaker_count=speaker_count if has_transcript and isinstance(speaker_count, int) else None,
         audio={
             "available": size_bytes is not None,
             "mime_type": mime_type,
@@ -136,6 +183,7 @@ def serialize_meeting_detail(
     meeting: Meeting,
     db: Session,
     storage: Storage | None = None,
+    stored_summary_status: str | None | object = _UNSET_JOB,
 ) -> MeetingDetailOut:
     """Tạo đối tượng MeetingDetailOut từ model Meeting."""
     from app.api.v1.jobs import serialize_job
@@ -175,7 +223,14 @@ def serialize_meeting_detail(
     ]
 
     job_out = serialize_job(latest_job) if latest_job else None
-    meeting_summary = serialize_meeting_summary(meeting, db, latest_job=latest_job, storage=storage)
+    meeting_summary = serialize_meeting_summary(
+        meeting,
+        db,
+        latest_job=latest_job,
+        storage=storage,
+        speaker_count=len(speakers_out),
+        stored_summary_status=stored_summary_status,
+    )
     return MeetingDetailOut(
         **meeting_summary.model_dump(),
         latest_job=job_out,

@@ -1115,6 +1115,11 @@ export interface components {
        * @description Số lượng người nói gợi ý từ người dùng
        */
       num_speakers_hint?: number | null
+      /**
+       * Speaker Count
+       * @description Số người nói hệ thống phát hiện (sau diarization); null khi transcript chưa sẵn sàng
+       */
+      speaker_count?: number | null
       /** @description Thông tin tệp âm thanh */
       audio: components['schemas']['MeetingAudioOut']
       /** @description Trạng thái các artifacts được sinh ra */
@@ -1241,6 +1246,11 @@ export interface components {
        * @description Số lượng người nói gợi ý từ người dùng
        */
       num_speakers_hint?: number | null
+      /**
+       * Speaker Count
+       * @description Số người nói hệ thống phát hiện (sau diarization); null khi transcript chưa sẵn sàng
+       */
+      speaker_count?: number | null
       /** @description Thông tin tệp âm thanh */
       audio: components['schemas']['MeetingAudioOut']
       /** @description Trạng thái các artifacts được sinh ra */
@@ -1345,7 +1355,7 @@ export interface components {
       label: string
       /**
        * Default Name
-       * @description Tên mặc định có thứ tự xuất hiện, ví dụ Speaker 1
+       * @description Tên mặc định theo thứ tự xuất hiện, ví dụ Người nói 1
        */
       default_name: string
       /**
