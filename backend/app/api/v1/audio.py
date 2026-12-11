@@ -1,8 +1,8 @@
 """Router phục vụ stream dữ liệu âm thanh cuộc họp kèm hỗ trợ HTTP Range (RFC 7233)."""
 
+import os
 from collections.abc import Generator
-from pathlib import Path
-from typing import Annotated
+from typing import Annotated, BinaryIO
 
 from fastapi import (
     APIRouter,
@@ -17,6 +17,7 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
@@ -29,19 +30,91 @@ from app.services.storage import Storage, get_storage
 
 
 def stream_file_range(
-    file_path: Path, start: int, length: int, chunk_size: int = 64 * 1024
+    audio_file: BinaryIO, start: int, length: int, chunk_size: int = 64 * 1024
 ) -> Generator[bytes, None, None]:
     """Đọc và yield các chunk nhị phân từ file theo khoảng byte xác định."""
     bytes_remaining = length
-    with open(file_path, "rb") as f:
-        f.seek(start)
-        while bytes_remaining > 0:
-            bytes_to_read = min(chunk_size, bytes_remaining)
-            data = f.read(bytes_to_read)
-            if not data:
-                break
-            bytes_remaining -= len(data)
-            yield data
+    audio_file.seek(start)
+    while bytes_remaining > 0:
+        data = audio_file.read(min(chunk_size, bytes_remaining))
+        if not data:
+            break
+        bytes_remaining -= len(data)
+        yield data
+
+
+class AudioFileResponse(StreamingResponse):
+    """Giữ tệp đã mở tới khi phản hồi hoàn tất hoặc client ngắt kết nối."""
+
+    def __init__(
+        self,
+        audio_file: BinaryIO,
+        start: int,
+        length: int,
+        status_code: int,
+        headers: dict[str, str],
+    ) -> None:
+        self.audio_file = audio_file
+        super().__init__(
+            stream_file_range(audio_file, start, length), status_code=status_code, headers=headers
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.audio_file.close()
+
+
+def _parse_byte_range(header: str, file_size: int) -> tuple[int, int]:
+    if file_size == 0 or not header.startswith("bytes="):
+        raise ValueError
+
+    # Giữ cách xử lý cũ với nhiều khoảng, chỉ phục vụ khoảng đầu tiên.
+    first_range = header[6:].split(",", 1)[0]
+    start_text, end_text = (part.strip() for part in first_range.split("-", 1))
+    if not start_text:
+        suffix = int(end_text)
+        if suffix <= 0:
+            raise ValueError
+        return max(0, file_size - suffix), file_size - 1
+
+    start = int(start_text)
+    end = min(int(end_text), file_size - 1) if end_text else file_size - 1
+    if start < 0 or start > end:
+        raise ValueError
+    return start, end
+
+
+def _audio_response(audio_file: BinaryIO, mime_type: str, range_header: str | None) -> Response:
+    file_size = os.fstat(audio_file.fileno()).st_size
+    headers = {"Accept-Ranges": "bytes", "Content-Type": mime_type}
+    if not range_header:
+        headers["Content-Length"] = str(file_size)
+        return AudioFileResponse(audio_file, 0, file_size, status.HTTP_200_OK, headers)
+
+    try:
+        start, end = _parse_byte_range(range_header, file_size)
+    except ValueError:
+        raise APIError(
+            code="RANGE_NOT_SATISFIABLE",
+            message="Khoảng dữ liệu Range không hợp lệ.",
+            status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
+            headers={"Content-Range": f"bytes */{file_size}"},
+        ) from None
+
+    length = end - start + 1
+    headers["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+    headers["Content-Length"] = str(length)
+    return AudioFileResponse(audio_file, start, length, status.HTTP_206_PARTIAL_CONTENT, headers)
+
+
+def _expired_audio_error() -> APIError:
+    return APIError(
+        code="AUDIO_EXPIRED",
+        message="Tệp âm thanh đã hết hạn lưu trữ.",
+        status_code=status.HTTP_410_GONE,
+    )
 
 
 router = APIRouter()
@@ -83,11 +156,7 @@ def get_meeting_audio(
         )
 
     if is_audio_retention_expired(meeting.retention_until):
-        raise APIError(
-            code="AUDIO_EXPIRED",
-            message="Tệp âm thanh đã hết hạn lưu trữ và đã được dọn dẹp.",
-            status_code=status.HTTP_410_GONE,
-        )
+        raise _expired_audio_error()
 
     if not meeting.audio_path:
         raise APIError(
@@ -97,94 +166,22 @@ def get_meeting_audio(
         )
 
     audio_path = storage.resolve_audio_file(meeting.id, meeting.audio_path)
-
-    if audio_path is None:
+    try:
+        if audio_path is None:
+            raise FileNotFoundError
+        audio_file = audio_path.open("rb")
+    except (FileNotFoundError, IsADirectoryError):
         if is_audio_retention_expired(meeting.retention_until):
-            raise APIError(
-                code="AUDIO_EXPIRED",
-                message="Tệp âm thanh đã hết hạn lưu trữ và đã được dọn dẹp.",
-                status_code=status.HTTP_410_GONE,
-            )
+            raise _expired_audio_error() from None
         raise APIError(
             code="AUDIO_NOT_FOUND",
             message="Không tìm thấy tệp âm thanh trên hệ thống lưu trữ.",
             status_code=status.HTTP_404_NOT_FOUND,
-        )
+        ) from None
 
-    file_size = audio_path.stat().st_size
-    mime_type = audio_media_type(audio_extension(meeting.audio_path))
-
-    if range_header:
-        if file_size == 0 or not range_header.startswith("bytes="):
-            raise APIError(
-                code="RANGE_NOT_SATISFIABLE",
-                message="Khoảng dữ liệu Range không hợp lệ.",
-                status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
-                headers={"Content-Range": f"bytes */{file_size}"},
-            )
-
-        range_val = range_header[6:].strip()
-        if "," in range_val:
-            range_val = range_val.split(",", 1)[0].strip()
-
-        parts = range_val.split("-", 1)
-        if len(parts) != 2:
-            raise APIError(
-                code="RANGE_NOT_SATISFIABLE",
-                message="Khoảng dữ liệu Range không hợp lệ.",
-                status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
-                headers={"Content-Range": f"bytes */{file_size}"},
-            )
-
-        start_str, end_str = parts[0].strip(), parts[1].strip()
-
-        try:
-            if not start_str and end_str:
-                suffix_len = int(end_str)
-                if suffix_len <= 0:
-                    raise ValueError
-                start = 0 if suffix_len >= file_size else file_size - suffix_len
-                end = file_size - 1
-            elif start_str and not end_str:
-                start = int(start_str)
-                if start < 0 or start >= file_size:
-                    raise ValueError
-                end = file_size - 1
-            elif start_str and end_str:
-                start = int(start_str)
-                end = int(end_str)
-                if start < 0 or start > end or start >= file_size:
-                    raise ValueError
-                if end >= file_size:
-                    end = file_size - 1
-            else:
-                raise ValueError
-        except ValueError:
-            raise APIError(
-                code="RANGE_NOT_SATISFIABLE",
-                message="Khoảng dữ liệu Range không hợp lệ.",
-                status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
-                headers={"Content-Range": f"bytes */{file_size}"},
-            ) from None
-
-        content_length = end - start + 1
-        return StreamingResponse(
-            stream_file_range(audio_path, start, content_length),
-            status_code=status.HTTP_206_PARTIAL_CONTENT,
-            headers={
-                "Content-Range": f"bytes {start}-{end}/{file_size}",
-                "Accept-Ranges": "bytes",
-                "Content-Length": str(content_length),
-                "Content-Type": mime_type,
-            },
-        )
-
-    return StreamingResponse(
-        stream_file_range(audio_path, 0, file_size),
-        status_code=status.HTTP_200_OK,
-        headers={
-            "Accept-Ranges": "bytes",
-            "Content-Length": str(file_size),
-            "Content-Type": mime_type,
-        },
-    )
+    try:
+        mime_type = audio_media_type(audio_extension(meeting.audio_path))
+        return _audio_response(audio_file, mime_type, range_header)
+    except BaseException:
+        audio_file.close()
+        raise

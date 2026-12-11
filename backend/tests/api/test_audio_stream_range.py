@@ -12,15 +12,20 @@ Bao gồm:
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.requests import ClientDisconnect
+from starlette.types import Message
 
 from app.api.deps import get_current_user
+from app.api.v1.audio import AudioFileResponse
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.ai_output import AIOutput
@@ -446,6 +451,48 @@ def test_stream_audio_missing_file_404(
     response = client_a.get(f"/api/v1/meetings/{meeting.id}/audio")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "AUDIO_NOT_FOUND"
+
+
+def test_stream_audio_returns_404_when_file_disappears_after_resolve(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    mock_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Xử lý tệp vừa bị xóa trước khi bắt đầu phản hồi stream."""
+    resolve = mock_storage.resolve_audio_file
+
+    def resolve_then_remove(meeting_id: str, audio_path: str | None) -> Path:
+        path = resolve(meeting_id, audio_path)
+        assert path is not None
+        path.unlink()
+        return path
+
+    monkeypatch.setattr(mock_storage, "resolve_audio_file", resolve_then_remove)
+    meeting, _ = dummy_audio_meeting
+    response = client_a.get(f"/api/v1/meetings/{meeting.id}/audio")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "AUDIO_NOT_FOUND"
+
+
+def test_stream_audio_closes_handle_when_client_disconnects() -> None:
+    """ASGI báo client ngắt giữa stream thì file phải được đóng ngay."""
+    handle = BytesIO(b"audio" * 20_000)
+    response = AudioFileResponse(handle, 0, 100_000, 200, {})
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        if message["type"] == "http.response.body":
+            assert message["more_body"]
+            raise OSError("client disconnected")
+
+    with pytest.raises(ClientDisconnect):
+        anyio.run(response, {"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send)
+
+    assert handle.closed
 
 
 def test_stream_audio_without_path_404(
