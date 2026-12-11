@@ -9,6 +9,7 @@ Bao gồm:
 - 404 khi meeting không tồn tại hoặc thuộc user khác (PRIV-12)
 """
 
+import json
 import uuid
 from collections.abc import Generator
 from pathlib import Path
@@ -670,6 +671,34 @@ def test_read_routes_use_fallback_from_latest_persisted_merge(
     assert transcript["diarization_status"] == "fallback"
     assert len(transcript["speakers"]) == 1
     assert transcript["segments"]
+
+
+def test_transcript_decodes_flags_from_merge_and_legacy_rows(
+    client_a: TestClient, test_db: Session, user_a: User, tmp_path: Path
+) -> None:
+    """Cờ đi qua persister và giữ đúng giá trị khi đọc dữ liệu từ các phiên bản cũ."""
+    meeting = Meeting(owner_id=user_a.id, title="Cờ đoạn thoại", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    job = Job(meeting_id=meeting.id, status="succeeded")
+    test_db.add(job)
+    test_db.commit()
+    fixture = (
+        Path(__file__).resolve().parents[3] / "contracts/fixtures/pipeline/transcript_fallback.json"
+    )
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    payload["segments"][0]["flags"] = ["low_confidence", "overlap"]
+    artifact = tmp_path / "transcript.json"
+    artifact.write_text(json.dumps(payload), encoding="utf-8")
+    persist_transcript(test_db, meeting.id, job.id, artifact)
+    segment = test_db.query(Segment).filter_by(meeting_id=meeting.id, idx=0).one()
+    url = f"/api/v1/meetings/{meeting.id}/transcript"
+
+    assert client_a.get(url).json()["segments"][0]["flags"] == ["low_confidence", "overlap"]
+    for legacy_flags in (["overlap"], {"overlap": True}):
+        segment.flags = legacy_flags
+        test_db.commit()
+        assert client_a.get(url).json()["segments"][0]["flags"] == ["overlap"]
 
 
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(

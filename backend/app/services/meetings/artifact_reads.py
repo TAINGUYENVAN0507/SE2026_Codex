@@ -67,3 +67,10 @@ def meeting_artifact_states(
         else transcript_status,
         summary=summary_status,
     )
+
+
+def read_segment_flags(value: object) -> list[str]:
+    """Đọc cờ hiện tại và các dạng JSON cũ từng được lưu cho đoạn thoại."""
+    if isinstance(value, dict):
+        value = value.get("flags", list(value))
+    return [flag for flag in value if isinstance(flag, str)] if isinstance(value, list) else []

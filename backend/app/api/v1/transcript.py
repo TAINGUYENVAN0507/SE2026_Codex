@@ -24,7 +24,11 @@ from app.schemas.transcript import (
     TranscriptOut,
     TranscriptSegmentOut,
 )
-from app.services.meetings.artifact_reads import meeting_diarization_status, transcript_read_status
+from app.services.meetings.artifact_reads import (
+    meeting_diarization_status,
+    read_segment_flags,
+    transcript_read_status,
+)
 
 router = APIRouter()
 
@@ -113,9 +117,7 @@ def get_meeting_transcript(
                 ai_text=seg.ai_text,
                 is_edited=seg.text != seg.ai_text or seg.speaker_id != seg.ai_speaker_id,
                 confidence=seg.confidence,
-                flags=list(seg.flags.keys())
-                if isinstance(seg.flags, dict)
-                else (list(seg.flags) if isinstance(seg.flags, list) else []),
+                flags=read_segment_flags(seg.flags),
                 version=seg.version,
                 updated_at=seg.updated_at,
             )

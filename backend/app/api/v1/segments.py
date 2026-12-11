@@ -26,6 +26,7 @@ from app.schemas.transcript import (
     TranscriptSegmentOut,
 )
 from app.services.audit import record_edit
+from app.services.meetings.artifact_reads import read_segment_flags
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
 from app.services.meetings.locking import acquire_meeting_lock
 
@@ -136,9 +137,7 @@ def patch_meeting_segment(
             new_speaker_id = None
 
     is_edited_now = (new_text != segment.ai_text) or (new_speaker_id != segment.ai_speaker_id)
-    flags_list = []
-    if segment.flags and isinstance(segment.flags, dict):
-        flags_list = segment.flags.get("flags", [])
+    flags_list = read_segment_flags(segment.flags)
 
     # Nếu không có thay đổi giá trị -> trả về 200 và không tăng version
     if new_text == segment.text and new_speaker_id == segment.speaker_id:
