@@ -49,13 +49,17 @@ from app.schemas.meeting import (
 from app.services.audio_validator import probe_audio
 from app.services.audit import record_edit
 from app.services.erasure import erase_meeting
+from app.services.meetings.artifact_reads import (
+    meeting_artifact_states,
+    meeting_diarization_status,
+    meeting_summary_status,
+)
 from app.services.meetings.queries import (
     escape_like_wildcards,
     load_latest_jobs_by_meeting,
     serialize_meeting_detail,
     serialize_meeting_summary,
     speaker_count_column,
-    summary_status_column,
 )
 from app.services.meetings.upload import handle_meeting_upload
 from app.services.storage import Storage, get_storage
@@ -102,7 +106,9 @@ def list_meetings(
     total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     offset = (page - 1) * page_size
     rows = db.execute(
-        base_query.add_columns(speaker_count_column(), summary_status_column())
+        base_query.add_columns(
+            speaker_count_column(), meeting_summary_status(), meeting_diarization_status()
+        )
         .order_by(Meeting.created_at.desc())
         .offset(offset)
         .limit(page_size)
@@ -117,9 +123,9 @@ def list_meetings(
             latest_job=latest_jobs_by_meeting.get(m.id),
             storage=storage,
             speaker_count=int(speaker_count or 0),
-            stored_summary_status=summary_status,
+            artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
         )
-        for m, speaker_count, summary_status in rows
+        for m, speaker_count, summary_status, diarization_status in rows
     ]
     return MeetingListOut(
         items=items,
@@ -221,16 +227,19 @@ def get_meeting(
 ) -> MeetingDetailOut:
     """Trả về chi tiết cuộc họp từ cơ sở dữ liệu."""
     row = db.execute(
-        select(Meeting, summary_status_column()).where(Meeting.id == meeting_id)
+        select(Meeting, meeting_summary_status(), meeting_diarization_status()).where(
+            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
+        )
     ).one_or_none()
-    meeting = row[0] if row else None
-    if not meeting or meeting.owner_id != current_user.id:
+    if row is None:
         raise APIError(
             code="MEETING_NOT_FOUND",
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
-    return serialize_meeting_detail(meeting, db, storage=storage, stored_summary_status=row[1])
+    meeting, summary_status, diarization_status = row
+    artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
+    return serialize_meeting_detail(meeting, db, storage=storage, artifacts=artifacts)
 
 
 @router.patch(

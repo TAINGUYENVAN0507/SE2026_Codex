@@ -222,6 +222,41 @@ def test_summary_rerun_artifacts_are_cleaned_after_the_audio_expired(
     assert run_retention_cleanup(db_session, storage).audio_expired_meetings == 0
 
 
+def test_rerun_fallback_summary_evidence_resolves_to_current_transcript(
+    db_session: Session,
+    storage: LocalStorage,
+    make_client,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Worker chạy lại từ đầu với fallback và gắn dẫn chứng vào UUID của đoạn mới."""
+    user, meeting = _ready_meeting(db_session, datetime.now(UTC) + timedelta(days=1))
+    storage.save_upload(meeting.id, "wav", b"RIFF" + bytes(64))
+    client = make_client(user)
+    url = f"/api/v1/meetings/{meeting.id}"
+    old_segments = client.get(f"{url}/transcript").json()["segments"]
+    assert len(old_segments) == 1
+
+    response = client.post(f"{url}/jobs", json={"from_stage": "preprocess"})
+    assert response.status_code == 202, response.text
+    job = db_session.get(Job, response.json()["id"])
+    # Đặt lượt cuối để chạy đúng nhánh fallback mà không phải chờ các khoảng backoff.
+    job.attempt = job.max_attempts
+    db_session.commit()
+    monkeypatch.setenv("FAKE_SCENARIO", "diarize_fail")
+    assert run_worker_once(db_session, storage=storage, worker_id="fallback-rerun", backend="fake")
+    assert client.get(f"/api/v1/jobs/{job.id}").json()["status"] == "succeeded"
+
+    transcript = client.get(f"{url}/transcript").json()
+    details = client.get(url).json()
+    summary = client.get(f"{url}/summary").json()
+    assert transcript["diarization_status"] == details["artifacts"]["diarization"] == "fallback"
+    current_by_index = {segment["index"]: segment["id"] for segment in transcript["segments"]}
+    assert old_segments[0]["id"] not in current_by_index.values()
+    assert summary["status"] == "ready"
+    assert summary["content"]["key_points"][0]["evidence_segment_ids"] == [current_by_index[1]]
+    assert summary["content"]["decisions"][0]["evidence_segment_ids"] == [current_by_index[3]]
+
+
 def test_cleanup_rechecks_jobs_admitted_after_candidate_selection(
     db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
 ) -> None:

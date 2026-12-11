@@ -24,6 +24,7 @@ from app.core.config import get_settings
 from app.core.errors import APIError
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.ai_output import AIOutput
 from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
@@ -59,6 +60,7 @@ def test_db() -> Generator[Session, None, None]:
         Meeting.__table__,
         Summary.__table__,
         Job.__table__,
+        AIOutput.__table__,
         IdempotencyKey.__table__,
         FailedUploadCleanup.__table__,
         Speaker.__table__,
