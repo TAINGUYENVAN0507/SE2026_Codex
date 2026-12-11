@@ -332,6 +332,30 @@ def test_stream_audio_range_suffix_end(
     assert resp.content == original_bytes[950:]
 
 
+@pytest.mark.parametrize("range_header", ["bytes=-10", "bytes=0-", "bytes=0-0"])
+def test_stream_audio_rejects_range_for_empty_file(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    mock_storage: Storage,
+    range_header: str,
+) -> None:
+    """Tệp rỗng có thể đọc toàn bộ nhưng mọi khoảng byte đều nằm ngoài tệp."""
+    meeting, _ = dummy_audio_meeting
+    audio_file = mock_storage.resolve_audio_file(meeting.id, meeting.audio_path)
+    assert audio_file is not None
+    audio_file.write_bytes(b"")
+    url = f"/api/v1/meetings/{meeting.id}/audio"
+
+    full = client_a.get(url)
+    assert full.status_code == 200
+    assert full.headers["content-length"] == "0"
+    assert full.content == b""
+    ranged = client_a.get(url, headers={"Range": range_header})
+    assert ranged.status_code == 416
+    assert ranged.headers["content-range"] == "bytes */0"
+    assert ranged.json()["error"]["code"] == "RANGE_NOT_SATISFIABLE"
+
+
 def test_stream_audio_range_open_ended(
     client_a: TestClient, dummy_audio_meeting: tuple[Meeting, bytes]
 ) -> None:

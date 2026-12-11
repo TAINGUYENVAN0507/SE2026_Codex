@@ -115,7 +115,7 @@ def get_meeting_audio(
     mime_type = audio_media_type(audio_extension(meeting.audio_path))
 
     if range_header:
-        if not range_header.startswith("bytes="):
+        if file_size == 0 or not range_header.startswith("bytes="):
             raise APIError(
                 code="RANGE_NOT_SATISFIABLE",
                 message="Khoảng dữ liệu Range không hợp lệ.",
