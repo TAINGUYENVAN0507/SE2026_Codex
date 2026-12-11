@@ -7,6 +7,7 @@ from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.schemas.meeting import MeetingDetailOut, MeetingOut, SpeakerOut
+from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
 
 _UNSET_JOB = object()
@@ -63,7 +64,7 @@ def _resolve_audio_size(
     storage: Storage | None,
 ) -> int | None:
     """Lấy kích thước tệp audio qua storage (stat) mà không mở file."""
-    if not meeting.audio_path:
+    if not meeting.audio_path or is_audio_retention_expired(meeting.retention_until):
         return None
     active_storage = storage if storage is not None else get_storage()
     return active_storage.get_audio_size(meeting.id, clean_ext, meeting.audio_path)

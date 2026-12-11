@@ -11,6 +11,7 @@ Bao gồm:
 
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -22,10 +23,13 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services import retention
 from app.services.storage import Storage, get_storage
 from app.services.storage.local import LocalStorage
 
@@ -38,7 +42,13 @@ def test_db() -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [User.__table__, Meeting.__table__]
+    tables = [
+        User.__table__,
+        Meeting.__table__,
+        Job.__table__,
+        Speaker.__table__,
+        Segment.__table__,
+    ]
     Base.metadata.create_all(bind=engine, tables=tables)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = session_factory()
@@ -195,6 +205,43 @@ def test_stream_audio_full_content_no_range(
     assert resp.headers["Accept-Ranges"] == "bytes"
     assert resp.headers["Content-Length"] == str(len(original_bytes))
     assert resp.content == original_bytes
+
+
+@pytest.mark.parametrize("offset, expected_status", [(-1, 200), (0, 410), (1, 410)])
+def test_read_routes_agree_on_audio_expiry_before_cleanup(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    test_db: Session,
+    mock_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+    offset: int,
+    expected_status: int,
+) -> None:
+    """Cả ba API đổi trạng thái tại thời điểm hết hạn dù tệp vẫn còn trên đĩa."""
+    cutoff = datetime(2026, 12, 11, 12, tzinfo=UTC)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (cutoff + timedelta(seconds=offset)).astimezone(tz)
+
+    monkeypatch.setattr(retention, "datetime", FrozenDatetime)
+    meeting, audio_data = dummy_audio_meeting
+    meeting.retention_until = cutoff
+    test_db.commit()
+    url = f"/api/v1/meetings/{meeting.id}"
+
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]["audio"]
+    detail = client_a.get(url).json()["audio"]
+    response = client_a.get(f"{url}/audio")
+
+    assert listing == detail
+    assert detail["available"] is (expected_status == 200)
+    assert detail["size_bytes"] == (len(audio_data) if expected_status == 200 else None)
+    assert response.status_code == expected_status
+    if expected_status == 410:
+        assert response.json()["error"]["code"] == "AUDIO_EXPIRED"
+    assert mock_storage.resolve_audio_file(meeting.id, meeting.audio_path) is not None
 
 
 def test_stream_audio_range_beginning(
