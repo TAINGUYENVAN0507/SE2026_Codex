@@ -167,6 +167,11 @@ def test_config_from_env(monkeypatch):
     assert (config.model, config.effort, config.timeout_sec) == ("claude-opus-5-5", "high", 60.0)
 
 
+def test_blank_model_uses_the_default(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "")
+    assert AnthropicConfig.from_env().model == "claude-opus-5-5"
+
+
 CREDENTIAL_ENV = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",

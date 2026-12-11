@@ -9,6 +9,7 @@
       "meeting_date": "2026-10-15",
       "duration_sec": 1834.52,
       "num_speakers_hint": 3,
+      "speaker_count": null,
       "audio": {
         "available": true,
         "mime_type": "audio/webm",

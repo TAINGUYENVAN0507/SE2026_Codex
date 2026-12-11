@@ -42,9 +42,9 @@ def test_db() -> Generator[Session, None, None]:
     tables = [
         User.__table__,
         Meeting.__table__,
+        Summary.__table__,
         Job.__table__,
         AIOutput.__table__,
-        Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,

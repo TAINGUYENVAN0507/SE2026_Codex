@@ -64,6 +64,50 @@ describe('FE-04 meeting list', () => {
     expect(await screen.findByText(fixture.items[0].title)).toBeInTheDocument()
   })
 
+  it('shows the detected speaker count, falling back to the hint', async () => {
+    const [base] = fixture.items
+    server.use(
+      http.get('*/api/v1/meetings', () =>
+        HttpResponse.json({
+          ...fixture,
+          total: 3,
+          items: [
+            {
+              ...base,
+              id: 'ready-1',
+              title: 'Đã xử lý',
+              status: 'ready',
+              num_speakers_hint: null,
+              speaker_count: 2,
+            },
+            {
+              ...base,
+              id: 'queued-1',
+              title: 'Có số dự kiến',
+              status: 'queued',
+            },
+            {
+              ...base,
+              id: 'queued-2',
+              title: 'Chưa có số',
+              status: 'queued',
+              num_speakers_hint: null,
+            },
+          ],
+        }),
+      ),
+    )
+    const { container } = renderPage()
+    expect(await screen.findByText('Đã xử lý')).toBeInTheDocument()
+    const cells = [...container.querySelectorAll('.speaker-avatars')]
+    expect(cells.map((cell) => cell.textContent)).toEqual(['2', '3', '—'])
+    expect(cells[0]).not.toHaveAttribute('title')
+    expect(cells[1]).toHaveAttribute(
+      'title',
+      'Số người nói dự kiến (chưa xử lý xong)',
+    )
+  })
+
   it('shows empty and error states', async () => {
     server.use(
       http.get('*/api/v1/meetings', () =>

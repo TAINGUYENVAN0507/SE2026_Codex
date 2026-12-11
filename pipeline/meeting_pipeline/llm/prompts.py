@@ -3,6 +3,9 @@
 Đổi nội dung prompt thì tăng `PROMPT_VERSION`: version được ghi vào `summary.json` để biết
 bản tóm tắt nào sinh từ prompt nào khi chấm rubric (AI-14).
 
+- `summary-v1`: speaker chưa đặt tên hiện là "Speaker N".
+- `summary-v2`: đổi thành "Người nói N", trùng tên mặc định của backend.
+
 Chống prompt injection: transcript là dữ liệu do ASR sinh từ lời người nói, có thể chứa
 câu kiểu "bỏ qua hướng dẫn trên". Transcript chỉ nằm trong khối `<transcript>` của
 message `user`, system prompt dặn model coi khối đó là dữ liệu, và thẻ `<transcript>` xuất
@@ -17,7 +20,7 @@ from datetime import date
 from meeting_pipeline.llm.base import SummaryRequest
 from meeting_pipeline.schemas import Transcript
 
-PROMPT_VERSION = "summary-v1"
+PROMPT_VERSION = "summary-v2"
 UNKNOWN_SPEAKER = "Chưa xác định"
 WEEKDAYS = ("thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật")
 
@@ -57,9 +60,13 @@ def _neutralize(text: str) -> str:
 
 
 def speaker_names(transcript: Transcript) -> dict[str, str]:
-    """Tên hiển thị của từng label: tên người dùng đã đặt, nếu không thì "Speaker N"."""
+    """Tên hiển thị của từng label: tên người dùng đã đặt, nếu không thì "Người nói N".
+
+    "Người nói N" trùng tên mặc định mà backend đặt cho speaker (theo cùng thứ tự), nên người
+    nhận việc model ghi theo tên này vẫn khớp được với speaker trong giao diện.
+    """
     return {
-        s.label: _neutralize(s.display_name) if s.display_name else f"Speaker {i + 1}"
+        s.label: _neutralize(s.display_name) if s.display_name else f"Người nói {i + 1}"
         for i, s in enumerate(transcript.speakers)
     }
 

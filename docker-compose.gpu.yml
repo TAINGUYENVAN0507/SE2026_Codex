@@ -1,0 +1,16 @@
+# Worker bản cuda trên GPU NVIDIA. Dùng cùng docker-compose.real.yml:
+#
+#   WORKER_VARIANT=cuda docker compose -f docker-compose.yml -f docker-compose.real.yml \
+#       -f docker-compose.gpu.yml up --build -d
+#
+# Cần driver NVIDIA và nvidia-container-toolkit trên máy host. WORKER_VARIANT=cuda để build và
+# gắn đúng image meeting-worker:cuda (ASR chạy int8_float16 trên GPU, diarization cũng trên GPU).
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

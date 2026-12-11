@@ -40,3 +40,6 @@ artifacts/
 
 backend-only.md
 plan.md
+
+# Trạng thái và log của scripts/demo_local.sh
+.demo/

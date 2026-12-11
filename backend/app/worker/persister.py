@@ -20,7 +20,7 @@ Triển khai:
 import json
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -231,7 +231,7 @@ def persist_transcript(
         if existing_spk is not None:
             speaker_map[spk_item.label] = existing_spk
         else:
-            display_name = f"Speaker {idx + 1}"
+            display_name = f"Người nói {idx + 1}"
             new_speaker = Speaker(
                 id=str(uuid.uuid4()),
                 meeting_id=meeting_id,
@@ -239,7 +239,10 @@ def persist_transcript(
                 default_name=display_name,
                 display_name=display_name,
                 version=1,
-                created_at=now,
+                # Các route đọc sắp speaker theo created_at. Cùng một `now` cho mọi speaker thì
+                # thứ tự trả về tùy DB ("Người nói 2" có thể đứng trước "Người nói 1"); lệch
+                # mỗi speaker 1 micro giây giữ đúng thứ tự xuất hiện.
+                created_at=now + timedelta(microseconds=idx),
                 updated_at=now,
             )
             db.add(new_speaker)

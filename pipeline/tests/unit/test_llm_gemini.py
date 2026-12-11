@@ -213,6 +213,11 @@ def test_config_from_env(monkeypatch):
     )
 
 
+def test_blank_model_uses_the_default(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "")
+    assert GeminiConfig.from_env().model == "gemini-3.5-flash-lite"
+
+
 @pytest.fixture
 def no_key(monkeypatch):
     for var in KEY_ENV:

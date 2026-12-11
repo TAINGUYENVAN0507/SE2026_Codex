@@ -55,7 +55,8 @@ class AnthropicConfig:
     def from_env(cls) -> AnthropicConfig:
         d = cls()
         return cls(
-            model=os.environ.get("LLM_MODEL", d.model),
+            # Rỗng (Compose truyền `LLM_MODEL=` khi .env không đặt) cũng dùng mặc định.
+            model=os.environ.get("LLM_MODEL") or d.model,
             effort=os.environ.get("LLM_EFFORT", d.effort),
             timeout_sec=float(os.environ.get("LLM_TIMEOUT_SEC", d.timeout_sec)),
             max_retries=int(os.environ.get("LLM_MAX_RETRIES", d.max_retries)),

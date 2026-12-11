@@ -2,6 +2,7 @@
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -63,6 +64,17 @@ def load_latest_jobs_by_meeting(db: Session, meeting_ids: list[str]) -> dict[str
     return {job.meeting_id: job for job in latest_jobs}
 
 
+def speaker_count_column() -> ScalarSelect[int]:
+    """Cột con đếm speaker của Meeting đang chọn. Gắn vào câu SELECT Meeting sẵn có, nên
+    không thêm lượt truy vấn (ngân sách truy vấn của route đọc, AD-018)."""
+    return (
+        select(func.count(Speaker.id))
+        .where(Speaker.meeting_id == Meeting.id)
+        .correlate(Meeting)
+        .scalar_subquery()
+    )
+
+
 def _resolve_audio_size(
     meeting: Meeting,
     clean_ext: str,
@@ -80,15 +92,24 @@ def serialize_meeting_summary(
     db: Session,
     latest_job: Job | None | object = _UNSET_JOB,
     storage: Storage | None = None,
+    speaker_count: int | None | object = _UNSET_JOB,
     *,
     artifacts: MeetingArtifactsOut | None = None,
 ) -> MeetingOut:
-    """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut."""
+    """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut.
+
+    Route đọc truyền sẵn job mới nhất, số speaker và trạng thái artifact (lấy cùng câu truy vấn
+    Meeting) để tránh N+1; không truyền thì hàm tự truy vấn cho cuộc họp này.
+    """
     resolved_job: Job | None
     if latest_job is _UNSET_JOB:
         resolved_job = get_latest_job_for_meeting(db, meeting.id)
     else:
         resolved_job = latest_job if isinstance(latest_job, Job) else None
+    if speaker_count is _UNSET_JOB:
+        speaker_count = db.scalar(
+            select(func.count(Speaker.id)).where(Speaker.meeting_id == meeting.id)
+        )
 
     clean_ext = audio_extension(meeting.audio_path)
     mime_type = audio_media_type(clean_ext)
@@ -112,6 +133,11 @@ def serialize_meeting_summary(
         meeting_date=meeting.meeting_date,
         duration_sec=meeting.duration_sec,
         num_speakers_hint=meeting.num_speakers_hint,
+        speaker_count=(
+            speaker_count
+            if artifacts.transcript == "ready" and isinstance(speaker_count, int)
+            else None
+        ),
         audio={
             "available": size_bytes is not None,
             "mime_type": mime_type,
@@ -174,7 +200,12 @@ def serialize_meeting_detail(
 
     job_out = serialize_job(latest_job) if latest_job else None
     meeting_summary = serialize_meeting_summary(
-        meeting, db, latest_job=latest_job, storage=storage, artifacts=artifacts
+        meeting,
+        db,
+        latest_job=latest_job,
+        storage=storage,
+        speaker_count=len(speakers_out),
+        artifacts=artifacts,
     )
     return MeetingDetailOut(
         **meeting_summary.model_dump(),

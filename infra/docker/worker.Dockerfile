@@ -73,9 +73,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         $(cat /app/.uv-args) \
     && uv --directory backend sync --locked --no-dev
 
+# /models/huggingface/hub có sẵn và thuộc user app: volume gắn vào đó (docker-compose.real.yml)
+# nhận quyền này, worker tải model vào được.
 RUN useradd --create-home --uid 10001 app \
-    && mkdir -p /models /app/backend/appdata \
-    && chown app:app /models /app/backend/appdata
+    && mkdir -p /models/huggingface/hub /app/backend/appdata \
+    && chown -R app:app /models /app/backend/appdata
 
 # ASR_DEVICE và ASR_COMPUTE_TYPE do entrypoint đặt theo WORKER_VARIANT nếu chưa có.
 ENV PATH="/app/backend/.venv/bin:${PATH}" \

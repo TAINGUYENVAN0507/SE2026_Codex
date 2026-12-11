@@ -48,10 +48,10 @@ def test_db() -> Generator[Session, None, None]:
     tables = [
         User.__table__,
         Meeting.__table__,
+        Summary.__table__,
         Job.__table__,
         AIOutput.__table__,
         ActionItem.__table__,
-        Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,
@@ -881,3 +881,87 @@ def test_meeting_list_past_last_page_returns_no_items_with_right_total(
     assert data_q_page3["total"] == 6
     assert data_q_page3["page"] == 3
     assert data_q_page3["page_size"] == 5
+
+
+def _meeting_with_speakers(
+    db: Session, owner: User, status: str, speakers: int, summary_status: str | None
+) -> str:
+    meeting_id = str(uuid.uuid4())
+    db.add(
+        Meeting(
+            id=meeting_id,
+            owner_id=owner.id,
+            title=f"Cuộc họp {status} {summary_status}",
+            source="upload",
+            status=status,
+            version=1,
+        )
+    )
+    for idx in range(speakers):
+        db.add(
+            Speaker(
+                id=str(uuid.uuid4()),
+                meeting_id=meeting_id,
+                label=f"SPEAKER_{idx:02d}",
+                default_name=f"Người nói {idx + 1}",
+                display_name=f"Người nói {idx + 1}",
+                version=1,
+            )
+        )
+    if summary_status is not None:
+        db.add(Summary(meeting_id=meeting_id, status=summary_status))
+    db.commit()
+    return meeting_id
+
+
+@pytest.mark.parametrize("stored", ["disabled", "insufficient_content", "ready"])
+def test_ready_meeting_reports_detected_speakers_and_stored_summary_status(
+    client_a: TestClient, test_db: Session, user_a: User, stored: str
+) -> None:
+    """Danh sách và chi tiết báo số người nói phát hiện được và trạng thái tóm tắt đã lưu.
+
+    Trước đây cột "Người nói" của danh sách chỉ có số gợi ý (thường trống) và mọi cuộc họp ready
+    đều báo `artifacts.summary=ready`, kể cả khi tóm tắt bị tắt (`disabled`).
+    """
+    meeting_id = _meeting_with_speakers(test_db, user_a, "ready", 3, stored)
+
+    detail = client_a.get(f"/api/v1/meetings/{meeting_id}").json()
+    [listed] = client_a.get("/api/v1/meetings").json()["items"]
+    for body in (detail, listed):
+        assert body["speaker_count"] == 3
+        assert body["num_speakers_hint"] is None
+        assert body["artifacts"]["summary"] == stored
+
+
+def test_partial_meeting_counts_speakers_and_reports_the_missing_summary_as_failed(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Cuộc họp partial vẫn có transcript nên vẫn đếm người nói; tóm tắt chưa lưu báo failed."""
+    partial_id = _meeting_with_speakers(test_db, user_a, "partial", 2, None)
+
+    detail = client_a.get(f"/api/v1/meetings/{partial_id}").json()
+    [listed] = client_a.get("/api/v1/meetings").json()["items"]
+    for body in (detail, listed):
+        assert body["artifacts"]["summary"] == "failed"
+        assert body["speaker_count"] == 2
+
+
+def test_speaker_count_is_null_before_the_transcript_is_ready(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    meeting_id = _meeting_with_speakers(test_db, user_a, "processing", 0, None)
+
+    detail = client_a.get(f"/api/v1/meetings/{meeting_id}").json()
+    [listed] = client_a.get("/api/v1/meetings").json()["items"]
+    for body in (detail, listed):
+        assert body["speaker_count"] is None
+        assert body["artifacts"]["summary"] == "pending"
+
+
+def test_list_counts_speakers_per_meeting_without_mixing_rows(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Cột con tương quan theo từng Meeting: mỗi cuộc họp có số riêng, kể cả cuộc họp 0 speaker."""
+    counts = {_meeting_with_speakers(test_db, user_a, "ready", n, "ready"): n for n in (0, 1, 4)}
+    items = client_a.get("/api/v1/meetings").json()["items"]
+    assert {m["id"]: m["speaker_count"] for m in items} == counts

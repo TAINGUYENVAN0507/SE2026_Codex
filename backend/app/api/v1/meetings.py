@@ -59,6 +59,7 @@ from app.services.meetings.queries import (
     load_latest_jobs_by_meeting,
     serialize_meeting_detail,
     serialize_meeting_summary,
+    speaker_count_column,
 )
 from app.services.meetings.upload import handle_meeting_upload
 from app.services.storage import Storage, get_storage
@@ -104,14 +105,16 @@ def list_meetings(
 
     total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     offset = (page - 1) * page_size
-    meetings = db.execute(
-        base_query.add_columns(meeting_summary_status(), meeting_diarization_status())
+    rows = db.execute(
+        base_query.add_columns(
+            speaker_count_column(), meeting_summary_status(), meeting_diarization_status()
+        )
         .order_by(Meeting.created_at.desc())
         .offset(offset)
         .limit(page_size)
     ).all()
 
-    latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [m.id for m, _, _ in meetings])
+    latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [row[0].id for row in rows])
 
     items = [
         serialize_meeting_summary(
@@ -119,9 +122,10 @@ def list_meetings(
             db,
             latest_job=latest_jobs_by_meeting.get(m.id),
             storage=storage,
+            speaker_count=int(speaker_count or 0),
             artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
         )
-        for m, summary_status, diarization_status in meetings
+        for m, speaker_count, summary_status, diarization_status in rows
     ]
     return MeetingListOut(
         items=items,

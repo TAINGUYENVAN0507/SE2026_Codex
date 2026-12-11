@@ -5,7 +5,8 @@
 2. LLM tắt (`LLM_PROVIDER` không đặt hoặc `disabled`) thì ghi `status=disabled` và không
    gửi request nào ra ngoài (PRIV-16).
 3. Transcript quá ngắn thì ghi `insufficient_content`, không gọi LLM.
-4. Còn lại: dựng prompt `summary-v1`, gọi provider, hậu kiểm bản nháp (`llm/postcheck.py`).
+4. Còn lại: dựng prompt (`PROMPT_VERSION` trong `llm/prompts.py`), gọi provider, hậu kiểm
+   bản nháp (`llm/postcheck.py`).
 
 Lỗi của provider đã được phân loại sẵn (transient `LLM_UNAVAILABLE`, permanent
 `LLM_REQUEST_INVALID`, `LLM_OUTPUT_INVALID`); runner retry lỗi transient như mọi stage khác.

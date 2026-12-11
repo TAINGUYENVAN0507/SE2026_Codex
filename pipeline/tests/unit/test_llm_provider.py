@@ -19,6 +19,11 @@ def test_default_is_disabled_so_nothing_leaves_the_machine():
     assert (p.enabled, p.model) == (False, None)
 
 
+def test_blank_provider_is_disabled(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "")
+    assert isinstance(llm.provider(), DisabledProvider)
+
+
 def test_fake_provider_from_env(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "fake")
     p = llm.provider()
