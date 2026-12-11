@@ -17,6 +17,7 @@ from app.services.storage import Storage, get_storage
 
 _UNSET_JOB = object()
 LATEST_JOB_ORDER_BY = (Job.created_at.desc(), Job.id.desc())
+SPEAKER_READ_ORDER_BY = (Speaker.created_at.asc(), Speaker.id.asc())
 
 
 def escape_like_wildcards(text: str) -> str:
@@ -157,7 +158,7 @@ def serialize_meeting_detail(
         .outerjoin(Segment, Segment.speaker_id == Speaker.id)
         .where(Speaker.meeting_id == meeting.id)
         .group_by(Speaker.id, Speaker.created_at)
-        .order_by(Speaker.created_at.asc())
+        .order_by(*SPEAKER_READ_ORDER_BY)
     ).all()
 
     speakers_out = [

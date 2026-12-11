@@ -29,6 +29,7 @@ from app.services.meetings.artifact_reads import (
     read_segment_flags,
     transcript_read_status,
 )
+from app.services.meetings.queries import SPEAKER_READ_ORDER_BY
 
 router = APIRouter()
 
@@ -67,7 +68,7 @@ def get_meeting_transcript(
             db.execute(
                 select(Speaker)
                 .where(Speaker.meeting_id == meeting.id)
-                .order_by(Speaker.created_at.asc())
+                .order_by(*SPEAKER_READ_ORDER_BY)
             )
             .scalars()
             .all()

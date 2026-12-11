@@ -8,6 +8,7 @@ Xác nhận tính nhất quán giữa 3 endpoint:
 
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -379,3 +380,39 @@ def test_speaker_stats_consistent_after_segment_moves_to_another_speaker(
         == p_spk2["speaking_time_sec"]
         == 6.5
     )
+
+
+def test_speaker_color_is_stable_when_timestamps_match(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Màu và thứ tự người nói khớp giữa transcript, detail và phản hồi sửa tên."""
+    meeting = Meeting(owner_id=user_a.id, title="Người nói", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    timestamp = datetime(2026, 12, 11, tzinfo=UTC)
+    ids = [str(uuid.UUID(int=index)) for index in (2, 1)]
+    for index, speaker_id in enumerate(ids):
+        name = f"Speaker {index + 1}"
+        test_db.add(
+            Speaker(
+                id=speaker_id,
+                meeting_id=meeting.id,
+                label=f"SPEAKER_0{index}",
+                default_name=name,
+                display_name=name,
+                created_at=timestamp,
+            )
+        )
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    expected = [(ids[1], 0), (ids[0], 1)]
+    for endpoint in (url, f"{url}/transcript"):
+        speakers = client_a.get(endpoint).json()["speakers"]
+        assert [(speaker["id"], speaker["color_index"]) for speaker in speakers] == expected
+
+    patched = client_a.patch(
+        f"{url}/speakers/{ids[0]}", json={"display_name": "Chủ tọa", "version": 1}
+    )
+    assert patched.status_code == 200
+    assert patched.json()["color_index"] == 1
