@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
-from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.session import get_db
@@ -29,6 +28,7 @@ from app.schemas.summary import (
 )
 from app.services.action_items import validate_evidence_segments
 from app.services.audit import record_edit
+from app.services.meetings.artifact_reads import meeting_summary_status
 
 router = APIRouter()
 
@@ -51,37 +51,27 @@ def get_meeting_summary(
     db: Annotated[Session, Depends(get_db)],
 ) -> SummaryOut:
     """Lấy thông tin tóm tắt cuộc họp từ cơ sở dữ liệu."""
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-    if not meeting or meeting.owner_id != current_user.id:
+    row = db.execute(
+        select(Meeting, meeting_summary_status()).where(
+            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
+        )
+    ).one_or_none()
+    if row is None:
         raise APIError(
             code="MEETING_NOT_FOUND",
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    meeting, summary_status = row
     summary = db.execute(
         select(Summary).where(Summary.meeting_id == meeting.id)
     ).scalar_one_or_none()
 
     if summary is None:
-        active_summary_job = db.execute(
-            select(Job.id)
-            .where(
-                Job.meeting_id == meeting.id,
-                Job.status.in_(("queued", "running", "retry_scheduled")),
-            )
-            .limit(1)
-        ).scalar_one_or_none()
-        status_val = (
-            "pending"
-            if active_summary_job is not None
-            else "failed"
-            if meeting.status in ("failed", "partial")
-            else "pending"
-        )
         return SummaryOut(
             meeting_id=meeting.id,
-            status=status_val,
+            status=summary_status,
             content=None,
             ai_content=None,
             is_edited=False,

@@ -523,6 +523,17 @@ def test_transcript_ready_fixture_validates() -> None:
     assert len(null_speakers) >= 1
 
 
+def test_transcript_fallback_fixture_validates() -> None:
+    """Fallback có đoạn thoại và dùng chung một người nói."""
+    path = get_contracts_root() / "fixtures" / "api" / "transcript_fallback.json"
+    result = TranscriptOut.model_validate_json(path.read_text(encoding="utf-8"))
+    assert result.status == "ready"
+    assert result.diarization_status == "fallback"
+    (speaker,) = result.speakers
+    assert result.segments
+    assert all(segment.speaker_id == speaker.id for segment in result.segments)
+
+
 def test_transcript_pending_fixture_validates() -> None:
     """Kiểm tra transcript_pending.json hợp lệ: pending thì segments rỗng."""
     fixture_file = get_contracts_root() / "fixtures" / "api" / "transcript_pending.json"
@@ -646,6 +657,15 @@ def test_summary_ready_fixture_validates() -> None:
     assert result.status == "ready"
     assert result.content is not None
     assert len(result.content.key_points) > 0
+
+
+def test_summary_insufficient_fixture_validates() -> None:
+    """Tóm tắt chưa đủ nội dung vẫn trả đúng shape của SummaryOut."""
+    path = get_contracts_root() / "fixtures" / "api" / "summary_insufficient.json"
+    result = SummaryOut.model_validate_json(path.read_text(encoding="utf-8"))
+    assert result.status == "insufficient_content"
+    assert result.content is None
+    assert result.ai_content is None
 
 
 def test_summary_disabled_fixture_validates() -> None:

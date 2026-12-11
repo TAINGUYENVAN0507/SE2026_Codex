@@ -9,8 +9,11 @@ Bao gồm:
 - 404 khi meeting không tồn tại hoặc thuộc user khác (PRIV-12)
 """
 
+import json
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,13 +24,17 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.action_item import ActionItem
+from app.db.models.ai_output import AIOutput
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.worker.persister import persist_transcript
 
 
 @pytest.fixture
@@ -42,6 +49,9 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        AIOutput.__table__,
+        ActionItem.__table__,
+        Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,
@@ -606,6 +616,196 @@ def test_get_meeting_detail_partial_status_reports_failed_summary(
     assert data["status"] == "partial"
     assert data["artifacts"]["transcript"] == "ready"
     assert data["artifacts"]["summary"] == "failed"
+
+
+@pytest.mark.parametrize("summary_status", ["disabled", "insufficient_content"])
+def test_read_routes_report_persisted_summary_status(
+    client_a: TestClient, test_db: Session, user_a: User, summary_status: str
+) -> None:
+    """List, detail và summary báo cùng trạng thái đã lưu, kể cả khi đang tạo lại."""
+    meeting = Meeting(owner_id=user_a.id, title="Tóm tắt", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    test_db.add_all(
+        [
+            Summary(meeting_id=meeting.id, status=summary_status),
+            Job(meeting_id=meeting.id, status="running", stage="summarize"),
+        ]
+    )
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    summary = client_a.get(f"{url}/summary").json()
+
+    assert listing["artifacts"]["summary"] == detail["artifacts"]["summary"] == summary_status
+    assert summary["status"] == summary_status
+
+
+@pytest.mark.parametrize("status", ["processing", "ready"])
+def test_read_routes_use_fallback_from_latest_persisted_merge(
+    client_a: TestClient, test_db: Session, user_a: User, status: str
+) -> None:
+    """Artifact merge fallback tiếp tục được đọc khi có job mới chỉ chạy summary."""
+    meeting = Meeting(owner_id=user_a.id, title="Tách người nói", source="upload", status=status)
+    test_db.add(meeting)
+    test_db.flush()
+    merged = Job(meeting_id=meeting.id, status="succeeded", stage="merge")
+    test_db.add(merged)
+    test_db.commit()
+    fixture = (
+        Path(__file__).resolve().parents[3] / "contracts/fixtures/pipeline/transcript_fallback.json"
+    )
+    persist_transcript(test_db, meeting.id, merged.id, fixture)
+    test_db.add(Job(meeting_id=meeting.id, status="queued", from_stage="summarize"))
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    transcript = client_a.get(f"{url}/transcript").json()
+
+    assert listing["artifacts"]["diarization"] == detail["artifacts"]["diarization"] == "fallback"
+    assert listing["artifacts"]["transcript"] == detail["artifacts"]["transcript"] == "ready"
+    assert transcript["status"] == "ready"
+    assert transcript["diarization_status"] == "fallback"
+    assert len(transcript["speakers"]) == 1
+    assert transcript["segments"]
+
+
+def test_transcript_decodes_flags_from_merge_and_legacy_rows(
+    client_a: TestClient, test_db: Session, user_a: User, tmp_path: Path
+) -> None:
+    """Cờ đi qua persister và giữ đúng giá trị khi đọc dữ liệu từ các phiên bản cũ."""
+    meeting = Meeting(owner_id=user_a.id, title="Cờ đoạn thoại", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    job = Job(meeting_id=meeting.id, status="succeeded")
+    test_db.add(job)
+    test_db.commit()
+    fixture = (
+        Path(__file__).resolve().parents[3] / "contracts/fixtures/pipeline/transcript_fallback.json"
+    )
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    payload["segments"][0]["flags"] = ["low_confidence", "overlap"]
+    artifact = tmp_path / "transcript.json"
+    artifact.write_text(json.dumps(payload), encoding="utf-8")
+    persist_transcript(test_db, meeting.id, job.id, artifact)
+    segment = test_db.query(Segment).filter_by(meeting_id=meeting.id, idx=0).one()
+    url = f"/api/v1/meetings/{meeting.id}/transcript"
+
+    assert client_a.get(url).json()["segments"][0]["flags"] == ["low_confidence", "overlap"]
+    for legacy_flags in (["overlap"], {"overlap": True}):
+        segment.flags = legacy_flags
+        test_db.commit()
+        assert client_a.get(url).json()["segments"][0]["flags"] == ["overlap"]
+
+
+def test_paginated_meetings_agree_with_detail_for_mixed_artifact_states(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Mỗi cuộc họp trong hai trang trả trạng thái riêng, khớp với detail và summary."""
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    scenarios = [
+        ("ready", "succeeded", "disabled", "ready", "disabled"),
+        ("partial", "retry_scheduled", None, "ready", "pending"),
+        ("partial", "failed", None, "ready", "failed"),
+        ("queued", "queued", None, "pending", "pending"),
+    ]
+    expected = {}
+    for index, scenario in enumerate(scenarios):
+        meeting_status, job_status, stored_summary, transcript, summary = scenario
+        meeting = Meeting(
+            owner_id=user_a.id,
+            title=f"Cuộc họp {index}",
+            source="upload",
+            status=meeting_status,
+            created_at=start - timedelta(minutes=index),
+        )
+        test_db.add(meeting)
+        test_db.flush()
+        test_db.add(Job(meeting_id=meeting.id, status=job_status))
+        if stored_summary is not None:
+            test_db.add(Summary(meeting_id=meeting.id, status=stored_summary))
+        expected[meeting.id] = (transcript, summary, job_status)
+    test_db.commit()
+
+    seen = []
+    for page in (1, 2):
+        listing = client_a.get(f"/api/v1/meetings?page={page}&page_size=2").json()
+        assert listing["total"] == 4
+        assert len(listing["items"]) == 2
+        for item in listing["items"]:
+            meeting_id = item["id"]
+            seen.append(meeting_id)
+            transcript, summary, job_status = expected[meeting_id]
+            url = f"/api/v1/meetings/{meeting_id}"
+            detail = client_a.get(url).json()
+            artifacts = item["artifacts"]
+            assert artifacts == detail["artifacts"]
+            assert artifacts["transcript"] == transcript
+            assert (
+                artifacts["summary"] == client_a.get(f"{url}/summary").json()["status"] == summary
+            )
+            assert item["latest_job_status"] == detail["latest_job_status"] == job_status
+    assert seen == list(expected)
+
+
+def test_legacy_merge_without_optional_fields_remains_readable(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Đọc transcript đã lưu khi artifact cũ chưa có diarization_status và warnings."""
+    meeting = Meeting(owner_id=user_a.id, title="Cuộc họp cũ", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    job = Job(meeting_id=meeting.id, status="succeeded")
+    speaker = Speaker(
+        meeting_id=meeting.id,
+        label="SPEAKER_00",
+        default_name="Speaker 1",
+        display_name="Speaker 1",
+    )
+    test_db.add_all([job, speaker])
+    test_db.flush()
+    test_db.add_all(
+        [
+            AIOutput(
+                meeting_id=meeting.id,
+                job_id=job.id,
+                stage="merge",
+                payload={
+                    "schema_version": "1.0",
+                    "segments": [{"text": "Đoạn thoại mẫu"}],
+                },
+            ),
+            Segment(
+                meeting_id=meeting.id,
+                idx=0,
+                start_sec=0,
+                end_sec=1,
+                speaker_id=speaker.id,
+                ai_speaker_id=speaker.id,
+                text="Đoạn thoại mẫu",
+                ai_text="Đoạn thoại mẫu",
+            ),
+        ]
+    )
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    transcript = client_a.get(f"{url}/transcript").json()
+    detail = client_a.get(url).json()
+    assert detail["artifacts"] == {"transcript": "ready", "diarization": "ok", "summary": "pending"}
+    assert transcript["status"] == "ready"
+    assert transcript["diarization_status"] == "ok"
+    assert transcript["speakers"][0]["id"] == speaker.id
+    assert (
+        transcript["segments"][0]["text"]
+        == transcript["segments"][0]["ai_text"]
+        == "Đoạn thoại mẫu"
+    )
+    assert transcript["segments"][0]["flags"] == []
 
 
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(

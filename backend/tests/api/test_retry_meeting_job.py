@@ -26,6 +26,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.ai_output import AIOutput
 from app.db.models.edit_event import EditEvent
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
@@ -50,6 +51,7 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        AIOutput.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,
@@ -210,6 +212,7 @@ def test_rt06_concurrent_retry_requests(tmp_path: Path, users: dict[str, User]) 
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        AIOutput.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,

@@ -30,9 +30,11 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.ai_output import AIOutput
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
@@ -71,6 +73,8 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        AIOutput.__table__,
+        Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,

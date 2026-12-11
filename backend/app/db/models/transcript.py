@@ -147,7 +147,7 @@ class Segment(Base):
         nullable=True,
         comment="Độ tin cậy của ASR",
     )
-    flags: Mapped[dict[str, Any] | None] = mapped_column(
+    flags: Mapped[dict[str, Any] | list[str] | None] = mapped_column(
         JSON().with_variant(postgresql.JSONB(), "postgresql"),
         nullable=True,
         comment="Các cờ bổ trợ (overlap, low_confidence, ...)",

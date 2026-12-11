@@ -26,6 +26,7 @@ from app.schemas.transcript import SpeakerPatch
 from app.services.audit import record_edit
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
 from app.services.meetings.locking import acquire_meeting_lock
+from app.services.meetings.queries import SPEAKER_READ_ORDER_BY
 
 router = APIRouter()
 
@@ -34,9 +35,7 @@ def serialize_speaker(spk: Speaker, db: Session, meeting_id: str) -> SpeakerOut:
     """Chuyển đổi Speaker model sang SpeakerOut schema đầy đủ thông tin hiển thị."""
     all_speakers = (
         db.execute(
-            select(Speaker)
-            .where(Speaker.meeting_id == meeting_id)
-            .order_by(Speaker.created_at.asc(), Speaker.id.asc())
+            select(Speaker).where(Speaker.meeting_id == meeting_id).order_by(*SPEAKER_READ_ORDER_BY)
         )
         .scalars()
         .all()

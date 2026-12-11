@@ -80,7 +80,12 @@ class LocalStorage(Storage):
         candidate = self.resolve_audio_file(
             meeting_id, relative_path or f"audio/{meeting_id}/original.{extension}"
         )
-        return candidate.stat().st_size if candidate is not None else None
+        if candidate is not None:
+            try:
+                return candidate.stat().st_size
+            except FileNotFoundError:
+                pass
+        return None
 
     def save_upload(
         self,

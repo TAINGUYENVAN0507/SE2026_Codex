@@ -11,21 +11,32 @@ Bao gồm:
 
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.requests import ClientDisconnect
+from starlette.types import Message
 
 from app.api.deps import get_current_user
+from app.api.v1.audio import AudioFileResponse
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.ai_output import AIOutput
+from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
+from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services import retention
 from app.services.storage import Storage, get_storage
 from app.services.storage.local import LocalStorage
 
@@ -38,7 +49,15 @@ def test_db() -> Generator[Session, None, None]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [User.__table__, Meeting.__table__]
+    tables = [
+        User.__table__,
+        Meeting.__table__,
+        Job.__table__,
+        AIOutput.__table__,
+        Summary.__table__,
+        Speaker.__table__,
+        Segment.__table__,
+    ]
     Base.metadata.create_all(bind=engine, tables=tables)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = session_factory()
@@ -197,6 +216,78 @@ def test_stream_audio_full_content_no_range(
     assert resp.content == original_bytes
 
 
+@pytest.mark.parametrize("offset, expected_status", [(-1, 200), (0, 410), (1, 410)])
+def test_read_routes_agree_on_audio_expiry_before_cleanup(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    test_db: Session,
+    mock_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+    offset: int,
+    expected_status: int,
+) -> None:
+    """Cả ba API đổi trạng thái tại thời điểm hết hạn dù tệp vẫn còn trên đĩa."""
+    cutoff = datetime(2026, 12, 11, 12, tzinfo=UTC)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (cutoff + timedelta(seconds=offset)).astimezone(tz)
+
+    monkeypatch.setattr(retention, "datetime", FrozenDatetime)
+    meeting, audio_data = dummy_audio_meeting
+    meeting.retention_until = cutoff
+    test_db.commit()
+    url = f"/api/v1/meetings/{meeting.id}"
+
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]["audio"]
+    detail = client_a.get(url).json()["audio"]
+    response = client_a.get(f"{url}/audio")
+
+    assert listing == detail
+    assert detail["available"] is (expected_status == 200)
+    assert detail["size_bytes"] == (len(audio_data) if expected_status == 200 else None)
+    assert response.status_code == expected_status
+    if expected_status == 410:
+        assert response.json()["error"]["code"] == "AUDIO_EXPIRED"
+    assert mock_storage.resolve_audio_file(meeting.id, meeting.audio_path) is not None
+
+
+@pytest.mark.parametrize(
+    "extension, mime_type",
+    [
+        ("m4a", "audio/mp4"),
+        ("mp3", "audio/mpeg"),
+        ("wav", "audio/wav"),
+        ("aac", "audio/aac"),
+        ("flac", "audio/flac"),
+        ("ogg", "audio/ogg"),
+        ("webm", "audio/webm"),
+    ],
+)
+def test_audio_media_type_matches_metadata(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    test_db: Session,
+    mock_storage: Storage,
+    extension: str,
+    mime_type: str,
+) -> None:
+    """Cùng một đuôi cho MIME chuẩn trong list, detail và phản hồi phát audio."""
+    meeting, data = dummy_audio_meeting
+    meeting.audio_path = mock_storage.save_upload(meeting.id, extension, data).path
+    test_db.commit()
+    url = f"/api/v1/meetings/{meeting.id}"
+
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    stream = client_a.get(f"{url}/audio", headers={"Range": "bytes=0-9"})
+
+    assert stream.status_code == 206
+    assert stream.headers["content-type"] == mime_type
+    assert listing["audio"]["mime_type"] == detail["audio"]["mime_type"] == mime_type
+
+
 def test_stream_audio_range_beginning(
     client_a: TestClient, dummy_audio_meeting: tuple[Meeting, bytes]
 ) -> None:
@@ -244,6 +335,30 @@ def test_stream_audio_range_suffix_end(
     assert resp.headers["Content-Range"] == "bytes 950-999/1000"
     assert resp.headers["Content-Length"] == "50"
     assert resp.content == original_bytes[950:]
+
+
+@pytest.mark.parametrize("range_header", ["bytes=-10", "bytes=0-", "bytes=0-0"])
+def test_stream_audio_rejects_range_for_empty_file(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    mock_storage: Storage,
+    range_header: str,
+) -> None:
+    """Tệp rỗng có thể đọc toàn bộ nhưng mọi khoảng byte đều nằm ngoài tệp."""
+    meeting, _ = dummy_audio_meeting
+    audio_file = mock_storage.resolve_audio_file(meeting.id, meeting.audio_path)
+    assert audio_file is not None
+    audio_file.write_bytes(b"")
+    url = f"/api/v1/meetings/{meeting.id}/audio"
+
+    full = client_a.get(url)
+    assert full.status_code == 200
+    assert full.headers["content-length"] == "0"
+    assert full.content == b""
+    ranged = client_a.get(url, headers={"Range": range_header})
+    assert ranged.status_code == 416
+    assert ranged.headers["content-range"] == "bytes */0"
+    assert ranged.json()["error"]["code"] == "RANGE_NOT_SATISFIABLE"
 
 
 def test_stream_audio_range_open_ended(
@@ -336,6 +451,48 @@ def test_stream_audio_missing_file_404(
     response = client_a.get(f"/api/v1/meetings/{meeting.id}/audio")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "AUDIO_NOT_FOUND"
+
+
+def test_stream_audio_returns_404_when_file_disappears_after_resolve(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    mock_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Xử lý tệp vừa bị xóa trước khi bắt đầu phản hồi stream."""
+    resolve = mock_storage.resolve_audio_file
+
+    def resolve_then_remove(meeting_id: str, audio_path: str | None) -> Path:
+        path = resolve(meeting_id, audio_path)
+        assert path is not None
+        path.unlink()
+        return path
+
+    monkeypatch.setattr(mock_storage, "resolve_audio_file", resolve_then_remove)
+    meeting, _ = dummy_audio_meeting
+    response = client_a.get(f"/api/v1/meetings/{meeting.id}/audio")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "AUDIO_NOT_FOUND"
+
+
+def test_stream_audio_closes_handle_when_client_disconnects() -> None:
+    """ASGI báo client ngắt giữa stream thì file phải được đóng ngay."""
+    handle = BytesIO(b"audio" * 20_000)
+    response = AudioFileResponse(handle, 0, 100_000, 200, {})
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        if message["type"] == "http.response.body":
+            assert message["more_body"]
+            raise OSError("client disconnected")
+
+    with pytest.raises(ClientDisconnect):
+        anyio.run(response, {"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send)
+
+    assert handle.closed
 
 
 def test_stream_audio_without_path_404(
