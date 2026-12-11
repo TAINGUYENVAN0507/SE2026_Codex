@@ -11,6 +11,7 @@ Bao gồm:
 
 import uuid
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,6 +22,8 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_current_user
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.action_item import ActionItem
+from app.db.models.ai_output import AIOutput
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
@@ -29,6 +32,7 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.worker.persister import persist_transcript
 
 
 @pytest.fixture
@@ -43,6 +47,8 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        AIOutput.__table__,
+        ActionItem.__table__,
         Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
@@ -633,6 +639,37 @@ def test_read_routes_report_persisted_summary_status(
 
     assert listing["artifacts"]["summary"] == detail["artifacts"]["summary"] == summary_status
     assert summary["status"] == summary_status
+
+
+@pytest.mark.parametrize("status", ["processing", "ready"])
+def test_read_routes_use_fallback_from_latest_persisted_merge(
+    client_a: TestClient, test_db: Session, user_a: User, status: str
+) -> None:
+    """Artifact merge fallback tiếp tục được đọc khi có job mới chỉ chạy summary."""
+    meeting = Meeting(owner_id=user_a.id, title="Tách người nói", source="upload", status=status)
+    test_db.add(meeting)
+    test_db.flush()
+    merged = Job(meeting_id=meeting.id, status="succeeded", stage="merge")
+    test_db.add(merged)
+    test_db.commit()
+    fixture = (
+        Path(__file__).resolve().parents[3] / "contracts/fixtures/pipeline/transcript_fallback.json"
+    )
+    persist_transcript(test_db, meeting.id, merged.id, fixture)
+    test_db.add(Job(meeting_id=meeting.id, status="queued", from_stage="summarize"))
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    transcript = client_a.get(f"{url}/transcript").json()
+
+    assert listing["artifacts"]["diarization"] == detail["artifacts"]["diarization"] == "fallback"
+    assert listing["artifacts"]["transcript"] == detail["artifacts"]["transcript"] == "ready"
+    assert transcript["status"] == "ready"
+    assert transcript["diarization_status"] == "fallback"
+    assert len(transcript["speakers"]) == 1
+    assert transcript["segments"]
 
 
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(

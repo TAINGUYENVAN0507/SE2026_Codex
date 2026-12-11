@@ -24,6 +24,7 @@ from app.schemas.transcript import (
     TranscriptOut,
     TranscriptSegmentOut,
 )
+from app.services.meetings.artifact_reads import meeting_diarization_status, transcript_read_status
 
 router = APIRouter()
 
@@ -43,15 +44,21 @@ def get_meeting_transcript(
     db: Annotated[Session, Depends(get_db)],
 ) -> TranscriptOut:
     """Trả về dữ liệu transcript của cuộc họp từ cơ sở dữ liệu."""
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-    if not meeting or meeting.owner_id != current_user.id:
+    row = db.execute(
+        select(Meeting, meeting_diarization_status()).where(
+            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
+        )
+    ).one_or_none()
+    if row is None:
         raise APIError(
             code="MEETING_NOT_FOUND",
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    if meeting.status in ("ready", "partial"):
+    meeting, diarization_status = row
+    transcript_status = transcript_read_status(meeting.status, diarization_status)
+    if transcript_status == "ready":
         speakers = (
             db.execute(
                 select(Speaker)
@@ -116,15 +123,14 @@ def get_meeting_transcript(
         ]
         return TranscriptOut(
             status="ready",
-            diarization_status="ok",
+            diarization_status=diarization_status or "ok",
             speakers=speakers_out,
             segments=segments_out,
         )
 
-    status_val = "failed" if meeting.status == "failed" else "pending"
     return TranscriptOut(
-        status=status_val,
-        diarization_status=status_val,
+        status=transcript_status,
+        diarization_status=transcript_status,
         speakers=[],
         segments=[],
     )

@@ -6,8 +6,12 @@ from sqlalchemy.orm import Session
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
-from app.schemas.meeting import MeetingDetailOut, MeetingOut, SpeakerOut
-from app.services.meetings.artifact_reads import meeting_summary_status
+from app.schemas.meeting import MeetingArtifactsOut, MeetingDetailOut, MeetingOut, SpeakerOut
+from app.services.meetings.artifact_reads import (
+    meeting_artifact_states,
+    meeting_diarization_status,
+    meeting_summary_status,
+)
 from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
 
@@ -77,7 +81,7 @@ def serialize_meeting_summary(
     latest_job: Job | None | object = _UNSET_JOB,
     storage: Storage | None = None,
     *,
-    summary_status: str | None = None,
+    artifacts: MeetingArtifactsOut | None = None,
 ) -> MeetingOut:
     """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut."""
     resolved_job: Job | None
@@ -93,19 +97,13 @@ def serialize_meeting_summary(
     )
     mime_type = "audio/mpeg" if clean_ext == "mp3" else f"audio/{clean_ext}"
 
-    transcript_status = "pending"
-    diarization_status = "pending"
-    if meeting.status in ("ready", "partial"):
-        transcript_status = "ready"
-        diarization_status = "ok"
-    elif meeting.status == "failed":
-        transcript_status = "failed"
-        diarization_status = "failed"
-
-    if summary_status is None:
-        summary_status = db.execute(
-            select(meeting_summary_status()).select_from(Meeting).where(Meeting.id == meeting.id)
-        ).scalar_one()
+    if artifacts is None:
+        summary_status, diarization_status = db.execute(
+            select(meeting_summary_status(), meeting_diarization_status())
+            .select_from(Meeting)
+            .where(Meeting.id == meeting.id)
+        ).one()
+        artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
 
     size_bytes = _resolve_audio_size(meeting, clean_ext, storage)
 
@@ -124,11 +122,7 @@ def serialize_meeting_summary(
             "size_bytes": size_bytes,
             "retention_until": meeting.retention_until,
         },
-        artifacts={
-            "transcript": transcript_status,
-            "diarization": diarization_status,
-            "summary": summary_status,
-        },
+        artifacts=artifacts,
         warnings=[],
         latest_job_id=resolved_job.id if resolved_job else None,
         latest_job_status=resolved_job.status if resolved_job else None,
@@ -143,7 +137,7 @@ def serialize_meeting_detail(
     db: Session,
     storage: Storage | None = None,
     *,
-    summary_status: str | None = None,
+    artifacts: MeetingArtifactsOut | None = None,
 ) -> MeetingDetailOut:
     """Tạo đối tượng MeetingDetailOut từ model Meeting."""
     from app.api.v1.jobs import serialize_job
@@ -184,7 +178,7 @@ def serialize_meeting_detail(
 
     job_out = serialize_job(latest_job) if latest_job else None
     meeting_summary = serialize_meeting_summary(
-        meeting, db, latest_job=latest_job, storage=storage, summary_status=summary_status
+        meeting, db, latest_job=latest_job, storage=storage, artifacts=artifacts
     )
     return MeetingDetailOut(
         **meeting_summary.model_dump(),

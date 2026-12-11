@@ -49,7 +49,11 @@ from app.schemas.meeting import (
 from app.services.audio_validator import probe_audio
 from app.services.audit import record_edit
 from app.services.erasure import erase_meeting
-from app.services.meetings.artifact_reads import meeting_summary_status
+from app.services.meetings.artifact_reads import (
+    meeting_artifact_states,
+    meeting_diarization_status,
+    meeting_summary_status,
+)
 from app.services.meetings.queries import (
     escape_like_wildcards,
     load_latest_jobs_by_meeting,
@@ -101,13 +105,13 @@ def list_meetings(
     total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     offset = (page - 1) * page_size
     meetings = db.execute(
-        base_query.add_columns(meeting_summary_status())
+        base_query.add_columns(meeting_summary_status(), meeting_diarization_status())
         .order_by(Meeting.created_at.desc())
         .offset(offset)
         .limit(page_size)
     ).all()
 
-    latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [m.id for m, _ in meetings])
+    latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [m.id for m, _, _ in meetings])
 
     items = [
         serialize_meeting_summary(
@@ -115,9 +119,9 @@ def list_meetings(
             db,
             latest_job=latest_jobs_by_meeting.get(m.id),
             storage=storage,
-            summary_status=summary_status,
+            artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
         )
-        for m, summary_status in meetings
+        for m, summary_status, diarization_status in meetings
     ]
     return MeetingListOut(
         items=items,
@@ -219,7 +223,7 @@ def get_meeting(
 ) -> MeetingDetailOut:
     """Trả về chi tiết cuộc họp từ cơ sở dữ liệu."""
     row = db.execute(
-        select(Meeting, meeting_summary_status()).where(
+        select(Meeting, meeting_summary_status(), meeting_diarization_status()).where(
             Meeting.id == meeting_id, Meeting.owner_id == current_user.id
         )
     ).one_or_none()
@@ -229,8 +233,9 @@ def get_meeting(
             message="Không tìm thấy cuộc họp được yêu cầu.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
-    meeting, summary_status = row
-    return serialize_meeting_detail(meeting, db, storage=storage, summary_status=summary_status)
+    meeting, summary_status, diarization_status = row
+    artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
+    return serialize_meeting_detail(meeting, db, storage=storage, artifacts=artifacts)
 
 
 @router.patch(
