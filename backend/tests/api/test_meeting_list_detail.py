@@ -752,6 +752,62 @@ def test_paginated_meetings_agree_with_detail_for_mixed_artifact_states(
     assert seen == list(expected)
 
 
+def test_legacy_merge_without_optional_fields_remains_readable(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Đọc transcript đã lưu khi artifact cũ chưa có diarization_status và warnings."""
+    meeting = Meeting(owner_id=user_a.id, title="Cuộc họp cũ", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    job = Job(meeting_id=meeting.id, status="succeeded")
+    speaker = Speaker(
+        meeting_id=meeting.id,
+        label="SPEAKER_00",
+        default_name="Speaker 1",
+        display_name="Speaker 1",
+    )
+    test_db.add_all([job, speaker])
+    test_db.flush()
+    test_db.add_all(
+        [
+            AIOutput(
+                meeting_id=meeting.id,
+                job_id=job.id,
+                stage="merge",
+                payload={
+                    "schema_version": "1.0",
+                    "segments": [{"text": "Đoạn thoại mẫu"}],
+                },
+            ),
+            Segment(
+                meeting_id=meeting.id,
+                idx=0,
+                start_sec=0,
+                end_sec=1,
+                speaker_id=speaker.id,
+                ai_speaker_id=speaker.id,
+                text="Đoạn thoại mẫu",
+                ai_text="Đoạn thoại mẫu",
+            ),
+        ]
+    )
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    transcript = client_a.get(f"{url}/transcript").json()
+    detail = client_a.get(url).json()
+    assert detail["artifacts"] == {"transcript": "ready", "diarization": "ok", "summary": "pending"}
+    assert transcript["status"] == "ready"
+    assert transcript["diarization_status"] == "ok"
+    assert transcript["speakers"][0]["id"] == speaker.id
+    assert (
+        transcript["segments"][0]["text"]
+        == transcript["segments"][0]["ai_text"]
+        == "Đoạn thoại mẫu"
+    )
+    assert transcript["segments"][0]["flags"] == []
+
+
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(
     client_a: TestClient,
     test_db: Session,
