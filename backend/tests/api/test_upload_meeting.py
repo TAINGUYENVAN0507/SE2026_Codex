@@ -28,6 +28,7 @@ from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
@@ -57,6 +58,7 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        Summary.__table__,
         IdempotencyKey.__table__,
         FailedUploadCleanup.__table__,
         Speaker.__table__,

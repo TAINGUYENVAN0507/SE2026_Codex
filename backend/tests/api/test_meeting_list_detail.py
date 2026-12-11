@@ -24,6 +24,7 @@ from app.db.base import Base
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
@@ -42,6 +43,7 @@ def test_db() -> Generator[Session, None, None]:
         User.__table__,
         Meeting.__table__,
         Job.__table__,
+        Summary.__table__,
         IdempotencyKey.__table__,
         Speaker.__table__,
         Segment.__table__,
@@ -606,6 +608,31 @@ def test_get_meeting_detail_partial_status_reports_failed_summary(
     assert data["status"] == "partial"
     assert data["artifacts"]["transcript"] == "ready"
     assert data["artifacts"]["summary"] == "failed"
+
+
+@pytest.mark.parametrize("summary_status", ["disabled", "insufficient_content"])
+def test_read_routes_report_persisted_summary_status(
+    client_a: TestClient, test_db: Session, user_a: User, summary_status: str
+) -> None:
+    """List, detail và summary báo cùng trạng thái đã lưu, kể cả khi đang tạo lại."""
+    meeting = Meeting(owner_id=user_a.id, title="Tóm tắt", source="upload", status="ready")
+    test_db.add(meeting)
+    test_db.flush()
+    test_db.add_all(
+        [
+            Summary(meeting_id=meeting.id, status=summary_status),
+            Job(meeting_id=meeting.id, status="running", stage="summarize"),
+        ]
+    )
+    test_db.commit()
+
+    url = f"/api/v1/meetings/{meeting.id}"
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    summary = client_a.get(f"{url}/summary").json()
+
+    assert listing["artifacts"]["summary"] == detail["artifacts"]["summary"] == summary_status
+    assert summary["status"] == summary_status
 
 
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(
