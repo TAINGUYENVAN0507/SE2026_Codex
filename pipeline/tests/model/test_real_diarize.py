@@ -8,6 +8,7 @@ Audio thử ghép từ 2 bản ghi khác người đọc của cùng một câu 
 giọng 2). Chưa tải FLEURS thì test bị skip.
 """
 
+import gc
 from pathlib import Path
 
 import pytest
@@ -52,7 +53,25 @@ def _gpu_ready() -> bool:
     return torch.cuda.is_available()
 
 
-def test_real_diarization_on_gpu_matches_cpu_and_reports_vram(tmp_path, two_voices, monkeypatch):
+@pytest.fixture
+def release_gpu_memory():
+    """Trả VRAM mà bộ cấp phát của torch còn giữ sau test GPU.
+
+    Worker chạy mỗi stage trong tiến trình con nên không gặp chuyện này. Trong pytest mọi test
+    chung một tiến trình: GPU 4 GB còn giữ vùng nhớ của pyannote thì test ASR (faster-whisper)
+    chạy sau báo OUT_OF_MEMORY.
+    """
+    yield
+    import torch
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def test_real_diarization_on_gpu_matches_cpu_and_reports_vram(
+    tmp_path, two_voices, monkeypatch, release_gpu_memory
+):
     """Cần `uv sync --extra asr --extra diarize-gpu` (AI-16). Kết quả phải giống bản CPU."""
     import torch
 
