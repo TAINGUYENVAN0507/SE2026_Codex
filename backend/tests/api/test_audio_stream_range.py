@@ -248,6 +248,41 @@ def test_read_routes_agree_on_audio_expiry_before_cleanup(
     assert mock_storage.resolve_audio_file(meeting.id, meeting.audio_path) is not None
 
 
+@pytest.mark.parametrize(
+    "extension, mime_type",
+    [
+        ("m4a", "audio/mp4"),
+        ("mp3", "audio/mpeg"),
+        ("wav", "audio/wav"),
+        ("aac", "audio/aac"),
+        ("flac", "audio/flac"),
+        ("ogg", "audio/ogg"),
+        ("webm", "audio/webm"),
+    ],
+)
+def test_audio_media_type_matches_metadata(
+    client_a: TestClient,
+    dummy_audio_meeting: tuple[Meeting, bytes],
+    test_db: Session,
+    mock_storage: Storage,
+    extension: str,
+    mime_type: str,
+) -> None:
+    """Cùng một đuôi cho MIME chuẩn trong list, detail và phản hồi phát audio."""
+    meeting, data = dummy_audio_meeting
+    meeting.audio_path = mock_storage.save_upload(meeting.id, extension, data).path
+    test_db.commit()
+    url = f"/api/v1/meetings/{meeting.id}"
+
+    listing = client_a.get("/api/v1/meetings").json()["items"][0]
+    detail = client_a.get(url).json()
+    stream = client_a.get(f"{url}/audio", headers={"Range": "bytes=0-9"})
+
+    assert stream.status_code == 206
+    assert stream.headers["content-type"] == mime_type
+    assert listing["audio"]["mime_type"] == detail["audio"]["mime_type"] == mime_type
+
+
 def test_stream_audio_range_beginning(
     client_a: TestClient, dummy_audio_meeting: tuple[Meeting, bytes]
 ) -> None:

@@ -23,18 +23,9 @@ from app.core.errors import APIError
 from app.db.models.meeting import Meeting
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
+from app.services.audio_metadata import audio_extension, audio_media_type
 from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
-
-AUDIO_MIME_TYPES: dict[str, str] = {
-    "mp3": "audio/mpeg",
-    "wav": "audio/wav",
-    "m4a": "audio/mp4",
-    "webm": "audio/webm",
-    "ogg": "audio/ogg",
-    "flac": "audio/flac",
-    "aac": "audio/aac",
-}
 
 
 def stream_file_range(
@@ -105,9 +96,6 @@ def get_meeting_audio(
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    clean_ext = (
-        meeting.audio_path.rsplit(".", 1)[-1].lower() if "." in meeting.audio_path else "wav"
-    )
     audio_path = storage.resolve_audio_file(meeting.id, meeting.audio_path)
 
     if audio_path is None:
@@ -124,7 +112,7 @@ def get_meeting_audio(
         )
 
     file_size = audio_path.stat().st_size
-    mime_type = AUDIO_MIME_TYPES.get(clean_ext, "application/octet-stream")
+    mime_type = audio_media_type(audio_extension(meeting.audio_path))
 
     if range_header:
         if not range_header.startswith("bytes="):

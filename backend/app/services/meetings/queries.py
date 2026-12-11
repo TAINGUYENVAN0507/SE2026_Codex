@@ -7,6 +7,7 @@ from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.schemas.meeting import MeetingArtifactsOut, MeetingDetailOut, MeetingOut, SpeakerOut
+from app.services.audio_metadata import audio_extension, audio_media_type
 from app.services.meetings.artifact_reads import (
     meeting_artifact_states,
     meeting_diarization_status,
@@ -91,12 +92,8 @@ def serialize_meeting_summary(
     else:
         resolved_job = latest_job if isinstance(latest_job, Job) else None
 
-    clean_ext = (
-        meeting.audio_path.rsplit(".", 1)[-1].lower()
-        if meeting.audio_path and "." in meeting.audio_path
-        else "wav"
-    )
-    mime_type = "audio/mpeg" if clean_ext == "mp3" else f"audio/{clean_ext}"
+    clean_ext = audio_extension(meeting.audio_path)
+    mime_type = audio_media_type(clean_ext)
 
     if artifacts is None:
         summary_status, diarization_status = db.execute(
