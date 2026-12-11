@@ -319,6 +319,62 @@ def test_latest_job_query_limits_rows_and_matches_batch_order(
     assert load_latest_jobs_by_meeting(test_db, [meeting.id])[meeting.id] is expected
 
 
+def test_artifact_read_query_budget_with_full_page(
+    client_with_db: TestClient,
+    test_db: Session,
+    auth_headers_and_user: tuple[dict[str, str], User],
+) -> None:
+    """List 1 và 100 mục dùng cùng ngân sách, gồm tóm tắt và tách người nói."""
+    cookies, user = auth_headers_and_user
+    client_with_db.cookies.update(cookies)
+    expected: dict[str, tuple[str, str]] = {}
+
+    def add_meeting(index: int) -> None:
+        meeting, job = _seed_meeting_with_jobs(test_db, user.id, f"Ngân sách artifact {index}")
+        states = ("disabled", "fallback") if index % 2 else ("ready", "ok")
+        expected[meeting.id] = states
+        test_db.add(Summary(meeting_id=meeting.id, status=states[0]))
+        test_db.add(
+            AIOutput(
+                meeting_id=meeting.id,
+                job_id=job.id,
+                stage="merge",
+                payload={"diarization_status": states[1]},
+            )
+        )
+
+    queries: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        queries.append(statement)
+
+    def read_page() -> int:
+        queries.clear()
+        response = client_with_db.get("/api/v1/meetings?page_size=100")
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert {item["id"] for item in items} == set(expected)
+        for item in items:
+            assert (item["artifacts"]["summary"], item["artifacts"]["diarization"]) == (
+                expected[item["id"]]
+            )
+        for table in ("summaries", "ai_outputs"):
+            assert sum(table in statement for statement in queries) == 1
+        return len(queries)
+
+    add_meeting(0)
+    test_db.commit()
+    event.listen(test_db.bind, "before_cursor_execute", capture)
+    try:
+        one = read_page()
+        for index in range(1, 100):
+            add_meeting(index)
+        test_db.commit()
+        assert read_page() == one <= 4
+    finally:
+        event.remove(test_db.bind, "before_cursor_execute", capture)
+
+
 def test_list_meetings_query_budget_and_no_n_plus_one(
     client_with_db: TestClient,
     test_db: Session,
