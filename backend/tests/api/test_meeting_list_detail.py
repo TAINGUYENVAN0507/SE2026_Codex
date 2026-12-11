@@ -12,6 +12,7 @@ Bao gồm:
 import json
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -699,6 +700,56 @@ def test_transcript_decodes_flags_from_merge_and_legacy_rows(
         segment.flags = legacy_flags
         test_db.commit()
         assert client_a.get(url).json()["segments"][0]["flags"] == ["overlap"]
+
+
+def test_paginated_meetings_agree_with_detail_for_mixed_artifact_states(
+    client_a: TestClient, test_db: Session, user_a: User
+) -> None:
+    """Mỗi cuộc họp trong hai trang trả trạng thái riêng, khớp với detail và summary."""
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    scenarios = [
+        ("ready", "succeeded", "disabled", "ready", "disabled"),
+        ("partial", "retry_scheduled", None, "ready", "pending"),
+        ("partial", "failed", None, "ready", "failed"),
+        ("queued", "queued", None, "pending", "pending"),
+    ]
+    expected = {}
+    for index, scenario in enumerate(scenarios):
+        meeting_status, job_status, stored_summary, transcript, summary = scenario
+        meeting = Meeting(
+            owner_id=user_a.id,
+            title=f"Cuộc họp {index}",
+            source="upload",
+            status=meeting_status,
+            created_at=start - timedelta(minutes=index),
+        )
+        test_db.add(meeting)
+        test_db.flush()
+        test_db.add(Job(meeting_id=meeting.id, status=job_status))
+        if stored_summary is not None:
+            test_db.add(Summary(meeting_id=meeting.id, status=stored_summary))
+        expected[meeting.id] = (transcript, summary, job_status)
+    test_db.commit()
+
+    seen = []
+    for page in (1, 2):
+        listing = client_a.get(f"/api/v1/meetings?page={page}&page_size=2").json()
+        assert listing["total"] == 4
+        assert len(listing["items"]) == 2
+        for item in listing["items"]:
+            meeting_id = item["id"]
+            seen.append(meeting_id)
+            transcript, summary, job_status = expected[meeting_id]
+            url = f"/api/v1/meetings/{meeting_id}"
+            detail = client_a.get(url).json()
+            artifacts = item["artifacts"]
+            assert artifacts == detail["artifacts"]
+            assert artifacts["transcript"] == transcript
+            assert (
+                artifacts["summary"] == client_a.get(f"{url}/summary").json()["status"] == summary
+            )
+            assert item["latest_job_status"] == detail["latest_job_status"] == job_status
+    assert seen == list(expected)
 
 
 def test_meeting_list_past_last_page_returns_no_items_with_right_total(
