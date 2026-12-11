@@ -28,11 +28,9 @@ def escape_like_wildcards(text: str) -> str:
 
 def get_latest_job_for_meeting(db: Session, meeting_id: str) -> Job | None:
     """Lấy job mới nhất của một cuộc họp theo thứ tự nhất quán toàn hệ thống."""
-    return (
-        db.execute(select(Job).where(Job.meeting_id == meeting_id).order_by(*LATEST_JOB_ORDER_BY))
-        .scalars()
-        .first()
-    )
+    return db.execute(
+        select(Job).where(Job.meeting_id == meeting_id).order_by(*LATEST_JOB_ORDER_BY).limit(1)
+    ).scalar_one_or_none()
 
 
 def load_latest_jobs_by_meeting(db: Session, meeting_ids: list[str]) -> dict[str, Job]:

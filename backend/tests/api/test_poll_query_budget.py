@@ -8,6 +8,7 @@ và loại bỏ hoàn toàn hiện tượng N+1 query theo số lượng speaker
 
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +26,7 @@ from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services.meetings.queries import get_latest_job_for_meeting, load_latest_jobs_by_meeting
 
 
 @pytest.fixture
@@ -257,8 +259,6 @@ def _seed_meeting_with_jobs(
     latest_status: str = "succeeded",
 ) -> tuple[Meeting, Job]:
     """Tạo một meeting kèm nhiều job để kiểm tra N+1 trên GET /meetings."""
-    from datetime import UTC, datetime, timedelta
-
     base_time = datetime(2026, 11, 20, 10, 0, 0, tzinfo=UTC)
     meeting = Meeting(
         id=str(uuid.uuid4()),
@@ -285,6 +285,38 @@ def _seed_meeting_with_jobs(
         latest_job = job
     assert latest_job is not None
     return meeting, latest_job
+
+
+def test_latest_job_query_limits_rows_and_matches_batch_order(
+    test_db: Session, auth_headers_and_user: tuple[dict[str, str], User]
+) -> None:
+    """Truy vấn đơn chọn cùng job với truy vấn lô và đẩy giới hạn xuống SQL."""
+    _, user = auth_headers_and_user
+    meeting, expected = _seed_meeting_with_jobs(test_db, user.id, "Lịch sử job", job_count=100)
+    expected.id = str(uuid.UUID(int=2))
+    tied = Job(
+        id=str(uuid.UUID(int=1)),
+        meeting_id=meeting.id,
+        status="failed",
+        created_at=expected.created_at,
+    )
+    test_db.add(tied)
+    test_db.flush()
+    statements: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(test_db.bind, "before_cursor_execute", capture)
+    try:
+        newest = get_latest_job_for_meeting(test_db, meeting.id)
+    finally:
+        event.remove(test_db.bind, "before_cursor_execute", capture)
+
+    assert len(statements) == 1
+    assert "LIMIT" in statements[0].upper()
+    assert newest is expected
+    assert load_latest_jobs_by_meeting(test_db, [meeting.id])[meeting.id] is expected
 
 
 def test_list_meetings_query_budget_and_no_n_plus_one(
