@@ -20,6 +20,7 @@ from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.schemas.meeting import MeetingCreateOut
+from app.services.audio_metadata import audio_media_type
 from app.services.audio_validator import AudioProbe, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
 from app.services.storage import Storage, StorageError
@@ -249,7 +250,7 @@ def handle_meeting_upload(
                 "num_speakers_hint": meeting.num_speakers_hint,
                 "audio": {
                     "available": True,
-                    "mime_type": file.content_type or f"audio/{clean_ext}",
+                    "mime_type": audio_media_type(clean_ext),
                     "size_bytes": upload_result.size_bytes,
                     "retention_until": (
                         meeting.retention_until.isoformat() if meeting.retention_until else None

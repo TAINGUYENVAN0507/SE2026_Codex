@@ -674,3 +674,29 @@ def test_audio_outside_storage_is_unavailable(
         assert audio["available"] is False
         assert audio["size_bytes"] is None
     assert client.get(f"/api/v1/meetings/{meeting_id}/audio").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("filename", "client_mime", "expected_mime"),
+    [
+        ("hop.wav", "application/octet-stream", "audio/wav"),
+        ("hop.m4a", "audio/x-m4a", "audio/mp4"),
+        ("hop.mp3", "audio/mp3", "audio/mpeg"),
+    ],
+)
+def test_upload_response_reports_the_same_audio_mime_as_reads(
+    client: TestClient, filename: str, client_mime: str, expected_mime: str
+) -> None:
+    """Upload, chi tiết và phát audio dùng cùng MIME theo đuôi file, không lặp MIME client gửi."""
+    uploaded = client.post(
+        "/api/v1/meetings",
+        data={"title": "MIME", "consent_confirmed": "true"},
+        files={"file": (filename, io.BytesIO(b"\x00" * 100), client_mime)},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    meeting = uploaded.json()["meeting"]
+
+    detail = client.get(f"/api/v1/meetings/{meeting['id']}").json()
+    assert meeting["audio"]["mime_type"] == expected_mime
+    assert detail["audio"]["mime_type"] == expected_mime

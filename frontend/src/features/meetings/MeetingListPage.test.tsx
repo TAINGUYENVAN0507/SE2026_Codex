@@ -64,6 +64,26 @@ describe('FE-04 meeting list', () => {
     expect(await screen.findByText(fixture.items[0].title)).toBeInTheDocument()
   })
 
+  it('shows seconds for a recording shorter than a minute', async () => {
+    const [base] = fixture.items
+    server.use(
+      http.get('*/api/v1/meetings', () =>
+        HttpResponse.json({
+          ...fixture,
+          total: 2,
+          items: [
+            { ...base, id: 'short', title: 'Ghi âm ngắn', duration_sec: 58.5 },
+            { ...base, id: 'long', title: 'Ghi âm dài', duration_sec: 125 },
+          ],
+        }),
+      ),
+    )
+    renderPage()
+    await screen.findByText('Ghi âm ngắn')
+    expect(screen.getByText('59 giây')).toBeInTheDocument()
+    expect(screen.getByText('2 phút')).toBeInTheDocument()
+  })
+
   it('shows the detected speaker count, falling back to the hint', async () => {
     const [base] = fixture.items
     server.use(
@@ -235,8 +255,18 @@ it('FE-04: tìm cuộc họp thứ 11 qua API, đổi từ trang 2 về trang 1 
   await waitFor(() =>
     expect(screen.getByText('Hiển thị 1 trên 1 cuộc họp')).toBeInTheDocument(),
   )
-  expect(requests.at(-1)?.searchParams.get('page')).toBe('1')
-  expect(requests.at(-1)?.searchParams.get('q')).toBe(fixture.items[0].title)
+  // Kết quả trang 1 của từ khóa này đã có trong cache từ lần tìm trước, nên giao diện hiện
+  // ngay còn request tải lại đi sau: chờ request, đừng đọc request cuối tại thời điểm này.
+  await waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1')
+    expect(requests.at(-1)?.searchParams.get('q')).toBe(fixture.items[0].title)
+  })
+  expect(
+    requests.some(
+      (url) =>
+        url.searchParams.get('page') === '2' && url.searchParams.has('q'),
+    ),
+  ).toBe(false)
 })
 
 it('FE-04: debounce 300 ms gộp từ khóa và hủy lịch gửi trước', async () => {
