@@ -64,6 +64,26 @@ describe('FE-04 meeting list', () => {
     expect(await screen.findByText(fixture.items[0].title)).toBeInTheDocument()
   })
 
+  it('shows seconds for a recording shorter than a minute', async () => {
+    const [base] = fixture.items
+    server.use(
+      http.get('*/api/v1/meetings', () =>
+        HttpResponse.json({
+          ...fixture,
+          total: 2,
+          items: [
+            { ...base, id: 'short', title: 'Ghi âm ngắn', duration_sec: 58.5 },
+            { ...base, id: 'long', title: 'Ghi âm dài', duration_sec: 125 },
+          ],
+        }),
+      ),
+    )
+    renderPage()
+    await screen.findByText('Ghi âm ngắn')
+    expect(screen.getByText('59 giây')).toBeInTheDocument()
+    expect(screen.getByText('2 phút')).toBeInTheDocument()
+  })
+
   it('shows the detected speaker count, falling back to the hint', async () => {
     const [base] = fixture.items
     server.use(

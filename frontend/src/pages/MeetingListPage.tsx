@@ -196,7 +196,9 @@ export function MeetingListPage() {
                 <span className="meeting-duration mono">
                   {m.duration_sec == null
                     ? '—'
-                    : `${Math.floor(m.duration_sec / 60)} phút`}
+                    : m.duration_sec < 60
+                      ? `${Math.round(m.duration_sec)} giây`
+                      : `${Math.floor(m.duration_sec / 60)} phút`}
                 </span>
                 {/* Số người nói phát hiện được khi transcript đã xong; trước đó là số dự kiến. */}
                 <span
