@@ -235,8 +235,18 @@ it('FE-04: tìm cuộc họp thứ 11 qua API, đổi từ trang 2 về trang 1 
   await waitFor(() =>
     expect(screen.getByText('Hiển thị 1 trên 1 cuộc họp')).toBeInTheDocument(),
   )
-  expect(requests.at(-1)?.searchParams.get('page')).toBe('1')
-  expect(requests.at(-1)?.searchParams.get('q')).toBe(fixture.items[0].title)
+  // Kết quả trang 1 của từ khóa này đã có trong cache từ lần tìm trước, nên giao diện hiện
+  // ngay còn request tải lại đi sau: chờ request, đừng đọc request cuối tại thời điểm này.
+  await waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1')
+    expect(requests.at(-1)?.searchParams.get('q')).toBe(fixture.items[0].title)
+  })
+  expect(
+    requests.some(
+      (url) =>
+        url.searchParams.get('page') === '2' && url.searchParams.has('q'),
+    ),
+  ).toBe(false)
 })
 
 it('FE-04: debounce 300 ms gộp từ khóa và hủy lịch gửi trước', async () => {
