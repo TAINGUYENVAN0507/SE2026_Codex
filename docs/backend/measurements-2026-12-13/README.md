@@ -26,3 +26,18 @@ Khoảng p95 server đều (1,0 đến 1,5] giây. Không thể trừ hai phân 
 Hai cặp chênh 0,0573 và 0,3889 giây phía client. Ở host 2 p95 gộp
 1,3553 giây vẫn đạt. Máy cùng chạy pytest và các stack thử khác,
 nên các chênh lệch chỉ có giá trị thăm dò.
+
+
+## Tìm kiếm sau upload
+
+Chạy python -m scripts.release_lab cold247 plain247. Mỗi lượt dùng 247
+client trên host, 4 process sinh tải, 5 poll mỗi client. So lượt đầu trên
+hai volume mới. Lấy các mẫu docker stats có timestamp trong cửa sổ upload,
+100% tương ứng một CPU. Kết nối đếm từ pg_stat_activity cách khoảng 50 ms,
+loại kết nối quan sát nhưng trừ nó khi tính số còn trống trong 100 slot.
+Đây là cực trị quan sát được. Không suy ra quan hệ nhân quả từ một cặp.
+
+| Lượt | p95 POST (s) | GET tìm kiếm | Sai | Lỗi | POST 503 | CPU API (%) | Kết nối tối đa | Còn trống |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| cold247 | 5.142 | 988 | 0 | 0 | 0 | 1377.42, 1356.93 | 82 | 17 |
+| plain247 | 6.1495 | 0 | 0 | 0 | 0 | 1312.72, 1136.44 | 76 | 23 |
