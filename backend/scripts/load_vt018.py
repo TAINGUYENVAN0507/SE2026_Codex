@@ -376,6 +376,14 @@ def hist_summary(buckets, total: float, count: float) -> dict:
 
 
 def server_view(before: dict, after: dict) -> dict:
+    names = ("http_request_duration_seconds", "api_admission_wait_seconds")
+    if any(
+        key[0].startswith(names)
+        and key[0].endswith(("_sum", "_bucket", "_count"))
+        and after.get(key, 0) < value
+        for key, value in before.items()
+    ):
+        return {"skipped": "Counter giảm hoặc biến mất giữa hai lần đọc"}
     for snapshot in (before, after):
         if any(
             name == "http_request_duration_seconds_count"
@@ -910,7 +918,10 @@ def measure_requests(
             [p.join() for p in procs]
         wall = time.perf_counter() - snaps.get("t0", time.perf_counter())
         if "before" in snaps:
-            snaps["after"] = scrape(base)
+            try:
+                snaps["after"] = scrape(base)
+            except httpx.HTTPError as exc:
+                snaps["error"] = type(exc).__name__
 
         max_connections = (
             subprocess.run(

@@ -453,3 +453,12 @@ def test_stopped_client_cannot_pass():
     assert samples["poll"] == dict(expected=4, received=1, errors=1, missing=3)
     assert samples["create"]["missing"] == 1
     assert h.release_verdict({"samples": samples, "verdict": "PASS"}) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("after", [0, 2, None])
+def test_server_restart_invalidates_only_server(after):
+    h = load_harness()
+    key = ("api_admission_wait_seconds_bucket", (("le", "1.0"),))
+    view = h.server_view({key: 3}, {} if after is None else {key: after})
+    assert "skipped" in view
+    assert h.release_verdict({"server": view, "verdict": "PASS"}) == "PASS"
