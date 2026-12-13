@@ -15,3 +15,12 @@ def test_profile_same_audio(tmp_path):
     assert [r["real"] for r in rows] == [False, True]
     assert rows[0]["bytes"] == rows[1]["bytes"] == 96044
     assert all(r[k] > 0 for r in rows for k in ("hash_ms", "storage_ms", "probe_ms", "commit_ms"))
+
+
+def test_resource_gaps_and_restarts(monkeypatch):
+    from scripts import compose_samples as samples
+
+    monkeypatch.setattr(samples, "resources", lambda _: {"api": dict(instance="a", restarts=2)})
+    row = samples.sample("test", {"api": dict(instance="a", restarts=1)})
+    assert row["missing"] == ["db", "worker"]
+    assert row["restarted"] == ["api"]
