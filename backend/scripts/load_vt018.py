@@ -25,7 +25,7 @@ phải ghim riêng (taskset). summary.json ghi số CPU mà máy sinh tải th�
 --search K: sau upload, mỗi client gửi K lượt GET /api/v1/meetings?q=..., xoay vòng ba từ khóa
 wildcard (%, _, 100%) và tiêu đề của chính client. Tiêu đề lượt đo là "Tải i" nên ba wildcard phải
 ra total 0 và tiêu đề phải ra ít nhất 1; sai thì tính lỗi search_wrong (bắt lại lỗi #67 dưới tải).
-Histogram phía server chỉ có nhãn route nên GET tìm kiếm gộp vào dòng upload phía server.
+Histogram phía server tách phương thức HTTP và mẫu đường dẫn.
 
 --storage temp (mặc định từ 11-23): API và worker ghi vào thư mục trống của lượt đo qua STORAGE_DIR
 (app đọc biến này từ #70), không chạm backend/appdata. --storage real dùng backend/appdata như các
@@ -312,7 +312,11 @@ def frac_le(values: list[float], limit: float) -> float | None:
     return round(sum(v <= limit for v in values) / len(values), 4) if values else None
 
 
-SERVER_ROUTES = {"create": "/api/v1/meetings", "poll": "/api/v1/jobs/{job_id}"}
+SERVER_ROUTES = {
+    "search": "/api/v1/meetings",
+    "create": "/api/v1/meetings",
+    "poll": "/api/v1/jobs/{job_id}",
+}
 THRESHOLDS = (1.5, 2.0)
 
 
@@ -373,7 +377,15 @@ def hist_summary(buckets, total: float, count: float) -> dict:
 
 def server_view(before: dict, after: dict) -> dict:
     view = {
-        kind: hist_summary(*hist_delta(before, after, "http_request_duration_seconds", route=r))
+        kind: hist_summary(
+            *hist_delta(
+                before,
+                after,
+                "http_request_duration_seconds",
+                method="POST" if kind == "create" else "GET",
+                route=r,
+            )
+        )
         for kind, r in SERVER_ROUTES.items()
     }
     view["admission_wait"] = hist_summary(*hist_delta(before, after, "api_admission_wait_seconds"))
@@ -979,9 +991,7 @@ def measure_requests(
     }
     if "skipped" not in summary["server"]:
         # Server đếm đủ request của mọi process thì hai số này bằng nhau (BE-19, #48).
-        sent = {k: sum(1 for kk, _, _ in rows if kk == k) for k in ("create", "poll")}
-        # Histogram chỉ có nhãn route: GET tìm kiếm cùng route /api/v1/meetings với upload.
-        sent["create"] += sum(1 for kk, _, _ in rows if kk == "search")
+        sent = {k: sum(1 for kk, _, _ in rows if kk == k) for k in SERVER_ROUTES}
         summary["server_count_vs_client"] = {
             k: {"server": summary["server"][k].get("n", 0), "client": sent[k]} for k in sent
         }
@@ -1068,6 +1078,7 @@ def measure_requests(
                 "| Loại | n | trung bình (s) | p50 trong khoảng (s) | p95 trong khoảng (s) | tỷ lệ ≤ 1,5 s | tỷ lệ ≤ 2,0 s |",
                 "|---|---|---|---|---|---|---|",
                 srv_row("upload, tổng thời gian ở app", srv["create"]),
+                srv_row("tìm kiếm, tổng thời gian ở app", srv["search"]),
                 srv_row("poll, tổng thời gian ở app", srv["poll"]),
                 srv_row("chờ admission (mọi request, không tách route)", srv["admission_wait"]),
                 "",
@@ -1127,7 +1138,7 @@ Máy sinh tải dùng trung bình {summary["client_cpu"]["cpus_busy"]} CPU trong
 
 {server_cpu_md}
 
-Tìm kiếm: {args.search} lượt mỗi client sau upload (wildcard `%`, `_`, `100%` và tiêu đề của client); kết quả sai: **{summary["search"]["wrong_results"]}**. Khi có tìm kiếm, dòng upload phía server gộp cả GET `/api/v1/meetings` (histogram chỉ có nhãn route). Dòng "tất cả" chỉ gộp upload và poll.
+Tìm kiếm: {args.search} lượt mỗi client sau upload (wildcard `%`, `_`, `100%` và tiêu đề của client); kết quả sai: **{summary["search"]["wrong_results"]}**. Dòng "tất cả" chỉ gộp upload và poll.
 
 {local_md}
 

@@ -205,5 +205,7 @@ def test_latency_targets_are_bucket_bounds():
     with TestClient(create_app()) as c:
         c.get("/api/v1/config")
     for le in ("1.5", "2.0"):
-        assert bucket("http_request_duration_seconds_bucket", le, route="/api/v1/config")
+        assert bucket(
+            "http_request_duration_seconds_bucket", le, method="GET", route="/api/v1/config"
+        )
         assert bucket("api_admission_wait_seconds_bucket", le) is not None
