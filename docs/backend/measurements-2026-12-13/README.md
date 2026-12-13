@@ -105,3 +105,12 @@ Trung vị mili giây cho một upload tuần tự trên host.
 Probe thật chiếm nhiều thời gian hơn commit trong phép đo tuần tự.
 Mẫu này không giải thích được mức chờ admission ở 247 client. Dùng phương án
 đối chứng 079 của lịch, giữ nguyên kiểm tra audio và cấu hình sản phẩm.
+
+
+## Sau quá tải
+
+Hàm recovery đặt inflight 10, hàng đợi chờ tối đa 1 giây.
+247 client có 166 upload nhận 503. Trở về 40 client
+trên cùng stack, p95 0.9133 giây và không có lỗi.
+Endpoint ready thành công. Có 82 lần lấy kết nối trong cửa sổ sau.
+Worker hoàn thành thêm 1 job trong 5 giây.

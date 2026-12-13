@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-from scripts.release_lab import BASE, load, measure, stack
+from scripts.release_lab import BASE, cmd, load, measure, stack
 from scripts.smoke_compose import make_wav_bytes
 
 
@@ -77,4 +77,41 @@ def polling():
             "errors": sum(s != 200 for s, _, _ in rows),
             "upload": summary["create"],
             "upload_errors": summary["errors"],
+        }
+
+
+def recovery():
+    with stack(limit=10, timeout=1) as project:
+        burst = measure(project, "overload", 247, 0, False, 0)
+        normal = measure(project, "recovery", 40, 0, False, 0)
+        if not burst["error_kinds"].get("create:503") or normal["errors"]:
+            raise RuntimeError((burst["error_kinds"], normal["error_kinds"]))
+        httpx.get(BASE + "/ready").raise_for_status()
+
+        def completed():
+            return int(
+                cmd(
+                    "docker",
+                    "exec",
+                    project + "db",
+                    "psql",
+                    "-U",
+                    "postgres",
+                    "-d",
+                    "meeting_assistant",
+                    "-Atc",
+                    "select count(*) from jobs where status='succeeded'",
+                )
+            )
+
+        before = completed()
+        time.sleep(5)
+        after = completed()
+        if before >= after or not normal["pressure"]["pool_acquire"]["n"]:
+            raise RuntimeError("Chưa xác nhận worker và pool phục hồi")
+        return {
+            "rejected": burst["error_kinds"],
+            "recovered": normal["create"],
+            "completed_delta": after - before,
+            "pool": normal["pressure"]["pool_acquire"],
         }
