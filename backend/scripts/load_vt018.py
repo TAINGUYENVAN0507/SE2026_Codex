@@ -511,7 +511,11 @@ def client_run(
         job_id = r.json()["job"]["id"]
         for term in search_terms(i, searches):
             t0 = time.perf_counter()
-            r = c.get("/api/v1/meetings", params={"q": term})
+            try:
+                r = c.get("/api/v1/meetings", params={"q": term})
+            except httpx.HTTPError as exc:
+                errors.append(("search", type(exc).__name__))
+                continue
             rows.append(("search", r.status_code, time.perf_counter() - t0))
             if r.status_code != 200:
                 errors.append(("search", r.status_code))
@@ -520,7 +524,11 @@ def client_run(
         for _ in range(polls):
             time.sleep(interval)
             t0 = time.perf_counter()
-            r = c.get(f"/api/v1/jobs/{job_id}")
+            try:
+                r = c.get(f"/api/v1/jobs/{job_id}")
+            except httpx.HTTPError as exc:
+                errors.append(("poll", type(exc).__name__))
+                continue
             rows.append(("poll", r.status_code, time.perf_counter() - t0))
             if r.status_code != 200:
                 errors.append(("poll", r.status_code))
@@ -615,7 +623,21 @@ def child_main(
     )
 
 
+def sample_counts(rows, errors, clients, polls, searches):
+    result = {}
+    for kind, factor in (("create", 1), ("poll", polls), ("search", searches)):
+        expected = clients * factor
+        received = sum(k == kind for k, _, _ in rows)
+        failed = sum(k == kind or (kind == "search" and k == "search_wrong") for k, _ in errors)
+        result[kind] = dict(
+            expected=expected, received=received, errors=failed, missing=max(0, expected - received)
+        )
+    return result
+
+
 def release_verdict(summary: dict) -> str:
+    if any(v["received"] != v["expected"] for v in summary.get("samples", {}).values()):
+        return "INCOMPLETE"
     if summary.get("errors") or summary.get("search", {}).get("wrong_results"):
         return "FAIL"
     return summary.get("verdict_upload", summary["verdict"])
@@ -950,6 +972,7 @@ def measure_requests(
         statuses[m.get("status", "?")] = statuses.get(m.get("status", "?"), 0) + 1
     summary = {
         "clients": args.clients,
+        "samples": sample_counts(rows, errors, args.clients, args.polls, args.search),
         "threshold_p95_s": args.threshold,
         "create": stats(by["create"]),
         "poll": stats(by["poll"]),
@@ -1152,6 +1175,8 @@ def measure_requests(
 | poll trạng thái job | {summary["poll"]["n"]} | {summary["poll"]["p50_s"]} | {summary["poll"]["p95_s"]} | {summary["poll"]["max_s"]} |
 | tìm kiếm `?q=` | {summary["search"]["n"]} | {summary["search"]["p50_s"]} | {summary["search"]["p95_s"]} | {summary["search"]["max_s"]} |
 | **tất cả** | {summary["all_requests"]["n"]} | {summary["all_requests"]["p50_s"]} | **{summary["all_requests"]["p95_s"]}** | {summary["all_requests"]["max_s"]} |
+
+Mẫu từng luồng (dự kiến, đã nhận, lỗi, thiếu) {summary["samples"]}
 
 Mục tiêu p95 ≤ {args.threshold} s: upload **{summary["verdict_upload"]}** (p95 upload {summary["create"]["p95_s"]} s); mọi request gộp upload và poll **{summary["verdict"]}** (tham khảo). Nghiệm thu **{summary["release_verdict"]}**. Lỗi: {summary["errors"]} {summary["error_kinds"] or ""}. Từ lúc thả client tới khi xong: {summary["burst_wall_clock_s"]} s. Process sinh tải: {args.client_procs}.
 Trạng thái meeting khi kết thúc: {statuses}.

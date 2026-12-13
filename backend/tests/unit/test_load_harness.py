@@ -444,3 +444,12 @@ def test_release_requires_upload_and_no_errors():
     assert decide({"verdict": "PASS"}) == "PASS"
     assert decide({"verdict": "PASS", "verdict_upload": "FAIL"}) == "FAIL"
     assert decide({"verdict": "PASS", "errors": 1}) == "FAIL"
+
+
+def test_stopped_client_cannot_pass():
+    h = load_harness()
+    rows = [("create", 201, 0.1), ("poll", 500, 0.1)]
+    samples = h.sample_counts(rows, [("poll", 500)], 2, 2, 0)
+    assert samples["poll"] == dict(expected=4, received=1, errors=1, missing=3)
+    assert samples["create"]["missing"] == 1
+    assert h.release_verdict({"samples": samples, "verdict": "PASS"}) == "INCOMPLETE"
