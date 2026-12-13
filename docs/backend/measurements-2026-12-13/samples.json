@@ -205,5 +205,40 @@
       5.0
     ],
     "verdict": "FAIL"
+  },
+  {
+    "run": "cap247",
+    "p95": 10.7032,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 988,
+    "http503": 0,
+    "connections": 48,
+    "remaining": 51,
+    "cpu": [
+      984.26,
+      1188.43,
+      1333.85,
+      684.6
+    ],
+    "ram": [
+      "493.2MiB",
+      "513.9MiB",
+      "427.2MiB",
+      "385.7MiB"
+    ],
+    "pool": [
+      0.1,
+      0.5
+    ],
+    "admission": [
+      5.0,
+      10.0
+    ],
+    "server": [
+      5.0,
+      10.0
+    ],
+    "verdict": "FAIL"
   }
 ]

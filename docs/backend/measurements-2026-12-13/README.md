@@ -66,3 +66,16 @@ commit cộng thời gian của các lần Session.commit trong cùng yêu cầu
 | 8000 | 48044 | 0.0461 | 2.32995 | 62.8618 | 3.39915 |
 | 16000 | 96044 | 0.08095 | 2.3555 | 69.70975 | 3.7537 |
 | 48000 | 288044 | 0.23965 | 3.272 | 92.6189 | 4.84315 |
+
+
+## Giới hạn admission
+
+Chạy python -m scripts.release_lab cold247 cap247 với tên mới.
+Lần lượt 20 và 12 request trong mỗi process. Với 4 process và dự phòng 20,
+ngân sách lý thuyết là 100 và 68. Số kết nối quan sát còn gồm worker,
+pool nhàn rỗi và truy vấn theo dõi. Xem cả [các mẫu](samples.json).
+
+| Lượt | p95 POST (s) | GET tìm kiếm | Sai | Lỗi | POST 503 | CPU API (%) | Kết nối tối đa | Còn trống |
+|---|---:|---:|---:|---:|---:|---|---:|---:|
+| cold247 | 5.142 | 988 | 0 | 0 | 0 | 1377.42, 1356.93 | 82 | 17 |
+| cap247 | 10.7032 | 988 | 0 | 0 | 0 | 984.26, 1188.43, 1333.85, 684.6 | 48 | 51 |
