@@ -1,0 +1,244 @@
+[
+  {
+    "run": "host1",
+    "p95": 1.4207,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 160,
+    "http503": 0,
+    "connections": 46,
+    "remaining": 53,
+    "cpu": [
+      881.93
+    ],
+    "ram": [
+      "399.3MiB"
+    ],
+    "pool": [
+      0.025,
+      0.1
+    ],
+    "admission": [
+      0.0,
+      0.001
+    ],
+    "server": [
+      1.0,
+      1.5
+    ],
+    "verdict": "PASS"
+  },
+  {
+    "run": "net1",
+    "p95": 1.3634,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 160,
+    "http503": 0,
+    "connections": 45,
+    "remaining": 54,
+    "cpu": [
+      813.35
+    ],
+    "ram": [
+      "319.9MiB"
+    ],
+    "pool": [
+      0.025,
+      0.1
+    ],
+    "admission": [
+      0.0,
+      0.001
+    ],
+    "server": [
+      1.0,
+      1.5
+    ],
+    "verdict": "PASS"
+  },
+  {
+    "run": "host2",
+    "p95": 1.5395,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 160,
+    "http503": 0,
+    "connections": 42,
+    "remaining": 57,
+    "cpu": [],
+    "ram": [],
+    "pool": [
+      0.025,
+      0.1
+    ],
+    "admission": [
+      0.0,
+      0.001
+    ],
+    "server": [
+      1.0,
+      1.5
+    ],
+    "verdict": "FAIL"
+  },
+  {
+    "run": "net2",
+    "p95": 1.1506,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 160,
+    "http503": 0,
+    "connections": 42,
+    "remaining": 57,
+    "cpu": [
+      751.33
+    ],
+    "ram": [
+      "418.4MiB"
+    ],
+    "pool": [
+      0.025,
+      0.1
+    ],
+    "admission": [
+      0.0,
+      0.001
+    ],
+    "server": [
+      1.0,
+      1.5
+    ],
+    "verdict": "PASS"
+  },
+  {
+    "run": "cold247",
+    "p95": 5.142,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 988,
+    "http503": 0,
+    "connections": 82,
+    "remaining": 17,
+    "cpu": [
+      1377.42,
+      1356.93
+    ],
+    "ram": [
+      "570.6MiB",
+      "575.4MiB"
+    ],
+    "pool": [
+      0.1,
+      0.5
+    ],
+    "admission": [
+      2.5,
+      3.0
+    ],
+    "server": [
+      3.0,
+      5.0
+    ],
+    "verdict": "FAIL"
+  },
+  {
+    "run": "plain247",
+    "p95": 6.1495,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 0,
+    "http503": 0,
+    "connections": 76,
+    "remaining": 23,
+    "cpu": [
+      1312.72,
+      1136.44
+    ],
+    "ram": [
+      "538.1MiB",
+      "446MiB"
+    ],
+    "pool": [
+      0.1,
+      0.5
+    ],
+    "admission": [
+      3.0,
+      5.0
+    ],
+    "server": [
+      5.0,
+      10.0
+    ],
+    "verdict": "FAIL"
+  },
+  {
+    "run": "cold247warm",
+    "p95": 5.4009,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 988,
+    "http503": 0,
+    "connections": 81,
+    "remaining": 18,
+    "cpu": [
+      800.76,
+      1186.6,
+      1115.52
+    ],
+    "ram": [
+      "606.5MiB",
+      "649.8MiB",
+      "427.3MiB"
+    ],
+    "pool": [
+      0.025,
+      0.1
+    ],
+    "admission": [
+      3.0,
+      5.0
+    ],
+    "server": [
+      3.0,
+      5.0
+    ],
+    "verdict": "FAIL"
+  },
+  {
+    "run": "cap247",
+    "p95": 10.7032,
+    "errors": 0,
+    "wrong": 0,
+    "searches": 988,
+    "http503": 0,
+    "connections": 48,
+    "remaining": 51,
+    "cpu": [
+      984.26,
+      1188.43,
+      1333.85,
+      684.6
+    ],
+    "ram": [
+      "493.2MiB",
+      "513.9MiB",
+      "427.2MiB",
+      "385.7MiB"
+    ],
+    "pool": [
+      0.1,
+      0.5
+    ],
+    "admission": [
+      5.0,
+      10.0
+    ],
+    "server": [
+      5.0,
+      10.0
+    ],
+    "verdict": "FAIL"
+  }
+]

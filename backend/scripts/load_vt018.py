@@ -25,7 +25,7 @@ phải ghim riêng (taskset). summary.json ghi số CPU mà máy sinh tải th�
 --search K: sau upload, mỗi client gửi K lượt GET /api/v1/meetings?q=..., xoay vòng ba từ khóa
 wildcard (%, _, 100%) và tiêu đề của chính client. Tiêu đề lượt đo là "Tải i" nên ba wildcard phải
 ra total 0 và tiêu đề phải ra ít nhất 1; sai thì tính lỗi search_wrong (bắt lại lỗi #67 dưới tải).
-Histogram phía server chỉ có nhãn route nên GET tìm kiếm gộp vào dòng upload phía server.
+Histogram phía server tách phương thức HTTP và mẫu đường dẫn.
 
 --storage temp (mặc định từ 11-23): API và worker ghi vào thư mục trống của lượt đo qua STORAGE_DIR
 (app đọc biến này từ #70), không chạm backend/appdata. --storage real dùng backend/appdata như các
@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import multiprocessing as mp
 import os
 import platform
@@ -282,11 +283,11 @@ def make_wav(path: Path, seconds: int = 3) -> None:
 
 def pct(values: list[float], q: float) -> float:
     s = sorted(values)
-    return s[min(len(s) - 1, max(0, int(round(q * len(s) + 0.5)) - 1))] if s else float("nan")
+    return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))] if s else float("nan")
 
 
 def verdicts(rows, errors, threshold: float) -> dict:
-    """Kết luận theo p95. `all` gộp upload và poll (khóa `verdict` từ trước, quyết định exit code);
+    """Kết luận theo p95. `all` gộp upload và poll (khóa `verdict` từ trước, để đối chiếu);
     `upload` chỉ tính `POST /meetings`, là số các README dùng để kết luận. Ở 247 client, poll nhanh
     chiếm 5/6 số request, nên `all` có thể PASS khi p95 upload trên mốc (11-16, lượt p1-2)."""
 
@@ -297,6 +298,13 @@ def verdicts(rows, errors, threshold: float) -> dict:
     # Lỗi kết nối không có dòng trong `rows`, chỉ có trong `errors`; đăng nhập lỗi thì lượt bị hủy.
     upload_failed = any(k in ("create", "login") for k, _ in errors)
     return {"all": one(("create", "poll"), bool(errors)), "upload": one(("create",), upload_failed)}
+
+
+def operation_samples(rows):
+    return {
+        k: [d for kk, status, d in rows if kk == k and status == expected]
+        for k, expected in (("create", 201), ("poll", 200), ("search", 200))
+    }
 
 
 def stats(values: list[float]) -> dict:
@@ -312,7 +320,11 @@ def frac_le(values: list[float], limit: float) -> float | None:
     return round(sum(v <= limit for v in values) / len(values), 4) if values else None
 
 
-SERVER_ROUTES = {"create": "/api/v1/meetings", "poll": "/api/v1/jobs/{job_id}"}
+SERVER_ROUTES = {
+    "search": "/api/v1/meetings",
+    "create": "/api/v1/meetings",
+    "poll": "/api/v1/jobs/{job_id}",
+}
 THRESHOLDS = (1.5, 2.0)
 
 
@@ -372,10 +384,39 @@ def hist_summary(buckets, total: float, count: float) -> dict:
 
 
 def server_view(before: dict, after: dict) -> dict:
+    names = (
+        "http_request_duration_seconds",
+        "api_admission_wait_seconds",
+        "db_pool_acquire_seconds",
+    )
+    if any(
+        key[0].startswith(names)
+        and key[0].endswith(("_sum", "_bucket", "_count"))
+        and after.get(key, 0) < value
+        for key, value in before.items()
+    ):
+        return {"skipped": "Counter giảm hoặc biến mất giữa hai lần đọc"}
+    for snapshot in (before, after):
+        if any(
+            name == "http_request_duration_seconds_count"
+            and dict(labels).get("route") in SERVER_ROUTES.values()
+            and "method" not in dict(labels)
+            for name, labels in snapshot
+        ):
+            return {"skipped": "Histogram cũ gộp GET và POST theo route"}
     view = {
-        kind: hist_summary(*hist_delta(before, after, "http_request_duration_seconds", route=r))
+        kind: hist_summary(
+            *hist_delta(
+                before,
+                after,
+                "http_request_duration_seconds",
+                method="POST" if kind == "create" else "GET",
+                route=r,
+            )
+        )
         for kind, r in SERVER_ROUTES.items()
     }
+    view["pool_acquire"] = hist_summary(*hist_delta(before, after, "db_pool_acquire_seconds"))
     view["admission_wait"] = hist_summary(*hist_delta(before, after, "api_admission_wait_seconds"))
     return view
 
@@ -491,7 +532,11 @@ def client_run(
         job_id = r.json()["job"]["id"]
         for term in search_terms(i, searches):
             t0 = time.perf_counter()
-            r = c.get("/api/v1/meetings", params={"q": term})
+            try:
+                r = c.get("/api/v1/meetings", params={"q": term})
+            except httpx.HTTPError as exc:
+                errors.append(("search", type(exc).__name__))
+                continue
             rows.append(("search", r.status_code, time.perf_counter() - t0))
             if r.status_code != 200:
                 errors.append(("search", r.status_code))
@@ -500,7 +545,11 @@ def client_run(
         for _ in range(polls):
             time.sleep(interval)
             t0 = time.perf_counter()
-            r = c.get(f"/api/v1/jobs/{job_id}")
+            try:
+                r = c.get(f"/api/v1/jobs/{job_id}")
+            except httpx.HTTPError as exc:
+                errors.append(("poll", type(exc).__name__))
+                continue
             rows.append(("poll", r.status_code, time.perf_counter() - t0))
             if r.status_code != 200:
                 errors.append(("poll", r.status_code))
@@ -595,6 +644,30 @@ def child_main(
     )
 
 
+def sample_counts(rows, errors, clients, polls, searches):
+    result = {}
+    for kind, factor in (("create", 1), ("poll", polls), ("search", searches)):
+        expected = clients * factor
+        received = sum(k == kind for k, _, _ in rows)
+        failed = sum(k == kind or (kind == "search" and k == "search_wrong") for k, _ in errors)
+        result[kind] = dict(
+            expected=expected, received=received, errors=failed, missing=max(0, expected - received)
+        )
+    return result
+
+
+def release_verdict(summary: dict) -> str:
+    if any(v["received"] != v["expected"] for v in summary.get("samples", {}).values()):
+        return "INCOMPLETE"
+    if summary.get("errors") or summary.get("search", {}).get("wrong_results"):
+        return "FAIL"
+    return summary.get("verdict_upload", summary["verdict"])
+
+
+def workload_threshold(clients: int) -> float:
+    return 2.0 if clients == 247 else 1.5
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     target = ap.add_mutually_exclusive_group(required=True)
@@ -609,7 +682,7 @@ def main() -> int:
         default=0,
         help="số lượt GET /meetings?q=... mỗi client gửi sau upload (wildcard và tiêu đề)",
     )
-    ap.add_argument("--threshold", type=float, default=1.5, help="p95 mục tiêu (giây)")
+    ap.add_argument("--threshold", type=float, help="p95 mục tiêu (giây)")
     ap.add_argument("--port", type=int, default=18000)
     ap.add_argument(
         "--app", default="app.main:app", help="ASGI app (để thử biến thể khi chẩn đoán)"
@@ -636,6 +709,8 @@ def main() -> int:
     )
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    if args.threshold is None:
+        args.threshold = workload_threshold(args.clients)
     if args.base_url:
         url = httpx.URL(args.base_url)
         if (
@@ -781,10 +856,17 @@ def measure_requests(
                     "api": cpu_snapshot(api.pid),
                     "worker": cpu_snapshot(worker.pid),
                 }
+            snaps["start_epoch"] = time.time()
             snaps["t0"] = time.perf_counter()
 
         def after_uploads() -> None:
             # Upload cuối của mọi process sinh tải đã xong; pha poll sau đó phần lớn là ngủ.
+            snaps["end_epoch"] = time.time()
+            if "before" in snaps:
+                try:
+                    snaps["pressure"] = server_view(snaps["before"], scrape(base))
+                except httpx.HTTPError as exc:
+                    snaps["pressure"] = {"skipped": type(exc).__name__}
             snaps["t_uploads"] = time.perf_counter()
             if HAS_PROC and api is not None:
                 snaps["cpu_after"] = {
@@ -856,7 +938,10 @@ def measure_requests(
             [p.join() for p in procs]
         wall = time.perf_counter() - snaps.get("t0", time.perf_counter())
         if "before" in snaps:
-            snaps["after"] = scrape(base)
+            try:
+                snaps["after"] = scrape(base)
+            except httpx.HTTPError as exc:
+                snaps["error"] = type(exc).__name__
 
         max_connections = (
             subprocess.run(
@@ -908,16 +993,20 @@ def measure_requests(
     with (out / "raw.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["kind", "status", "latency_s"])
-        w.writerows((k, s, f"{d:.4f}") for k, s, d in rows)
+        w.writerows((k, s, repr(d)) for k, s, d in rows)
 
-    by = {k: [d for kk, s, d in rows if kk == k and s < 400] for k in ("create", "poll", "search")}
+    by = operation_samples(rows)
     allv = by["create"] + by["poll"]
     items = listing.get("items", []) if isinstance(listing, dict) else []
     statuses: dict[str, int] = {}
     for m in items:
         statuses[m.get("status", "?")] = statuses.get(m.get("status", "?"), 0) + 1
     summary = {
+        "run_id": out.name,
+        "upload_window": [snaps.get("start_epoch"), snaps.get("end_epoch")],
+        "pressure": snaps.get("pressure"),
         "clients": args.clients,
+        "samples": sample_counts(rows, errors, args.clients, args.polls, args.search),
         "threshold_p95_s": args.threshold,
         "create": stats(by["create"]),
         "poll": stats(by["poll"]),
@@ -979,12 +1068,11 @@ def measure_requests(
     }
     if "skipped" not in summary["server"]:
         # Server đếm đủ request của mọi process thì hai số này bằng nhau (BE-19, #48).
-        sent = {k: sum(1 for kk, _, _ in rows if kk == k) for k in ("create", "poll")}
-        # Histogram chỉ có nhãn route: GET tìm kiếm cùng route /api/v1/meetings với upload.
-        sent["create"] += sum(1 for kk, _, _ in rows if kk == "search")
+        sent = {k: sum(1 for kk, _, _ in rows if kk == k) for k in SERVER_ROUTES}
         summary["server_count_vs_client"] = {
             k: {"server": summary["server"][k].get("n", 0), "client": sent[k]} for k in sent
         }
+    summary["release_verdict"] = release_verdict(summary)
     (out / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -1003,7 +1091,9 @@ def measure_requests(
                     cwd=BACKEND,
                     capture_output=True,
                     text=True,
-                ).stdout.strip(),
+                ).stdout.strip()
+                if shutil.which("git")
+                else None,
                 "psycopg": subprocess.run(
                     ["uv", "run", "python", "-c", "import psycopg,sys;print(psycopg.__version__)"],
                     cwd=BACKEND,
@@ -1068,6 +1158,7 @@ def measure_requests(
                 "| Loại | n | trung bình (s) | p50 trong khoảng (s) | p95 trong khoảng (s) | tỷ lệ ≤ 1,5 s | tỷ lệ ≤ 2,0 s |",
                 "|---|---|---|---|---|---|---|",
                 srv_row("upload, tổng thời gian ở app", srv["create"]),
+                srv_row("tìm kiếm, tổng thời gian ở app", srv["search"]),
                 srv_row("poll, tổng thời gian ở app", srv["poll"]),
                 srv_row("chờ admission (mọi request, không tách route)", srv["admission_wait"]),
                 "",
@@ -1121,13 +1212,15 @@ def measure_requests(
 | tìm kiếm `?q=` | {summary["search"]["n"]} | {summary["search"]["p50_s"]} | {summary["search"]["p95_s"]} | {summary["search"]["max_s"]} |
 | **tất cả** | {summary["all_requests"]["n"]} | {summary["all_requests"]["p50_s"]} | **{summary["all_requests"]["p95_s"]}** | {summary["all_requests"]["max_s"]} |
 
-Mục tiêu p95 ≤ {args.threshold} s: upload **{summary["verdict_upload"]}** (p95 upload {summary["create"]["p95_s"]} s); mọi request gộp upload và poll **{summary["verdict"]}** (exit code theo số này). Lỗi: {summary["errors"]} {summary["error_kinds"] or ""}. Từ lúc thả client tới khi xong: {summary["burst_wall_clock_s"]} s. Process sinh tải: {args.client_procs}.
+Mẫu từng luồng (dự kiến, đã nhận, lỗi, thiếu) {summary["samples"]}
+
+Mục tiêu p95 ≤ {args.threshold} s: upload **{summary["verdict_upload"]}** (p95 upload {summary["create"]["p95_s"]} s); mọi request gộp upload và poll **{summary["verdict"]}** (tham khảo). Nghiệm thu **{summary["release_verdict"]}**. Lỗi: {summary["errors"]} {summary["error_kinds"] or ""}. Từ lúc thả client tới khi xong: {summary["burst_wall_clock_s"]} s. Process sinh tải: {args.client_procs}.
 Trạng thái meeting khi kết thúc: {statuses}.
 Máy sinh tải dùng trung bình {summary["client_cpu"]["cpus_busy"]} CPU trong pha upload (được dùng {summary["client_cpu"]["cpus_allowed"]}). Ghim CPU: server {args.server_cpus or "không"}, client {args.client_cpus or "không"}.
 
 {server_cpu_md}
 
-Tìm kiếm: {args.search} lượt mỗi client sau upload (wildcard `%`, `_`, `100%` và tiêu đề của client); kết quả sai: **{summary["search"]["wrong_results"]}**. Khi có tìm kiếm, dòng upload phía server gộp cả GET `/api/v1/meetings` (histogram chỉ có nhãn route). Dòng "tất cả" chỉ gộp upload và poll.
+Tìm kiếm: {args.search} lượt mỗi client sau upload (wildcard `%`, `_`, `100%` và tiêu đề của client); kết quả sai: **{summary["search"]["wrong_results"]}**. Dòng "tất cả" chỉ gộp upload và poll.
 
 {local_md}
 
@@ -1147,7 +1240,7 @@ Kết nối nằm rảnh từ lúc đăng nhập tới lúc upload: p50 {summary
 """
     (out / "summary.md").write_text(md, encoding="utf-8")
     print(md)
-    return 0 if summary["verdict"] == "PASS" else 1
+    return 0 if summary["release_verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":

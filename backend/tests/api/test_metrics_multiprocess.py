@@ -381,3 +381,64 @@ async def test_fastapi_lifespan_calls_mark_process_dead(
         assert len(called_with) == 0
 
     assert called_with == [os.getpid()]
+
+
+def _record_methods(count):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.core.metrics import PrometheusMetricsMiddleware
+
+    api = FastAPI()
+    api.add_middleware(PrometheusMetricsMiddleware)
+
+    @api.api_route("/items/{item}", methods=["GET", "POST"])
+    async def item(item: str):
+        return {}
+
+    with TestClient(api) as client:
+        for i in range(count):
+            assert client.post(f"/items/{i}").is_success
+            assert client.get(f"/items/{i}").is_success
+            assert client.get(f"/items/{i}?q=test").is_success
+
+
+def _method_run(directory, count):
+    from prometheus_client import CollectorRegistry, multiprocess
+
+    ctx = mp.get_context("spawn")
+    processes = [ctx.Process(target=_record_methods, args=(n,)) for n in (1, count)]
+    for p in processes:
+        p.start()
+    for p in processes:
+        p.join(30)
+        assert p.exitcode == 0
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry, path=str(directory))
+    for method, n in (("POST", count + 1), ("GET", 2 * (count + 1))):
+        labels = {"method": method, "route": "/items/{item}"}
+        name = "http_request_duration_seconds"
+        assert registry.get_sample_value(name + "_count", labels) == n
+        assert registry.get_sample_value(name + "_bucket", dict(labels, le="+Inf")) == n
+        assert registry.get_sample_value(name + "_sum", labels) > 0
+    return registry
+
+
+def test_method_histograms(tmp_path, monkeypatch):
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    _method_run(tmp_path, 2)
+
+
+def test_new_run_isolates_worker_and_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    ctx = mp.get_context("spawn")
+    for n in (2, 1):
+        clean_multiproc_dir(tmp_path)
+        worker = ctx.Process(target=_worker_record_stage_duration, args=(str(tmp_path), "asr", n))
+        worker.start()
+        worker.join(20)
+        assert worker.exitcode == 0
+        registry = _method_run(tmp_path, n)
+        assert (
+            registry.get_sample_value("pipeline_stage_duration_seconds_sum", {"stage": "asr"}) == n
+        )

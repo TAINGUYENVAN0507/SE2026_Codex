@@ -68,7 +68,7 @@ LATENCY_BUCKETS = (
 HTTP_REQUEST_DURATION_SECONDS = Histogram(
     "http_request_duration_seconds",
     "Thời gian xử lý HTTP request tính bằng giây (gồm cả thời gian chờ admission)",
-    ["route"],
+    ["method", "route"],
     buckets=LATENCY_BUCKETS,
 )
 
@@ -135,7 +135,7 @@ class PrometheusMetricsMiddleware(BaseHTTPMiddleware):
         status_code = str(response.status_code)
 
         HTTP_REQUESTS_TOTAL.labels(method=method, route=route_path, status=status_code).inc()
-        HTTP_REQUEST_DURATION_SECONDS.labels(route=route_path).observe(duration)
+        HTTP_REQUEST_DURATION_SECONDS.labels(method=method, route=route_path).observe(duration)
 
         return response
 

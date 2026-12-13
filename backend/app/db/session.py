@@ -3,10 +3,24 @@
 from collections.abc import Generator
 from functools import lru_cache
 
+from prometheus_client import Histogram
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import QueuePool
 
 from app.core.config import get_settings
+
+POOL_ACQUIRE = Histogram(
+    "db_pool_acquire_seconds",
+    "Chờ lấy kết nối, gồm tạo mới và pre-ping.",
+    buckets=(0.0001, 0.001, 0.005, 0.01, 0.025, 0.1, 0.5, 1, 2, 5, 10),
+)
+
+
+class TimedPool(QueuePool):
+    def connect(self):
+        with POOL_ACQUIRE.time():
+            return super().connect()
 
 
 @lru_cache
@@ -20,6 +34,7 @@ def _engine_for(url: str):
     return create_engine(
         url,
         pool_pre_ping=True,
+        poolclass=TimedPool,
         pool_size=settings.DB_POOL_SIZE,
         max_overflow=settings.DB_MAX_OVERFLOW,
         pool_timeout=settings.DB_POOL_TIMEOUT_SEC,

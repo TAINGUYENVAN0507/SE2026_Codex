@@ -414,3 +414,70 @@ def test_server_env_points_api_and_worker_at_the_run_storage(
     settings = Settings()
     monkeypatch.setattr("app.services.storage.local.get_settings", lambda: settings)
     assert LocalStorage().base_dir == storage.resolve()
+
+
+def test_distinct_operations_and_legacy_snapshot():
+    h = load_harness()
+    route = ("route", "/api/v1/meetings")
+    name = "http_request_duration_seconds_count"
+    data = {(name, (("method", method), route)): n for method, n in [("POST", 1), ("GET", 4)]}
+    view = h.server_view({}, data)
+    assert [view[k]["n"] for k in ("create", "search")] == [1, 4]
+    assert "gộp" in h.server_view({}, {(name, (route,)): 5})["skipped"]
+
+
+def test_compose_thresholds():
+    h = load_harness()
+    script = (SCRIPT.parents[2] / "docs/backend/measurements-2026-12-07/compose/run.ps1").read_text(
+        encoding="utf8"
+    )
+    assert "--threshold" in script
+    assert (
+        f"if ($clients -eq 247) {{ '{h.workload_threshold(247)}' }} "
+        f"else {{ '{h.workload_threshold(40)}' }}" in script
+    )
+    assert (h.workload_threshold(247), h.workload_threshold(40)) == (2.0, 1.5)
+
+
+def test_release_requires_upload_and_no_errors():
+    decide = load_harness().release_verdict
+    assert decide({"verdict": "PASS"}) == "PASS"
+    assert decide({"verdict": "PASS", "verdict_upload": "FAIL"}) == "FAIL"
+    assert decide({"verdict": "PASS", "errors": 1}) == "FAIL"
+
+
+def test_stopped_client_cannot_pass():
+    h = load_harness()
+    rows = [("create", 201, 0.1), ("poll", 500, 0.1)]
+    samples = h.sample_counts(rows, [("poll", 500)], 2, 2, 0)
+    assert samples["poll"] == dict(expected=4, received=1, errors=1, missing=3)
+    assert samples["create"]["missing"] == 1
+    assert h.release_verdict({"samples": samples, "verdict": "PASS"}) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("after", [0, 2, None])
+def test_server_restart_invalidates_only_server(after):
+    h = load_harness()
+    key = ("api_admission_wait_seconds_bucket", (("le", "1.0"),))
+    view = h.server_view({key: 3}, {} if after is None else {key: after})
+    assert "skipped" in view
+    assert h.release_verdict({"server": view, "verdict": "PASS"}) == "PASS"
+
+
+def test_percentiles_from_csv(tmp_path):
+    import csv
+
+    h = load_harness()
+    rows = [("create", 201, float(i)) for i in range(1, 21)]
+    rows += [("search", 200, d) for d in (0.1, 0.4, 0.2)] + [("poll", 500, 99)]
+    raw = tmp_path / "raw.csv"
+    with raw.open("w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    with raw.open() as f:
+        by = h.operation_samples([(k, int(s), float(d)) for k, s, d in csv.reader(f)])
+    result = {k: h.stats(v) for k, v in by.items()}
+    assert result["create"]["p95_s"] == 19
+    assert result["create"]["p50_s"] == 10.5
+    assert result["search"]["p50_s"] == 0.2
+    assert result["search"]["p95_s"] == 0.4
+    assert result["poll"]["p95_s"] is None

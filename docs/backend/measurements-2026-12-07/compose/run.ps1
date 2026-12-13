@@ -72,9 +72,10 @@ try {
 
             $outputDir = Join-Path $PSScriptRoot "$clients-$run"
             $clientProcs = if ($clients -eq 247) { 4 } else { 1 }
+            $threshold = if ($clients -eq 247) { '2.0' } else { '1.5' }
             $loadArgs = @('scripts/load_vt018.py', '--base-url', 'http://127.0.0.1:18007',
                           '--api-workers', 4, '--clients', $clients, '--client-procs', $clientProcs,
-                          '--search', 4, '--out', $outputDir)
+                          '--search', 4, '--threshold', $threshold, '--out', $outputDir)
             & $python @loadArgs | Out-Host
             # Exit 1 có thể là p95 vượt mục tiêu, vẫn giữ đủ số liệu của lượt đó.
             if (!(Test-Path -LiteralPath (Join-Path $outputDir 'summary.json'))) {
