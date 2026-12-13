@@ -38,3 +38,12 @@ def test_pool_timer():
     with engine.connect():
         assert count() == before + 1
     engine.dispose()
+
+
+def test_lab_rejects_unsafe_name_and_excess_admission():
+    from scripts.release_lab import measure, stack
+
+    with pytest.raises(ValueError):
+        measure("test", "../outside")
+    with pytest.raises(ValueError), stack(limit=21):
+        pytest.fail("Không được khởi động project")
