@@ -88,3 +88,20 @@ Hàm polling trong scripts.release_scenarios tạo một job giả lập slow,
 Trong cửa sổ 40 upload có 7 poll thành công, p95 0.3627 giây,
 0 lỗi. Upload p95 1.3203 giây, 0 lỗi.
 Không cộng các poll độc lập vào số mẫu upload.
+
+
+## Tách chi phí commit và probe
+
+Cùng thí nghiệm PostgreSQL ở trên, xen kẽ thứ tự thật và cố định trong
+10 cặp cho mỗi kích thước. Probe cố định trả đúng thời lượng và sample rate.
+Trung vị mili giây cho một upload tuần tự trên host.
+
+| Byte | Probe cố định | Commit với probe cố định | Probe thật | Commit với probe thật |
+|---:|---:|---:|---:|---:|
+| 48044 | 0.00735 | 3.48545 | 62.8618 | 3.39915 |
+| 96044 | 0.00645 | 3.9376 | 69.70975 | 3.7537 |
+| 288044 | 0.00685 | 4.6882 | 92.6189 | 4.84315 |
+
+Probe thật chiếm nhiều thời gian hơn commit trong phép đo tuần tự.
+Mẫu này không giải thích được mức chờ admission ở 247 client. Dùng phương án
+đối chứng 079 của lịch, giữ nguyên kiểm tra audio và cấu hình sản phẩm.
