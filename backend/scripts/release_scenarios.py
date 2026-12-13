@@ -1,5 +1,6 @@
 """Kịch bản phục hồi chỉ chạy trong project Compose tạm do release_lab tạo."""
 
+import subprocess
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -126,3 +127,29 @@ def interruption():
         time.sleep(4)
         cmd("docker", "start", project + "db")
         return {"interrupted": wait_job(client, path), "next": wait_job(client, start(client))}
+
+
+def privacy():
+    with stack(web=True) as project, httpx.Client(base_url="http://127.0.0.1:18094") as client:
+        login(client)
+        title = "SYNTHETIC_" + uuid.uuid4().hex
+        key = str(uuid.uuid4())
+        first = upload(client, title, False, key)
+        retry = upload(client, title, True, key)
+        if (first.status_code, retry.status_code) != (422, 201):
+            raise RuntimeError((first.status_code, retry.status_code))
+        wait_job(client, "/api/v1/jobs/" + retry.json()["job"]["id"])
+        matches = {}
+        for role in ("web", "api", "worker"):
+            p = subprocess.run(
+                ["docker", "logs", project + role],
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            if not p.stdout:
+                raise RuntimeError("Thiếu log " + role)
+            matches[role] = p.stdout.count(title.encode())
+        if sum(matches.values()):
+            raise RuntimeError(matches)
+        return matches

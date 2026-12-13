@@ -129,3 +129,13 @@ khi thêm workflow. GitHub Actions chưa chạy trên PR.
 Hàm interruption đợi job slow chạy, dừng container DB riêng trong 4 giây
 rồi khởi động lại. Job đầu succeeded ở attempt 2. Job tiếp theo succeeded
 ở attempt 1. Đã đối chiếu số lần chạy qua bảng jobs.
+
+
+## Riêng tư khi gửi lại
+
+Hàm privacy gửi WAV tổng hợp qua web với consent sai (422), gửi lại
+cùng khóa với consent đúng (201) và đợi job succeeded. Số lần khớp
+tiêu đề canary trong log web, API, worker lần lượt là 0, 0, 0.
+Để chạy từng hàm từ backend, ví dụ
+python -c "from scripts.release_scenarios import privacy; print(privacy())".
+Các hàm chỉ dùng stack tạm do release_lab tạo.
