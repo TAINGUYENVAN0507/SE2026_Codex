@@ -376,6 +376,14 @@ def hist_summary(buckets, total: float, count: float) -> dict:
 
 
 def server_view(before: dict, after: dict) -> dict:
+    for snapshot in (before, after):
+        if any(
+            name == "http_request_duration_seconds_count"
+            and dict(labels).get("route") in SERVER_ROUTES.values()
+            and "method" not in dict(labels)
+            for name, labels in snapshot
+        ):
+            return {"skipped": "Histogram cũ gộp GET và POST theo route"}
     view = {
         kind: hist_summary(
             *hist_delta(

@@ -414,3 +414,13 @@ def test_server_env_points_api_and_worker_at_the_run_storage(
     settings = Settings()
     monkeypatch.setattr("app.services.storage.local.get_settings", lambda: settings)
     assert LocalStorage().base_dir == storage.resolve()
+
+
+def test_distinct_operations_and_legacy_snapshot():
+    h = load_harness()
+    route = ("route", "/api/v1/meetings")
+    name = "http_request_duration_seconds_count"
+    data = {(name, (("method", method), route)): n for method, n in [("POST", 1), ("GET", 4)]}
+    view = h.server_view({}, data)
+    assert [view[k]["n"] for k in ("create", "search")] == [1, 4]
+    assert "gộp" in h.server_view({}, {(name, (route,)): 5})["skipped"]
