@@ -41,3 +41,13 @@ loại kết nối quan sát nhưng trừ nó khi tính số còn trống trong 
 |---|---:|---:|---:|---:|---:|---|---:|---:|
 | cold247 | 5.142 | 988 | 0 | 0 | 0 | 1377.42, 1356.93 | 82 | 17 |
 | plain247 | 6.1495 | 0 | 0 | 0 | 0 | 1312.72, 1136.44 | 76 | 23 |
+
+
+## Lượt đầu và lượt sau warm-up
+
+Đối số cold247 tự chạy hai lần liên tiếp trên cùng stack. Sau khi đăng nhập,
+lượt đầu có p95 upload 5,1420 giây. Lượt tiếp theo có p95 5,4009 giây.
+Mỗi lượt có 247 upload, 988 tìm kiếm và 1.235 poll, không có lỗi.
+DB và hàng đợi giữ lại công việc từ lần đầu. Đây là ảnh hưởng tổng hợp của
+cache và tải tồn, không tách riêng chi phí khởi động. Kết thúc context
+stack sẽ xóa các volume thử. Dùng tên cold247 mới có hậu tố để chạy lại.
