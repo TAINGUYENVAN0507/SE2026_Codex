@@ -5,24 +5,94 @@ ngân sách câu lệnh SQL (query budget) và tối ưu hóa thời gian xử l
 """
 
 import cProfile
+import hashlib
 import io
 import pstats
 import tempfile
+import time
 import uuid
+import wave
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.datastructures import Headers, UploadFile
 
 from app.api.deps import get_current_user
 from app.db.base import Base
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
-from app.services.audio_validator import AudioProbeResult
+from app.services.audio_validator import AudioProbeResult, probe_audio
+from app.services.meetings import upload
 from app.services.storage import LocalStorage, get_storage
+
+
+def compare_probes(engine, directory: Path, rate=16000, repeats=3):
+    """Đo trực tiếp service trên DB thử riêng đã có bảng, mỗi lần dùng một khóa mới."""
+    audio = io.BytesIO()
+    with wave.open(audio, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", ""))
+        wav.writeframes(bytes(rate * 2 * 3))
+    payload = audio.getvalue()
+    storage = LocalStorage(directory)
+    samples = []
+    with sessionmaker(bind=engine, expire_on_commit=False)() as db:
+        user = User(
+            id=str(uuid.uuid4()),
+            email=f"{uuid.uuid4()}@example.com",
+            display_name="Load",
+            password_hash="disabled",
+        )
+        db.add(user)
+        db.commit()
+        for i in range(repeats):
+            for real in (bool(i % 2), not i % 2):
+                times = {"bytes": len(payload), "real": real}
+
+                def timed(name, fn, record=times):
+                    def invoke(*args, **kwargs):
+                        start = time.perf_counter()
+                        value = fn(*args, **kwargs)
+                        record[name] = record.get(name, 0) + (time.perf_counter() - start) * 1000
+                        return value
+
+                    return invoke
+
+                def digest():
+                    d = hashlib.sha256()
+                    return SimpleNamespace(update=timed("hash_ms", d.update), hexdigest=d.hexdigest)
+
+                def stub(*, file_path):
+                    return AudioProbeResult(
+                        duration_sec=3, format_name="wav", sample_rate=rate, channels=1
+                    )
+
+                file = UploadFile(
+                    io.BytesIO(payload),
+                    filename="load.wav",
+                    size=len(payload),
+                    headers=Headers({"content-type": "audio/wav"}),
+                )
+                with (
+                    patch.object(upload, "hashlib", SimpleNamespace(sha256=digest)),
+                    patch.object(storage, "save_upload", timed("storage_ms", storage.save_upload)),
+                    patch.object(db, "commit", timed("commit_ms", db.commit)),
+                ):
+                    upload.handle_meeting_upload(
+                        db,
+                        storage,
+                        file,
+                        user.id,
+                        str(uuid.uuid4()),
+                        probe=timed("probe_ms", probe_audio if real else stub),
+                    )
+                samples.append(times)
+    return samples
 
 
 def run_profiler(num_requests: int = 10) -> None:
