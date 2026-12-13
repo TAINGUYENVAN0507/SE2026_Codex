@@ -51,3 +51,18 @@ Mỗi lượt có 247 upload, 988 tìm kiếm và 1.235 poll, không có lỗi.
 DB và hàng đợi giữ lại công việc từ lần đầu. Đây là ảnh hưởng tổng hợp của
 cache và tải tồn, không tách riêng chi phí khởi động. Kết thúc context
 stack sẽ xóa các volume thử. Dùng tên cold247 mới có hậu tố để chạy lại.
+
+
+## Chi phí theo kích thước
+
+Gọi scripts.profile_post_meetings.compare_probes với engine PostgreSQL 16
+đã migrate riêng, thư mục tạm và repeats=10 trên host. WAV mono PCM 16 bit,
+3 giây, thay đổi tần số lấy mẫu. Trung vị mili giây cho mỗi yêu cầu có
+ffprobe thật. Hash tính các lần update SHA-256, ghi tính save_upload,
+commit cộng thời gian của các lần Session.commit trong cùng yêu cầu.
+
+| Hz | Byte | Hash | Ghi | Probe | Commit |
+|---:|---:|---:|---:|---:|---:|
+| 8000 | 48044 | 0.0461 | 2.32995 | 62.8618 | 3.39915 |
+| 16000 | 96044 | 0.08095 | 2.3555 | 69.70975 | 3.7537 |
+| 48000 | 288044 | 0.23965 | 3.272 | 92.6189 | 4.84315 |
