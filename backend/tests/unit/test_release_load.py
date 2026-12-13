@@ -24,3 +24,17 @@ def test_resource_gaps_and_restarts(monkeypatch):
     row = samples.sample("test", {"api": dict(instance="a", restarts=1)})
     assert row["missing"] == ["db", "worker"]
     assert row["restarted"] == ["api"]
+
+
+def test_pool_timer():
+    from app.db.session import POOL_ACQUIRE, TimedPool
+
+    engine = create_engine("sqlite://", poolclass=TimedPool)
+
+    def count():
+        return next(s.value for s in POOL_ACQUIRE.collect()[0].samples if s.name.endswith("_count"))
+
+    before = count()
+    with engine.connect():
+        assert count() == before + 1
+    engine.dispose()

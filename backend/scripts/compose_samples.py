@@ -45,3 +45,19 @@ def sample(project, previous):
         if any(data[s][k] != previous[s][k] for k in ("instance", "restarts"))
     ]
     return dict(time=time.time(), services=data, missing=missing, restarted=sorted(changed))
+
+
+def connections(conn, run_id):
+    """Một kết nối quan sát riêng, loại chính nó khỏi số đếm."""
+    count, active, limit = conn.execute("""
+        SELECT count(*),count(*) FILTER (WHERE state='active'),
+               current_setting('max_connections')::int
+        FROM pg_stat_activity WHERE backend_type='client backend' AND pid<>pg_backend_pid()
+    """).fetchone()
+    return dict(
+        run_id=run_id,
+        time=time.time(),
+        connections=count,
+        active=active,
+        remaining=limit - count - 1,
+    )

@@ -384,7 +384,11 @@ def hist_summary(buckets, total: float, count: float) -> dict:
 
 
 def server_view(before: dict, after: dict) -> dict:
-    names = ("http_request_duration_seconds", "api_admission_wait_seconds")
+    names = (
+        "http_request_duration_seconds",
+        "api_admission_wait_seconds",
+        "db_pool_acquire_seconds",
+    )
     if any(
         key[0].startswith(names)
         and key[0].endswith(("_sum", "_bucket", "_count"))
@@ -412,6 +416,7 @@ def server_view(before: dict, after: dict) -> dict:
         )
         for kind, r in SERVER_ROUTES.items()
     }
+    view["pool_acquire"] = hist_summary(*hist_delta(before, after, "db_pool_acquire_seconds"))
     view["admission_wait"] = hist_summary(*hist_delta(before, after, "api_admission_wait_seconds"))
     return view
 
@@ -851,10 +856,17 @@ def measure_requests(
                     "api": cpu_snapshot(api.pid),
                     "worker": cpu_snapshot(worker.pid),
                 }
+            snaps["start_epoch"] = time.time()
             snaps["t0"] = time.perf_counter()
 
         def after_uploads() -> None:
             # Upload cuối của mọi process sinh tải đã xong; pha poll sau đó phần lớn là ngủ.
+            snaps["end_epoch"] = time.time()
+            if "before" in snaps:
+                try:
+                    snaps["pressure"] = server_view(snaps["before"], scrape(base))
+                except httpx.HTTPError as exc:
+                    snaps["pressure"] = {"skipped": type(exc).__name__}
             snaps["t_uploads"] = time.perf_counter()
             if HAS_PROC and api is not None:
                 snaps["cpu_after"] = {
@@ -990,6 +1002,9 @@ def measure_requests(
     for m in items:
         statuses[m.get("status", "?")] = statuses.get(m.get("status", "?"), 0) + 1
     summary = {
+        "run_id": out.name,
+        "upload_window": [snaps.get("start_epoch"), snaps.get("end_epoch")],
+        "pressure": snaps.get("pressure"),
         "clients": args.clients,
         "samples": sample_counts(rows, errors, args.clients, args.polls, args.search),
         "threshold_p95_s": args.threshold,
@@ -1076,7 +1091,9 @@ def measure_requests(
                     cwd=BACKEND,
                     capture_output=True,
                     text=True,
-                ).stdout.strip(),
+                ).stdout.strip()
+                if shutil.which("git")
+                else None,
                 "psycopg": subprocess.run(
                     ["uv", "run", "python", "-c", "import psycopg,sys;print(psycopg.__version__)"],
                     cwd=BACKEND,
