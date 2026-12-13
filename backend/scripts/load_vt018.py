@@ -286,7 +286,7 @@ def pct(values: list[float], q: float) -> float:
 
 
 def verdicts(rows, errors, threshold: float) -> dict:
-    """Kết luận theo p95. `all` gộp upload và poll (khóa `verdict` từ trước, quyết định exit code);
+    """Kết luận theo p95. `all` gộp upload và poll (khóa `verdict` từ trước, để đối chiếu);
     `upload` chỉ tính `POST /meetings`, là số các README dùng để kết luận. Ở 247 client, poll nhanh
     chiếm 5/6 số request, nên `all` có thể PASS khi p95 upload trên mốc (11-16, lượt p1-2)."""
 
@@ -613,6 +613,12 @@ def child_main(
             searches,
         )
     )
+
+
+def release_verdict(summary: dict) -> str:
+    if summary.get("errors") or summary.get("search", {}).get("wrong_results"):
+        return "FAIL"
+    return summary.get("verdict_upload", summary["verdict"])
 
 
 def workload_threshold(clients: int) -> float:
@@ -1009,6 +1015,7 @@ def measure_requests(
         summary["server_count_vs_client"] = {
             k: {"server": summary["server"][k].get("n", 0), "client": sent[k]} for k in sent
         }
+    summary["release_verdict"] = release_verdict(summary)
     (out / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -1146,7 +1153,7 @@ def measure_requests(
 | tìm kiếm `?q=` | {summary["search"]["n"]} | {summary["search"]["p50_s"]} | {summary["search"]["p95_s"]} | {summary["search"]["max_s"]} |
 | **tất cả** | {summary["all_requests"]["n"]} | {summary["all_requests"]["p50_s"]} | **{summary["all_requests"]["p95_s"]}** | {summary["all_requests"]["max_s"]} |
 
-Mục tiêu p95 ≤ {args.threshold} s: upload **{summary["verdict_upload"]}** (p95 upload {summary["create"]["p95_s"]} s); mọi request gộp upload và poll **{summary["verdict"]}** (exit code theo số này). Lỗi: {summary["errors"]} {summary["error_kinds"] or ""}. Từ lúc thả client tới khi xong: {summary["burst_wall_clock_s"]} s. Process sinh tải: {args.client_procs}.
+Mục tiêu p95 ≤ {args.threshold} s: upload **{summary["verdict_upload"]}** (p95 upload {summary["create"]["p95_s"]} s); mọi request gộp upload và poll **{summary["verdict"]}** (tham khảo). Nghiệm thu **{summary["release_verdict"]}**. Lỗi: {summary["errors"]} {summary["error_kinds"] or ""}. Từ lúc thả client tới khi xong: {summary["burst_wall_clock_s"]} s. Process sinh tải: {args.client_procs}.
 Trạng thái meeting khi kết thúc: {statuses}.
 Máy sinh tải dùng trung bình {summary["client_cpu"]["cpus_busy"]} CPU trong pha upload (được dùng {summary["client_cpu"]["cpus_allowed"]}). Ghim CPU: server {args.server_cpus or "không"}, client {args.client_cpus or "không"}.
 
@@ -1172,7 +1179,7 @@ Kết nối nằm rảnh từ lúc đăng nhập tới lúc upload: p50 {summary
 """
     (out / "summary.md").write_text(md, encoding="utf-8")
     print(md)
-    return 0 if summary["verdict"] == "PASS" else 1
+    return 0 if summary["release_verdict"] == "PASS" else 1
 
 
 if __name__ == "__main__":

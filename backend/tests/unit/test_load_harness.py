@@ -437,3 +437,10 @@ def test_compose_thresholds():
         f"else {{ '{h.workload_threshold(40)}' }}" in script
     )
     assert (h.workload_threshold(247), h.workload_threshold(40)) == (2.0, 1.5)
+
+
+def test_release_requires_upload_and_no_errors():
+    decide = load_harness().release_verdict
+    assert decide({"verdict": "PASS"}) == "PASS"
+    assert decide({"verdict": "PASS", "verdict_upload": "FAIL"}) == "FAIL"
+    assert decide({"verdict": "PASS", "errors": 1}) == "FAIL"
