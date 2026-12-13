@@ -195,6 +195,9 @@ def measure(project, name, n=40, search=4, inside=False, polls=5):
             raise RuntimeError(result.stderr.decode(errors="replace")[-1200:])
         s = json.loads((folder / "summary.json").read_text(encoding="utf8"))
         print(name, s["create"], s["errors"], s["server"].get("create"), flush=True)
+        end.set()
+        for thread in threads:
+            thread.join()
         if not all((folder / f).stat().st_size for f in ("resources.jsonl", "db.jsonl")):
             raise RuntimeError("Thiếu mẫu tài nguyên hoặc kết nối")
         return s

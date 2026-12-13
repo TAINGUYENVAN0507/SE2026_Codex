@@ -79,3 +79,12 @@ pool nhàn rỗi và truy vấn theo dõi. Xem cả [các mẫu](samples.json).
 |---|---:|---:|---:|---:|---:|---|---:|---:|
 | cold247 | 5.142 | 988 | 0 | 0 | 0 | 1377.42, 1356.93 | 82 | 17 |
 | cap247 | 10.7032 | 988 | 0 | 0 | 0 | 984.26, 1188.43, 1333.85, 684.6 | 48 | 51 |
+
+
+## Poll riêng trong lúc upload
+
+Hàm polling trong scripts.release_scenarios tạo một job giả lập slow,
+đợi running và dùng client đăng nhập riêng để poll mỗi 50 ms sau phản hồi.
+Trong cửa sổ 40 upload có 7 poll thành công, p95 0.3627 giây,
+0 lỗi. Upload p95 1.3203 giây, 0 lỗi.
+Không cộng các poll độc lập vào số mẫu upload.
