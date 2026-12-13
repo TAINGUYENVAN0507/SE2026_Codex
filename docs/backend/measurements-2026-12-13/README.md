@@ -139,3 +139,34 @@ tiêu đề canary trong log web, API, worker lần lượt là 0, 0, 0.
 Để chạy từng hàm từ backend, ví dụ
 python -c "from scripts.release_scenarios import privacy; print(privacy())".
 Các hàm chỉ dùng stack tạm do release_lab tạo.
+
+
+## Xóa lịch sử trên PostgreSQL
+
+Ca test_erase_long_history tạo 100 cuộc họp với 100 job và 100 khóa
+idempotency của một tài khoản, thêm một cuộc họp của chủ khác.
+Đo từ lúc gửi DELETE đến phản hồi 204, đếm câu SQL qua before_cursor_execute.
+
+ERASURE meetings=100 elapsed_s=5.8623 queries=2007 remaining=0
+
+Không còn thư mục audio hay artifacts của tài khoản bị xóa. Dữ liệu,
+khóa và thư mục của chủ đối chứng còn nguyên. Đây là một lần đo cục bộ.
+
+## Giới hạn đã kiểm tra
+
+- 40 client với 4 GET tìm kiếm và 5 poll mỗi người đạt 3/4 lượt.
+  Có thể dùng để thử nghiệm, chưa bảo đảm luôn đạt 1,5 giây.
+- 247 client vượt 2,0 giây trong cả bốn cấu hình đã thử, kể cả khi
+  bỏ tìm kiếm. Giảm inflight từ 20 xuống 12 để lại nhiều kết nối hơn
+  nhưng chưa cải thiện p95 trong lượt này. Không tăng ngân sách DB.
+- p95 chờ admission ở cold247 trong khoảng (2,5 đến 3] giây,
+  p95 lấy kết nối trong khoảng (0,1 đến 0,5] giây. Các histogram
+  bao gồm cả request khác trong cửa sổ upload. Không cộng các p95.
+- Dùng [mẫu tài nguyên](resources.csv) để đối chiếu CPU, RAM và số lần
+  khởi động lại theo thời gian. Lượt thiếu mẫu trong cửa sổ như host2
+  không có dòng tương ứng. Thời điểm là lúc lấy xong docker stats.
+  Image API và worker sha256:a27003bad2629826f6536a6968eef09cff08d15f3e4b985ad38dc9ab04ef1b4e, PostgreSQL sha256:f9a7b9ebf6f56201f949db745e47bc423c0f0f8294bafe991cc10bf74b029657.
+- Thử nghiệm dùng worker giả lập, không đánh giá model thật. Các lượt
+  thử khác dùng chung máy, đặc biệt cap247 trùng một phần với bài thử
+  quá tải riêng. Cần chạy lặp trên máy rảnh để kết luận về nút thắt.
+  Giữ mặc định của Compose.
