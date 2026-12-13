@@ -424,3 +424,16 @@ def test_distinct_operations_and_legacy_snapshot():
     view = h.server_view({}, data)
     assert [view[k]["n"] for k in ("create", "search")] == [1, 4]
     assert "gộp" in h.server_view({}, {(name, (route,)): 5})["skipped"]
+
+
+def test_compose_thresholds():
+    h = load_harness()
+    script = (SCRIPT.parents[2] / "docs/backend/measurements-2026-12-07/compose/run.ps1").read_text(
+        encoding="utf8"
+    )
+    assert "--threshold" in script
+    assert (
+        f"if ($clients -eq 247) {{ '{h.workload_threshold(247)}' }} "
+        f"else {{ '{h.workload_threshold(40)}' }}" in script
+    )
+    assert (h.workload_threshold(247), h.workload_threshold(40)) == (2.0, 1.5)

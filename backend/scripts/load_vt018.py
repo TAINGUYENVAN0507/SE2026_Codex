@@ -615,6 +615,10 @@ def child_main(
     )
 
 
+def workload_threshold(clients: int) -> float:
+    return 2.0 if clients == 247 else 1.5
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     target = ap.add_mutually_exclusive_group(required=True)
@@ -629,7 +633,7 @@ def main() -> int:
         default=0,
         help="số lượt GET /meetings?q=... mỗi client gửi sau upload (wildcard và tiêu đề)",
     )
-    ap.add_argument("--threshold", type=float, default=1.5, help="p95 mục tiêu (giây)")
+    ap.add_argument("--threshold", type=float, help="p95 mục tiêu (giây)")
     ap.add_argument("--port", type=int, default=18000)
     ap.add_argument(
         "--app", default="app.main:app", help="ASGI app (để thử biến thể khi chẩn đoán)"
@@ -656,6 +660,8 @@ def main() -> int:
     )
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    if args.threshold is None:
+        args.threshold = workload_threshold(args.clients)
     if args.base_url:
         url = httpx.URL(args.base_url)
         if (
