@@ -426,3 +426,53 @@ def test_erasure_recovers_after_database_failure_before_commit(
     assert set(_counts(db_session, kept).values()) == {1}
     assert storage.get_audio_path(kept, "wav").is_file()
     assert storage.has_meeting_artifacts(kept)
+
+
+def test_erase_long_history(db_session: Session, storage: LocalStorage):
+    """Đo từ lúc gửi DELETE đến phản hồi, kiểm độc lập dữ liệu còn lại."""
+    from time import perf_counter
+
+    from sqlalchemy import event
+
+    owner = _user(db_session, "owner")
+    other = _user(db_session, "bystander")
+    kept = _seed_meeting(db_session, storage, other, canary=False)
+    owned = [_seed_meeting(db_session, storage, owner) for _ in range(100)]
+    owner_id = owner.id
+    client = _client(db_session, storage, owner)
+    queries = 0
+
+    def count(*args):
+        nonlocal queries
+        queries += 1
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        start = perf_counter()
+        response = client.delete("/api/v1/auth/me")
+        elapsed = perf_counter() - start
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+        client.close()
+    assert response.status_code == 204
+    db_session.expire_all()
+    assert db_session.get(User, owner_id) is None
+    for model in (Meeting, Job, IdempotencyKey):
+        match = {
+            Meeting: Meeting.id.in_(owned),
+            Job: Job.meeting_id.in_(owned),
+            IdempotencyKey: IdempotencyKey.user_id == owner_id,
+        }[model]
+        assert db_session.scalar(select(model).where(match).limit(1)) is None
+    remaining = sum(
+        (storage.base_dir / folder / key).exists()
+        for folder in ("audio", "artifacts")
+        for key in owned
+    )
+    assert remaining == 0
+    assert set(_counts(db_session, kept).values()) == {1}
+    assert (storage.base_dir / "audio" / kept).is_dir()
+    assert storage.has_meeting_artifacts(kept)
+    assert db_session.scalar(select(IdempotencyKey).where(IdempotencyKey.user_id == other.id))
+    print(f"ERASURE meetings=100 elapsed_s={elapsed:.4f} queries={queries} remaining={remaining}")
