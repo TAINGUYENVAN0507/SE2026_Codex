@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import multiprocessing as mp
 import os
 import platform
@@ -282,7 +283,7 @@ def make_wav(path: Path, seconds: int = 3) -> None:
 
 def pct(values: list[float], q: float) -> float:
     s = sorted(values)
-    return s[min(len(s) - 1, max(0, int(round(q * len(s) + 0.5)) - 1))] if s else float("nan")
+    return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))] if s else float("nan")
 
 
 def verdicts(rows, errors, threshold: float) -> dict:
@@ -297,6 +298,13 @@ def verdicts(rows, errors, threshold: float) -> dict:
     # Lỗi kết nối không có dòng trong `rows`, chỉ có trong `errors`; đăng nhập lỗi thì lượt bị hủy.
     upload_failed = any(k in ("create", "login") for k, _ in errors)
     return {"all": one(("create", "poll"), bool(errors)), "upload": one(("create",), upload_failed)}
+
+
+def operation_samples(rows):
+    return {
+        k: [d for kk, status, d in rows if kk == k and status == expected]
+        for k, expected in (("create", 201), ("poll", 200), ("search", 200))
+    }
 
 
 def stats(values: list[float]) -> dict:
@@ -973,9 +981,9 @@ def measure_requests(
     with (out / "raw.csv").open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["kind", "status", "latency_s"])
-        w.writerows((k, s, f"{d:.4f}") for k, s, d in rows)
+        w.writerows((k, s, repr(d)) for k, s, d in rows)
 
-    by = {k: [d for kk, s, d in rows if kk == k and s < 400] for k in ("create", "poll", "search")}
+    by = operation_samples(rows)
     allv = by["create"] + by["poll"]
     items = listing.get("items", []) if isinstance(listing, dict) else []
     statuses: dict[str, int] = {}

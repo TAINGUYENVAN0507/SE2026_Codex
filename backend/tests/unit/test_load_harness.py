@@ -462,3 +462,22 @@ def test_server_restart_invalidates_only_server(after):
     view = h.server_view({key: 3}, {} if after is None else {key: after})
     assert "skipped" in view
     assert h.release_verdict({"server": view, "verdict": "PASS"}) == "PASS"
+
+
+def test_percentiles_from_csv(tmp_path):
+    import csv
+
+    h = load_harness()
+    rows = [("create", 201, float(i)) for i in range(1, 21)]
+    rows += [("search", 200, d) for d in (0.1, 0.4, 0.2)] + [("poll", 500, 99)]
+    raw = tmp_path / "raw.csv"
+    with raw.open("w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    with raw.open() as f:
+        by = h.operation_samples([(k, int(s), float(d)) for k, s, d in csv.reader(f)])
+    result = {k: h.stats(v) for k, v in by.items()}
+    assert result["create"]["p95_s"] == 19
+    assert result["create"]["p50_s"] == 10.5
+    assert result["search"]["p50_s"] == 0.2
+    assert result["search"]["p95_s"] == 0.4
+    assert result["poll"]["p95_s"] is None
