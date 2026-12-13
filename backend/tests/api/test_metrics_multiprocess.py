@@ -427,3 +427,18 @@ def _method_run(directory, count):
 def test_method_histograms(tmp_path, monkeypatch):
     monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
     _method_run(tmp_path, 2)
+
+
+def test_new_run_isolates_worker_and_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    ctx = mp.get_context("spawn")
+    for n in (2, 1):
+        clean_multiproc_dir(tmp_path)
+        worker = ctx.Process(target=_worker_record_stage_duration, args=(str(tmp_path), "asr", n))
+        worker.start()
+        worker.join(20)
+        assert worker.exitcode == 0
+        registry = _method_run(tmp_path, n)
+        assert (
+            registry.get_sample_value("pipeline_stage_duration_seconds_sum", {"stage": "asr"}) == n
+        )
