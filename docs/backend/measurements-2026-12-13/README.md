@@ -122,3 +122,10 @@ Gitleaks 8.24.3 chạy cục bộ từ image ghim theo digest. Mẫu token
 tổng hợp trong thư mục tạm cho mã thoát 1, có REDACTED và không có
 giá trị ban đầu trong đầu ra. Chế độ git đã quét 13 commit đầu trước
 khi thêm workflow. GitHub Actions chưa chạy trên PR.
+
+
+## Ngắt PostgreSQL
+
+Hàm interruption đợi job slow chạy, dừng container DB riêng trong 4 giây
+rồi khởi động lại. Job đầu succeeded ở attempt 2. Job tiếp theo succeeded
+ở attempt 1. Đã đối chiếu số lần chạy qua bảng jobs.

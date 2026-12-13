@@ -115,3 +115,14 @@ def recovery():
             "completed_delta": after - before,
             "pool": normal["pressure"]["pool_acquire"],
         }
+
+
+def interruption():
+    with stack(scenario="slow") as project, httpx.Client(base_url=BASE) as client:
+        login(client)
+        path = start(client)
+        wait_job(client, path, "running")
+        cmd("docker", "stop", "--time", "3", project + "db")
+        time.sleep(4)
+        cmd("docker", "start", project + "db")
+        return {"interrupted": wait_job(client, path), "next": wait_job(client, start(client))}
