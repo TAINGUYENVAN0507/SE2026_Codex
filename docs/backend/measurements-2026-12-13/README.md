@@ -114,3 +114,11 @@ Hàm recovery đặt inflight 10, hàng đợi chờ tối đa 1 giây.
 trên cùng stack, p95 0.9133 giây và không có lỗi.
 Endpoint ready thành công. Có 82 lần lấy kết nối trong cửa sổ sau.
 Worker hoàn thành thêm 1 job trong 5 giây.
+
+
+## Kiểm tra secret
+
+Gitleaks 8.24.3 chạy cục bộ từ image ghim theo digest. Mẫu token
+tổng hợp trong thư mục tạm cho mã thoát 1, có REDACTED và không có
+giá trị ban đầu trong đầu ra. Chế độ git đã quét 13 commit đầu trước
+khi thêm workflow. GitHub Actions chưa chạy trên PR.
