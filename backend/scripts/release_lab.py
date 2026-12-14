@@ -57,40 +57,59 @@ COPY libs /app/backend/.venv/lib/python3.12/site-packages
 
 @contextlib.contextmanager
 def stack(limit=20, timeout=10, web=False, scenario="ok", upload_mb=None, seed=True):
-    scenarios = ("ok", "slow", "summary_disabled")
+    scenarios = ("ok", "slow", "summary_disabled", "real")
     if not 1 <= limit <= 20 or scenario not in scenarios or timeout <= 0:
         raise ValueError("Cấu hình ngoài ngân sách thử nghiệm")
     extra = ""
-    if scenario == "summary_disabled":
+    real = scenario == "real"
+    if real or scenario == "summary_disabled":
         extra += '      WORKER_SUMMARIZATION_ENABLED: "false"\n'
     if upload_mb is not None:
         if not isinstance(upload_mb, int) or upload_mb < 1:
             raise ValueError("Giới hạn tải lên phải là số nguyên dương")
         extra += f"      MAX_UPLOAD_MB: {upload_mb}\n"
+    isolation = (
+        """
+networks:
+  isolated:
+    internal: true
+"""
+        if real
+        else ""
+    )
+    worker_env = (
+        """      PIPELINE_BACKEND: real
+      LLM_PROVIDER: disabled
+      HF_HUB_OFFLINE: "1"
+"""
+        if real
+        else f"      FAKE_SCENARIO: {scenario}\n      FAKE_STAGE_SLEEP_SEC: 2\n"
+    )
     project = "load" + uuid.uuid4().hex[:10]
     with tempfile.TemporaryDirectory() as tmp:
         override = Path(tmp) / "test.yml"
         override.write_text(f"""services:
   db:
     container_name: {project}db
-    ports: !override ["127.0.0.1:55494:5432"]
+    networks: {["default", "isolated"] if real else ["default"]}
+    ports: !override ["127.0.0.1:{55495 if real else 55494}:5432"]
   api:
     container_name: {project}api
     image: {IMAGE}
     environment:
       API_MAX_INFLIGHT: {limit}
       API_QUEUE_TIMEOUT_SEC: {timeout}
-{extra}    ports: !override ["127.0.0.1:18093:8000"]
+{extra}    ports: !override ["127.0.0.1:{18095 if real else 18093}:8000"]
   worker:
     container_name: {project}worker
+    networks: {["isolated"] if real else ["default"]}
     environment:
-      FAKE_SCENARIO: {scenario}
-      FAKE_STAGE_SLEEP_SEC: 2
-    image: {IMAGE}
+{worker_env}    image: {IMAGE}
   web:
     container_name: {project}web
     image: {os.getenv("LOAD_WEB_IMAGE", "se2026-be1209-web:local")}
     ports: !override ["127.0.0.1:18094:8080"]
+{isolation}
 """)
         compose = [
             "docker",
