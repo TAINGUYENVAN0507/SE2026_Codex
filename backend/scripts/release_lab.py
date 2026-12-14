@@ -20,7 +20,7 @@ from scripts import load_vt018 as load
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "reports" / "dec13"
 BASE = "http://127.0.0.1:18093"
-IMAGE = "b1312-api:local"
+IMAGE = os.getenv("LOAD_API_IMAGE", "b1312-api:local")
 
 
 def cmd(*args, **kwargs):
@@ -56,9 +56,17 @@ COPY libs /app/backend/.venv/lib/python3.12/site-packages
 
 
 @contextlib.contextmanager
-def stack(limit=20, timeout=10, web=False, scenario="ok"):
-    if not 1 <= limit <= 20 or scenario not in ("ok", "slow") or timeout <= 0:
+def stack(limit=20, timeout=10, web=False, scenario="ok", upload_mb=None, seed=True):
+    scenarios = ("ok", "slow", "summary_disabled")
+    if not 1 <= limit <= 20 or scenario not in scenarios or timeout <= 0:
         raise ValueError("Cấu hình ngoài ngân sách thử nghiệm")
+    extra = ""
+    if scenario == "summary_disabled":
+        extra += '      WORKER_SUMMARIZATION_ENABLED: "false"\n'
+    if upload_mb is not None:
+        if not isinstance(upload_mb, int) or upload_mb < 1:
+            raise ValueError("Giới hạn tải lên phải là số nguyên dương")
+        extra += f"      MAX_UPLOAD_MB: {upload_mb}\n"
     project = "load" + uuid.uuid4().hex[:10]
     with tempfile.TemporaryDirectory() as tmp:
         override = Path(tmp) / "test.yml"
@@ -72,7 +80,7 @@ def stack(limit=20, timeout=10, web=False, scenario="ok"):
     environment:
       API_MAX_INFLIGHT: {limit}
       API_QUEUE_TIMEOUT_SEC: {timeout}
-    ports: !override ["127.0.0.1:18093:8000"]
+{extra}    ports: !override ["127.0.0.1:18093:8000"]
   worker:
     container_name: {project}worker
     environment:
@@ -105,20 +113,21 @@ def stack(limit=20, timeout=10, web=False, scenario="ok"):
                 "worker",
                 *(["web"] if web else []),
             )
-            cmd(
-                "docker",
-                "exec",
-                "-i",
-                project + "api",
-                "python",
-                "-m",
-                "app.scripts.create_user",
-                "--email",
-                load.EMAIL,
-                "--name",
-                "Load",
-                input=load.PASSWORD + "\n",
-            )
+            if seed:
+                cmd(
+                    "docker",
+                    "exec",
+                    "-i",
+                    project + "api",
+                    "python",
+                    "-m",
+                    "app.scripts.create_user",
+                    "--email",
+                    load.EMAIL,
+                    "--name",
+                    "Load",
+                    input=load.PASSWORD + "\n",
+                )
             yield project
         finally:
             cmd(*compose, "down", "--volumes", "--timeout", "2")
