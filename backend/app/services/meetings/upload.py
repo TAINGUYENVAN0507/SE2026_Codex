@@ -45,28 +45,31 @@ def _discard_upload(
     storage: Storage,
     meeting_id: str,
     user_id: str,
-    idempotency_service: IdempotencyService,
-    record_id: str | None,
+    *,
+    commit_attempted: bool = False,
 ) -> None:
-    """Giữ lỗi upload ban đầu và nhả key kể cả khi còn tệp cần dọn."""
-    cleanup_pending = False
+    """Rollback cả key, giữ tệp nếu máy chủ có thể đã ghi thành công."""
+    db.rollback()
+    if commit_attempted:
+        try:
+            # Mất xác nhận COMMIT không đồng nghĩa PostgreSQL đã rollback.
+            if db.scalar(select(Meeting.id).where(Meeting.id == meeting_id)):
+                return
+        except SQLAlchemyError:
+            db.rollback()
+            logger.error("Chưa xác định được kết quả upload: meeting_id=%s", meeting_id)
+            return
     try:
         storage.delete_meeting_files(meeting_id)
+        return
     except StorageError:
-        cleanup_pending = True
         logger.warning("Dọn tệp upload chưa hoàn tất: meeting_id=%s", meeting_id)
 
-    if not cleanup_pending and not record_id:
-        return
     try:
-        if cleanup_pending:
-            # Giữ chủ sở hữu nếu tài khoản còn tồn tại để DELETE /auth/me dọn được tệp.
-            owner_id = db.scalar(
-                select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
-            )
-            db.add(FailedUploadCleanup(meeting_id=meeting_id, owner_id=owner_id))
-        if record_id:
-            idempotency_service.fail(session=db, record_id=record_id)
+        owner_id = db.scalar(
+            select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+        )
+        db.add(FailedUploadCleanup(meeting_id=meeting_id, owner_id=owner_id))
         db.commit()
     except SQLAlchemyError:
         db.rollback()
@@ -151,8 +154,7 @@ def handle_meeting_upload(
             idem_res.response_code,
         )
 
-    db.commit()
-
+    # Key chỉ tồn tại bền vững khi cả meeting và job đã được ghi.
     meeting_id = str(uuid.uuid4())
     job_id = str(uuid.uuid4())
 
@@ -164,10 +166,10 @@ def handle_meeting_upload(
         )
         audio_file_path = storage.get_audio_path(meeting_id=meeting_id, extension=clean_ext)
     except FileTooLargeError as exc:
-        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id)
         raise _file_too_large() from exc
     except Exception:
-        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id)
         raise
 
     try:
@@ -187,16 +189,17 @@ def handle_meeting_upload(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 )
     except APIError:
-        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id)
         raise
     except Exception as exc:
-        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id)
         raise APIError(
             code="AUDIO_INVALID",
             message="Tệp âm thanh bị lỗi hoặc định dạng không được hỗ trợ.",
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         ) from exc
 
+    commit_attempted = False
     try:
         now = datetime.now(UTC)
         retention_until = now + timedelta(days=settings.AUDIO_RETENTION_DAYS)
@@ -292,10 +295,11 @@ def handle_meeting_upload(
                 response_code=status.HTTP_201_CREATED,
                 response_body=response_data,
             )
+        result = MeetingCreateOut.model_validate(response_data)
+        commit_attempted = True
         db.commit()
     except Exception:
-        db.rollback()
-        _discard_upload(db, storage, meeting_id, user_id, idempotency_service, idem_res.record_id)
+        _discard_upload(db, storage, meeting_id, user_id, commit_attempted=commit_attempted)
         raise
 
     logger.info(
@@ -311,4 +315,4 @@ def handle_meeting_upload(
             "status": "queued",
         },
     )
-    return MeetingCreateOut.model_validate(response_data), False, None
+    return result, False, None
