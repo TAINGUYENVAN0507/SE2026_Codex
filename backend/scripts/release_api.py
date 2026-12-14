@@ -60,3 +60,45 @@ def disabled() -> None:
             assert [s["text"] for s in data["segments"]] == [
                 s["text"] for s in transcript["segments"]
             ]
+
+
+def rerun(client: httpx.Client, path: str) -> str:
+    response = client.post(path + "/jobs", json={"from_stage": "summarize"})
+    return "/api/v1/jobs/" + response.raise_for_status().json()["id"]
+
+
+def edit(client: httpx.Client, path: str, segment: dict, text: str) -> httpx.Response:
+    return client.patch(
+        path + "/segments/" + segment["id"], json={"text": text, "version": segment["version"]}
+    )
+
+
+def retry() -> None:
+    import psycopg
+
+    with lab.stack() as project, httpx.Client(base_url=lab.BASE, timeout=30) as client:
+        login(client)
+        path = ready(client)
+        original = get(client, path + "/transcript")["segments"][0]
+        edit(client, path, original, "Đã sửa trước khi thử lại").raise_for_status()
+        before = get(client, path + "/transcript")
+        with psycopg.connect(
+            host="127.0.0.1",
+            port=55494,
+            user="postgres",
+            dbname="meeting_assistant",
+            password=lab.cmd("docker", "exec", project + "db", "printenv", "POSTGRES_PASSWORD"),
+        ) as conn:
+            row = conn.execute(
+                "SELECT id FROM summaries WHERE meeting_id=%s FOR UPDATE",
+                (path.split("/")[-1],),
+            ).fetchone()
+            assert row
+            job = rerun(client, path)
+            wait_job(client, job, "retry_scheduled", timeout=60)
+            assert get(client, job)["error"]["code"] == "SUMMARY_LOCK_TIMEOUT"
+        wait_job(client, job)
+        result = get(client, job)
+        assert result["attempt"] == 2 and result["error"] is None
+        assert get(client, path + "/transcript") == before
+        assert get(client, path + "/summary")["status"] == "ready"
