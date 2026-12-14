@@ -102,3 +102,33 @@ def retry() -> None:
         assert result["attempt"] == 2 and result["error"] is None
         assert get(client, path + "/transcript") == before
         assert get(client, path + "/summary")["status"] == "ready"
+
+
+def conflict(client: httpx.Client, path: str, old: dict, winner: dict) -> None:
+    response = edit(client, path, old, "Bản đến muộn")
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "VERSION_CONFLICT"
+    current = error["details"]["current"]
+    assert current["text"] == winner["text"] and current["version"] == old["version"] + 1
+    history = get(client, path + "/edits")
+    assert history["total"] == 1
+    event = history["items"][0]
+    assert event["entity_id"] == old["id"] and event["after"]["text"] == winner["text"]
+
+
+def contested() -> None:
+    with lab.stack(), httpx.Client(base_url=lab.BASE) as client:
+        login(client)
+        path = ready(client)
+        old = get(client, path + "/transcript")["segments"][0]
+        winner = edit(client, path, old, "Bản được lưu").raise_for_status().json()
+        conflict(client, path, old, winner)
+        summary = get(client, path + "/summary")["content"]
+        for variant, expected in (("current", winner), ("ai_original", old)):
+            data = exported(client, path, variant)
+            assert data["segments"][0]["text"] == expected["text"]
+            points = data["summary"]["key_points"]
+            assert points == summary["key_points"]
+            references = {i for p in points for i in p["evidence_segment_ids"]}
+            assert references and references <= {s["id"] for s in data["segments"]}
