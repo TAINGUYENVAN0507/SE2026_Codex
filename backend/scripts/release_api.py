@@ -43,3 +43,20 @@ def lifecycle() -> None:
         for suffix in ("", "/audio", "/transcript", "/export?format=json"):
             assert client.get(path + suffix).status_code == 404
         print("Vòng đời giả lập (giây)", round(time.monotonic() - start, 3))
+
+
+def disabled() -> None:
+    with lab.stack(scenario="summary_disabled"), httpx.Client(base_url=lab.BASE) as client:
+        login(client)
+        assert get(client, "/api/v1/config")["llm_enabled"] is False
+        path = ready(client)
+        summary = get(client, path + "/summary")
+        assert summary["status"] == "disabled" and summary["content"] is None
+        transcript = get(client, path + "/transcript")
+        assert transcript["status"] == "ready" and transcript["segments"]
+        for variant in ("ai_original", "current"):
+            data = exported(client, path, variant)
+            assert data["summary"] is None
+            assert [s["text"] for s in data["segments"]] == [
+                s["text"] for s in transcript["segments"]
+            ]
