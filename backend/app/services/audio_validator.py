@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Protocol
 
 from fastapi import status
@@ -49,6 +51,36 @@ class AudioProbe(Protocol):
     def __call__(self, *, file_path: Path) -> AudioProbeResult: ...
 
 
+_inflight: dict[tuple[str, str, str], Future[AudioProbeResult | None]] = {}
+_probe_lock = Lock()
+
+
+def probe_upload(probe: AudioProbe, path: Path, owner_id: str, sha256: str) -> AudioProbeResult:
+    """Gộp các lần kiểm tra đồng thời của cùng chủ, cùng nội dung và đuôi tệp.
+
+    Chỉ chia sẻ kết quả ffprobe thành công trong lúc đang chạy. Không lưu tệp
+    hay metadata sau khi kết thúc. Lỗi đọc riêng một đường dẫn không lan sang tệp khác.
+    """
+    key = (owner_id, sha256, path.suffix)
+    with _probe_lock:
+        pending = _inflight.get(key)
+        if pending is None:
+            current: Future[AudioProbeResult | None] = Future()
+            _inflight[key] = current
+    if pending is not None:
+        result = pending.result()
+        return result if result is not None else probe(file_path=path)
+
+    result = None
+    try:
+        result = probe(file_path=path)
+        return result
+    finally:
+        with _probe_lock:
+            del _inflight[key]
+        current.set_result(result)
+
+
 def validate_extension_and_mime(filename: str, content_type: str | None = None) -> str:
     """Kiểm tra whitelist phần mở rộng và MIME type của tệp."""
     if "." not in filename:
@@ -91,8 +123,10 @@ def probe_audio(
         "error",
         "-print_format",
         "json",
-        "-show_format",
-        "-show_streams",
+        "-select_streams",
+        "a:0",
+        "-show_entries",
+        "stream=codec_type,duration,sample_rate,channels:format=duration,format_name",
         str(file_path),
     ]
 

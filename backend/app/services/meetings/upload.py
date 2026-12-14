@@ -21,7 +21,7 @@ from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.schemas.meeting import MeetingCreateOut
 from app.services.audio_metadata import audio_media_type
-from app.services.audio_validator import AudioProbe, validate_extension_and_mime
+from app.services.audio_validator import AudioProbe, probe_upload, validate_extension_and_mime
 from app.services.idempotency import IdempotencyService
 from app.services.storage import Storage, StorageError
 from app.services.storage.base import FileTooLargeError
@@ -173,7 +173,7 @@ def handle_meeting_upload(
         raise
 
     try:
-        probe_result = probe(file_path=audio_file_path)
+        probe_result = probe_upload(probe, audio_file_path, user_id, upload_result.sha256)
         duration_sec = probe_result.duration_sec
         if duration_sec is not None:
             if not math.isfinite(duration_sec) or duration_sec < 0:
