@@ -240,6 +240,43 @@ def test_same_key_with_another_filename_and_no_title_answers_422(
     assert _meetings(db_session) == 1
 
 
+def test_concurrent_retry_replays_one_committed_job(
+    db_session: Session, user: User, storage: LocalStorage
+) -> None:
+    """Hai request cùng key phải nhận cùng một job, duy nhất một phản hồi phát lại."""
+    mid = str(uuid.uuid4())
+    db_session.add(Meeting(id=mid, owner_id=user.id, title="Test", status="failed"))
+    db_session.commit()
+    uid = user.id
+    engine = db_session.get_bind()
+    key = str(uuid.uuid4())
+    barrier = Barrier(2)
+
+    def request():
+        with Session(engine) as session:
+            app = create_app()
+            owner = session.get(User, uid)
+            app.dependency_overrides[get_db] = lambda: session
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_storage] = lambda: storage
+            with TestClient(app) as client:
+                barrier.wait(timeout=5)
+                return client.post(
+                    f"/api/v1/meetings/{mid}/jobs",
+                    json={"from_stage": "summarize"},
+                    headers={"Idempotency-Key": key},
+                )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(request) for _ in range(2)]
+        responses = [f.result(timeout=15) for f in futures]
+    assert all(r.status_code == 202 for r in responses)
+    assert responses[0].json() == responses[1].json()
+    assert sum(r.headers.get("Idempotent-Replayed") == "true" for r in responses) == 1
+    jobs = db_session.scalars(select(Job.id).where(Job.meeting_id == mid)).all()
+    assert jobs == [responses[0].json()["id"]]
+
+
 def test_concurrent_same_key_with_different_titles_returns_201_and_422(
     db_session: Session,
     user: User,
