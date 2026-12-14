@@ -162,3 +162,78 @@ def playback() -> None:
         lab.cmd("docker", "exec", project + "api", "python", "-m", "app.scripts.cleanup")
         assert client.get(url, headers=headers).status_code == 410
         assert get(client, path + "/transcript")["segments"]
+
+
+def restore() -> None:
+    import subprocess
+
+    # Chỉ chuyển bản sao tổng hợp giữa hai project mới, không ghi bản sao ra đĩa.
+    with lab.stack() as source, httpx.Client(base_url=lab.BASE) as client:
+        login(client)
+        path = ready(client)
+        old = get(client, path + "/transcript")["segments"][0]
+        edit(client, path, old, "Kiểm tra bản sao").raise_for_status()
+        expected = exported(client, path)
+        audio = client.get(path + "/audio").raise_for_status().content
+        db = subprocess.check_output(
+            [
+                "docker",
+                "exec",
+                source + "db",
+                "pg_dump",
+                "-U",
+                "postgres",
+                "--data-only",
+                "--exclude-table=alembic_version",
+                "meeting_assistant",
+            ]
+        )
+        volume = subprocess.check_output(
+            [
+                "docker",
+                "exec",
+                source + "api",
+                "tar",
+                "cf",
+                "-",
+                "appdata",
+            ]
+        )
+    with lab.stack(seed=False) as target, httpx.Client(base_url=lab.BASE) as client:
+        sql = ["psql", "-U", "postgres", "-d", "meeting_assistant", "-v", "ON_ERROR_STOP=1"]
+        subprocess.run(
+            ["docker", "exec", "-i", target + "db", *sql, "-q", "-1"],
+            input=db,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["docker", "exec", "-i", target + "api", "tar", "xf", "-"], input=volume, check=True
+        )
+        login(client)
+        assert exported(client, path) == expected
+        assert client.get(path + "/audio").raise_for_status().content == audio
+        assert get(client, path + "/edits")["total"] == 1
+        mid = path.split("/")[-1]
+
+        def files():
+            return lab.cmd("docker", "exec", target + "api", "find", "appdata", "-type", "f")
+
+        assert f"artifacts/{mid}/" in files() and f"audio/{mid}/" in files()
+        assert client.delete(path).status_code == 204
+        assert not files() and client.get(path).status_code == 404
+        tables = (
+            "meetings",
+            "jobs",
+            "summaries",
+            "segments",
+            "speakers",
+            "action_items",
+            "edit_events",
+            "ai_outputs",
+            "idempotency_keys",
+            "failed_upload_cleanups",
+        )
+        query = " UNION ALL ".join(f"SELECT count(*) FROM {table}" for table in tables)
+        counts = lab.cmd("docker", "exec", target + "db", *sql, "-Atc", query)
+        assert counts.splitlines() == ["0"] * len(tables), counts
