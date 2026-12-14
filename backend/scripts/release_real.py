@@ -99,10 +99,17 @@ def run():
         path = "/api/v1/meetings/" + payload["meeting"]["id"]
         wait_job(client, "/api/v1/jobs/" + payload["job"]["id"], timeout=300)
         transcript = get(client, path + "/transcript")
+        assert get(client, "/api/v1/config")["llm_enabled"] is False
+        summary = get(client, path + "/summary")
+        assert summary["status"] == "disabled" and summary["content"] is None
+        events = lab.cmd("docker", "exec", project + "worker", "cat", "/tmp/summary-events")
+        assert events == "0", events
+        print("Số sự kiện mạng Python trong summarize", events)
         segments = transcript["segments"]
         assert transcript["status"] == "ready" and any(s["text"].strip() for s in segments)
         for variant in ("ai_original", "current"):
             data = exported(client, path, variant)
+            assert data["summary"] is None
             assert [s["text"] for s in data["segments"]] == [s["text"] for s in segments]
         verify_erasure(project, client, path)
         print(

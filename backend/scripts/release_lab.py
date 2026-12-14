@@ -79,6 +79,7 @@ networks:
     )
     worker_env = (
         """      PIPELINE_BACKEND: real
+      PYTHONPATH: /app/backend/scripts/offline_probe:/app/backend
       LLM_PROVIDER: disabled
       HF_HUB_OFFLINE: "1"
 """
