@@ -237,3 +237,26 @@ def restore() -> None:
         query = " UNION ALL ".join(f"SELECT count(*) FROM {table}" for table in tables)
         counts = lab.cmd("docker", "exec", target + "db", *sql, "-Atc", query)
         assert counts.splitlines() == ["0"] * len(tables), counts
+
+
+def restart() -> None:
+    with lab.stack() as project, httpx.Client(base_url=lab.BASE) as client:
+        login(client)
+        path = ready(client)
+        draft = get(client, path + "/transcript")["segments"][0]
+        winner = (
+            edit(client, path, draft, "Cập nhật trước khi khởi động lại").raise_for_status().json()
+        )
+        lab.cmd("docker", "restart", project + "api", timeout=60)
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            try:
+                if client.get("/ready", timeout=2).is_success:
+                    break
+            except httpx.TransportError:
+                pass
+            time.sleep(0.5)
+        else:
+            raise TimeoutError("API chưa sẵn sàng")
+        conflict(client, path, draft, winner)
+        assert get(client, path + "/transcript")["segments"][0] == winner
