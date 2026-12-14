@@ -175,6 +175,16 @@ docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
 ```
 Biến trong `.env`: `HF_TOKEN` (tải model diarization lần đầu), `HF_HUB_DIR` (thư mục cache Hugging Face trên máy để dùng lại model đã tải), `HF_HUB_OFFLINE=1`, `LLM_PROVIDER`, `GEMINI_API_KEY`. Máy có `nvidia-container-toolkit`: thêm `WORKER_VARIANT=cuda` và `-f docker-compose.gpu.yml`. Trên CPU, 1 phút audio mất khoảng 2 phút xử lý; trên GTX 1650 Ti, cuộc họp 60 phút mất khoảng 10 phút (`evaluation/performance/results/`).
 
+### 4.5. Deploy production và CI/CD
+
+Image phát hành trên GHCR qua workflow `cd.yml` (publish → staging smoke test → GitHub Release khi gắn tag `v*`). Deploy lên máy demo, mở ra Internet qua Cloudflare Tunnel:
+
+```bash
+scripts/deploy.sh init && scripts/deploy.sh up latest && scripts/deploy.sh tunnel
+```
+
+Chi tiết, sơ đồ CI/CD và chạy GPU trong Docker: [docs/deploy/README.md](docs/deploy/README.md).
+
 ---
 
 ## 5. Quy chuẩn Kiểm tra Chất lượng (Quality Gates)
