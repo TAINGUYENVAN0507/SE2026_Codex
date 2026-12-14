@@ -103,6 +103,58 @@ def test_same_key_and_same_upload_replays_the_first_meeting(
     assert _meetings(db_session) == 1
 
 
+def test_upload_session_loss_releases_reservation(
+    db_session: Session, user: User, storage: LocalStorage, monkeypatch, client: TestClient
+) -> None:
+    """Mất phiên trước khi lưu file không được giữ key đã đặt trước."""
+    from fastapi import UploadFile
+
+    from app.services.meetings.upload import handle_meeting_upload
+
+    class Interrupted(BaseException):
+        pass
+
+    def disconnect(**kwargs):
+        raise Interrupted
+
+    key = str(uuid.uuid4())
+    with monkeypatch.context() as patch, Session(db_session.get_bind()) as session:
+        patch.setattr(storage, "save_upload", disconnect)
+        with pytest.raises(Interrupted):
+            handle_meeting_upload(
+                session,
+                storage,
+                UploadFile(io.BytesIO(_wav()), filename="a.wav"),
+                user.id,
+                key,
+                title="Họp A",
+                probe=disconnect,
+            )
+    assert _create(client, key).status_code == 201
+    assert _meetings(db_session) == 1
+
+
+def test_commit_ack_loss_keeps_successful_upload(
+    db_session: Session, client: TestClient, storage: LocalStorage, monkeypatch
+) -> None:
+    """Mất phản hồi COMMIT không được xóa file đã có meeting hợp lệ."""
+    key = str(uuid.uuid4())
+    commit = db_session.commit
+
+    def lose_ack():
+        commit()
+        if _meetings(db_session):
+            raise RuntimeError("Mất xác nhận sau khi ghi")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db_session, "commit", lose_ack)
+        assert _create(client, key).status_code == 500
+    replay = _create(client, key)
+    assert replay.status_code == 201 and replay.headers.get("Idempotent-Replayed") == "true"
+    assert _meetings(db_session) == 1
+    assert storage.get_audio_path(replay.json()["meeting"]["id"], "wav").read_bytes() == _wav()
+
+
 @pytest.mark.parametrize("failure", ["storage", "too-large", "probe", "commit"])
 def test_upload_failure_cleans_files_and_allows_the_same_key_again(
     client: TestClient, db_session: Session, storage: LocalStorage, monkeypatch, failure: str
@@ -134,14 +186,14 @@ def test_upload_failure_cleans_files_and_allows_the_same_key_again(
             commit = db_session.commit
             calls = 0
 
-            def fail_second_commit():
+            def fail_first_commit():
                 nonlocal calls
                 calls += 1
-                if calls == 2:
+                if calls == 1:
                     raise RuntimeError("Lỗi commit tổng hợp")
                 return commit()
 
-            failing.setattr(db_session, "commit", fail_second_commit)
+            failing.setattr(db_session, "commit", fail_first_commit)
         response = _create(client, key, audio=audio)
     expected_status = {"too-large": 413, "probe": 422}.get(failure, 500)
     assert response.status_code == expected_status, response.text
@@ -238,6 +290,43 @@ def test_same_key_with_another_filename_and_no_title_answers_422(
     assert r.status_code == 422, f"{r.status_code} replayed={r.headers.get('Idempotent-Replayed')}"
     assert r.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
     assert _meetings(db_session) == 1
+
+
+def test_concurrent_retry_replays_one_committed_job(
+    db_session: Session, user: User, storage: LocalStorage
+) -> None:
+    """Hai request cùng key phải nhận cùng một job, duy nhất một phản hồi phát lại."""
+    mid = str(uuid.uuid4())
+    db_session.add(Meeting(id=mid, owner_id=user.id, title="Test", status="failed"))
+    db_session.commit()
+    uid = user.id
+    engine = db_session.get_bind()
+    key = str(uuid.uuid4())
+    barrier = Barrier(2)
+
+    def request():
+        with Session(engine) as session:
+            app = create_app()
+            owner = session.get(User, uid)
+            app.dependency_overrides[get_db] = lambda: session
+            app.dependency_overrides[get_current_user] = lambda: owner
+            app.dependency_overrides[get_storage] = lambda: storage
+            with TestClient(app) as client:
+                barrier.wait(timeout=5)
+                return client.post(
+                    f"/api/v1/meetings/{mid}/jobs",
+                    json={"from_stage": "summarize"},
+                    headers={"Idempotency-Key": key},
+                )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(request) for _ in range(2)]
+        responses = [f.result(timeout=15) for f in futures]
+    assert all(r.status_code == 202 for r in responses)
+    assert responses[0].json() == responses[1].json()
+    assert sum(r.headers.get("Idempotent-Replayed") == "true" for r in responses) == 1
+    jobs = db_session.scalars(select(Job.id).where(Job.meeting_id == mid)).all()
+    assert jobs == [responses[0].json()["id"]]
 
 
 def test_concurrent_same_key_with_different_titles_returns_201_and_422(

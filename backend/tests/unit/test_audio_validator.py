@@ -4,16 +4,65 @@ import json
 import shutil
 import subprocess
 import wave
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 
 from app.core.errors import APIError
 from app.services.audio_validator import (
+    AudioProbeResult,
     probe_audio,
+    probe_upload,
     validate_audio_file,
     validate_extension_and_mime,
 )
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_only_overlapping_identical_probes_are_shared(monkeypatch, failure: bool) -> None:
+    """Buộc hai lượt trùng chồng nhau, không phụ thuộc tốc độ khởi động ffprobe."""
+    entered, waiting, finish = Event(), Event(), Event()
+    calls = []
+    original = Future.result
+
+    def observe(self, timeout=None):
+        waiting.set()
+        return original(self, timeout)
+
+    def probe(*, file_path):
+        calls.append(file_path)
+        if file_path == Path("a.wav"):
+            entered.set()
+            assert finish.wait(5)
+            if failure:
+                raise OSError
+        return AudioProbeResult(duration_sec=2, format_name="wav")
+
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(probe_upload, probe, Path("a.wav"), "one", "sha")
+        try:
+            assert entered.wait(5)
+            with monkeypatch.context() as patch:
+                patch.setattr(Future, "result", observe)
+                second = pool.submit(probe_upload, probe, Path("b.wav"), "one", "sha")
+                assert waiting.wait(5)
+            probe_upload(probe, Path("c.wav"), "two", "sha")
+            probe_upload(probe, Path("d.wav"), "one", "other")
+            probe_upload(probe, Path("e.mp3"), "one", "sha")
+            assert len(calls) == 4
+        finally:
+            finish.set()
+        if failure:
+            with pytest.raises(OSError):
+                first.result()
+        else:
+            assert first.result().duration_sec == 2
+        assert second.result().duration_sec == 2
+        assert calls.count(Path("b.wav")) == int(failure)
+    probe_upload(probe, Path("f.wav"), "one", "sha")
+    assert calls[-1] == Path("f.wav")
 
 
 @pytest.fixture

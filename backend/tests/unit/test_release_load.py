@@ -47,3 +47,44 @@ def test_lab_rejects_unsafe_name_and_excess_admission():
         measure("test", "../outside")
     with pytest.raises(ValueError), stack(limit=21):
         pytest.fail("Không được khởi động project")
+
+
+def test_distinct_workload_preserves_wav_length_and_rate(tmp_path):
+    import io
+    import wave
+
+    from scripts.load_vt018 import client_audio, make_wav
+    from scripts.release_lab import measure
+
+    path = tmp_path / "generated.wav"
+    make_wav(path)
+    original = client_audio(path, 0, False)
+    payloads = {client_audio(path, i, True) for i in range(247)}
+    assert len(payloads) == 247 and original not in payloads
+    for body in payloads:
+        assert len(body) == len(original)
+        with wave.open(io.BytesIO(body)) as wav:
+            assert wav.getframerate() == 16000 and wav.getnframes() == 48000
+    for count in (0, 41):
+        with pytest.raises(ValueError):
+            measure("test", "unused", n=40, client_procs=count)
+
+
+def test_soak_rejects_resource_gaps_and_container_restarts(monkeypatch):
+    from scripts import release_soak as soak
+
+    assert soak.memory_mib("0.5GiB") == 512
+    assert soak.memory_mib("512KiB") == 0.5
+    assert soak.memory_mib("12MiB") == 12
+    with pytest.raises(ValueError):
+        soak.memory_mib("--")
+    row = {"missing": [], "restarted": [], "services": {"api": {"memory": "1GiB", "restarts": 0}}}
+    monkeypatch.setattr(soak.compose_samples, "sample", lambda *_: row)
+    assert soak.snapshot("test", {}) == {"api": 1024}
+    row["services"]["api"]["restarts"] = 1
+    with pytest.raises(RuntimeError):
+        soak.snapshot("test", {})
+    row["services"]["api"]["restarts"] = 0
+    row["missing"] = ["db"]
+    with pytest.raises(RuntimeError):
+        soak.snapshot("test", {})

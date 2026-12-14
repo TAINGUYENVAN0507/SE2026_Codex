@@ -461,6 +461,16 @@ def make_client(base: str) -> httpx.Client:
     )
 
 
+def client_audio(wav: Path, client_id: int, distinct: bool) -> bytes:
+    """Đổi hai mẫu PCM cuối của WAV tổng hợp để mỗi client có SHA-256 riêng."""
+    body = wav.read_bytes()
+    if not distinct:
+        return body
+    if len(body) < 48 or body[:4] != b"RIFF" or body[36:40] != b"data":
+        raise ValueError("Cần WAV PCM do công cụ sinh tải tạo")
+    return body[:-4] + (client_id + 1).to_bytes(4, "little")
+
+
 def client_run(
     i,
     base,
@@ -475,6 +485,7 @@ def client_run(
     detail,
     on_uploaded=None,
     searches=0,
+    distinct=False,
 ):
     with make_client(base) as c:
         try:
@@ -495,7 +506,7 @@ def client_run(
         except threading.BrokenBarrierError:
             return
         start.wait()
-        body = wav.read_bytes()
+        body = client_audio(wav, i, distinct)
         t0 = time.perf_counter()
         # Kết nối nằm rảnh từ lúc đăng nhập tới lúc upload (so với timeout keep-alive của uvicorn).
         idle.append(t0 - logged_in)
@@ -556,7 +567,16 @@ def client_run(
 
 
 def run_clients(
-    ids, base, wav, polls, interval, on_ready, on_abort, on_uploads_done=None, searches=0
+    ids,
+    base,
+    wav,
+    polls,
+    interval,
+    on_ready,
+    on_abort,
+    on_uploads_done=None,
+    searches=0,
+    distinct=False,
 ):
     """Chạy các client trong process hiện tại: đăng nhập hết, gọi on_ready (chặn tới lúc thả),
     rồi thả mọi thread cùng lúc. Trả về (rows, errors)."""
@@ -580,7 +600,7 @@ def run_clients(
         threading.Thread(
             target=client_run,
             args=(i, base, wav, ready, start, polls, interval, rows, errors, idle, detail),
-            kwargs={"on_uploaded": on_uploaded, "searches": searches},
+            kwargs={"on_uploaded": on_uploaded, "searches": searches, "distinct": distinct},
         )
         for i in ids
     ]
@@ -618,6 +638,7 @@ def child_main(
     cpus=None,
     uploaded=None,
     searches=0,
+    distinct=False,
 ):
     """Một process client (--client-procs > 1): mọi process đăng nhập xong mới cùng được thả."""
     global LOGIN_SLOTS
@@ -640,6 +661,7 @@ def child_main(
             all_ready.abort,
             uploaded and uploaded.set,
             searches,
+            distinct,
         )
     )
 
@@ -707,6 +729,7 @@ def main() -> int:
         action="store_true",
         help="giữ audio/ và artifacts/ của các meeting lượt đo tạo (mặc định xóa sau lượt)",
     )
+    ap.add_argument("--distinct-audio", action="store_true", help="Dùng WAV khác nhau giữa client")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     if args.threshold is None:
@@ -888,6 +911,7 @@ def measure_requests(
                 lambda: None,
                 after_uploads,
                 args.search,
+                args.distinct_audio,
             )
             client_cpu = [cpu]
         else:
@@ -913,6 +937,7 @@ def measure_requests(
                         client_cpus,
                         uploaded[k],
                         args.search,
+                        args.distinct_audio,
                     ),
                 )
                 for k in range(args.client_procs)
