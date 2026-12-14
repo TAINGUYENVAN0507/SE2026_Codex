@@ -1,0 +1,129 @@
+# Bản production: chạy từ image đã phát hành trên GHCR (workflow cd.yml), không build tại chỗ.
+# Dùng qua scripts/deploy.sh (xem docs/deploy/README.md):
+#
+#   scripts/deploy.sh init          # sinh .env.deploy: JWT_SECRET, POSTGRES_PASSWORD ngẫu nhiên
+#   scripts/deploy.sh up [TAG]      # kéo image TAG (mặc định latest) và chạy
+#   scripts/deploy.sh tunnel        # mở URL https công khai qua Cloudflare Tunnel
+#
+# Khác bản dev (docker-compose.yml): ENVIRONMENT=production (cookie Secure, chặn JWT_SECRET mặc
+# định), mật khẩu Postgres lấy từ .env.deploy, Postgres không mở cổng ra host, giao diện chỉ
+# nghe ở 127.0.0.1 (ra ngoài máy thì qua tunnel), worker chạy pipeline AI thật.
+# Máy có nvidia-container-toolkit: WORKER_VARIANT=cuda và thêm -f docker-compose.gpu.yml
+# (deploy.sh tự làm khi WORKER_VARIANT=cuda).
+name: meeting-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?chạy scripts/deploy.sh init}@db:5432/meeting_assistant
+  ENVIRONMENT: production
+  JWT_SECRET: ${JWT_SECRET:?chạy scripts/deploy.sh init}
+  STORAGE_DIR: /app/backend/appdata
+  PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus_multiproc_dir
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chạy scripts/deploy.sh init}
+      POSTGRES_DB: meeting_assistant
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d meeting_assistant"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  api:
+    image: ${IMAGE_PREFIX:-ghcr.io/tainguyenvan0507/se2026_codex}-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      API_WORKERS: ${API_WORKERS:-2}
+      API_MAX_INFLIGHT: 20
+      # Giao diện hiện phần tóm tắt khi worker có LLM (khác disabled).
+      WORKER_SUMMARIZATION_ENABLED: ${WORKER_SUMMARIZATION_ENABLED:-true}
+    command: >
+      sh -c "python -c 'from app.core.metrics import clean_multiproc_dir; clean_multiproc_dir()'
+      && alembic upgrade head
+      && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+      --workers $${API_WORKERS:-1} --no-access-log"
+    volumes:
+      - appdata:/app/backend/appdata
+      - promdata:/tmp/prometheus_multiproc_dir
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/ready || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    logging: *logging
+
+  worker:
+    image: ${IMAGE_PREFIX:-ghcr.io/tainguyenvan0507/se2026_codex}-worker-${WORKER_VARIANT:-cpu}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      PIPELINE_BACKEND: ${PIPELINE_BACKEND:-real}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      ASR_MODEL: ${ASR_MODEL:-large-v3-turbo}
+      LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
+      LLM_MODEL: ${LLM_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - appdata:/app/backend/appdata
+      - promdata:/tmp/prometheus_multiproc_dir
+      # Cache model: thư mục trên máy (HF_HUB_DIR) hoặc volume `models` (tải lần đầu ~2 GB).
+      - ${HF_HUB_DIR:-models}:/models/huggingface/hub
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/tainguyenvan0507/se2026_codex}-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # Cloudflare quick tunnel: URL https://<ngẫu nhiên>.trycloudflare.com trỏ vào web, không cần
+  # tài khoản hay mở cổng router. Chỉ chạy khi bật profile `tunnel` (deploy.sh tunnel).
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://web:8080
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:
+  appdata:
+  promdata:
+  models:
