@@ -428,6 +428,32 @@ def test_erasure_recovers_after_database_failure_before_commit(
     assert storage.has_meeting_artifacts(kept)
 
 
+def test_account_erasure_includes_upload_committed_during_cleanup(
+    db_session: Session, storage: LocalStorage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lượt ghi qua kết nối khác sau khi đã liệt kê phải được dọn trước phản hồi 204."""
+    owner = _user(db_session, "owner")
+    owner_id = owner.id
+    first = _seed_meeting(db_session, storage, owner)
+    late = []
+    remove = storage.delete_meeting_files
+
+    def interleave(mid: str) -> None:
+        remove(mid)
+        if mid == first:
+            with Session(db_session.get_bind()) as upload:
+                late.append(_seed_meeting(upload, storage, upload.get(User, owner_id)))
+
+    monkeypatch.setattr(storage, "delete_meeting_files", interleave)
+    with _client(db_session, storage, owner) as client:
+        assert client.delete("/api/v1/auth/me").status_code == 204
+    assert len(late) == 1
+    assert db_session.get(User, owner_id) is None
+    assert db_session.get(Meeting, late[0]) is None
+    assert not storage.get_audio_dir(late[0]).exists()
+    assert not storage.has_meeting_artifacts(late[0])
+
+
 def test_erase_long_history(db_session: Session, storage: LocalStorage):
     """Đo từ lúc gửi DELETE đến phản hồi, kiểm độc lập dữ liệu còn lại."""
     from time import perf_counter

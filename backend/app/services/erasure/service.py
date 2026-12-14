@@ -136,15 +136,21 @@ def erase_user(
     if not user:
         return
 
-    # 1. Tìm và xóa toàn bộ cuộc họp của người dùng
-    user_meetings = db.execute(select(Meeting).where(Meeting.owner_id == user_id)).scalars().all()
-    for m in user_meetings:
-        erase_meeting(db=db, storage=storage, meeting_id=m.id, current_user_id=user_id)
+    owned = select(Meeting.id).where(Meeting.owner_id == user_id)
+    meeting_ids = db.scalars(owned).all()
+    while True:
+        for meeting_id in meeting_ids:
+            erase_meeting(db=db, storage=storage, meeting_id=meeting_id, current_user_id=user_id)
 
-    # Khóa tài khoản tới cuối transaction để cùng thứ tự khóa với việc ghi dấu upload.
-    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
-    if user is None:
-        return
+        # Mỗi lần xóa có thể đã nhả khóa. Chỉ kết thúc khi không còn cuộc họp
+        # dưới khóa chặn FK của upload mới, giữ khóa đến lúc xóa tài khoản.
+        user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+        if user is None:
+            return
+        meeting_ids = db.scalars(owned).all()
+        if not meeting_ids:
+            break
+        db.rollback()
     pending_uploads = db.scalars(
         select(FailedUploadCleanup)
         .where(FailedUploadCleanup.owner_id == user_id)
