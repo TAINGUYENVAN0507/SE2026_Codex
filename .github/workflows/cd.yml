@@ -1,0 +1,228 @@
+name: cd
+
+# Continuous delivery (docs/deploy/README.md):
+#   publish  → build 4 image (api, web, worker-cpu, worker-cuda), đẩy lên GHCR
+#   staging  → dựng cả hệ thống từ đúng các image vừa đẩy (docker-compose.prod.yml) trong
+#              runner, chạy scripts/deploy_smoke.sh qua Nginx như người dùng thật
+#   release  → chỉ khi push tag v*: tạo GitHub Release kèm file deploy
+# Production là máy demo: `scripts/deploy.sh up <tag>` kéo image đã qua staging.
+# Trên pull request: không đẩy image, staging build image tại chỗ để kiểm file deploy.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/cd.yml"
+      - "docker-compose.prod.yml"
+      - "docker-compose.gpu.yml"
+      - "scripts/deploy.sh"
+      - "scripts/deploy_smoke.sh"
+      - "infra/docker/**"
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # GHCR cần tên chữ thường.
+  IMAGE_PREFIX: ghcr.io/tainguyenvan0507/se2026_codex
+
+jobs:
+  publish:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            file: infra/docker/api.Dockerfile
+            args: ""
+          - name: web
+            file: infra/docker/web.Dockerfile
+            args: ""
+          - name: worker-cpu
+            file: infra/docker/worker.Dockerfile
+            args: VARIANT=cpu
+          - name: worker-cuda
+            file: infra/docker/worker.Dockerfile
+            args: VARIANT=cuda
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}
+          # sha-<7 ký tự> cho mọi lần; latest cho main; v1.2.3 cho tag.
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.args }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Dùng chung cache với docker-images.yml và worker-image.yml.
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Tóm tắt
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  staging:
+    needs: publish
+    # publish bị bỏ qua trên pull request; staging vẫn chạy với image build tại chỗ.
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: staging
+    env:
+      # Runner không có GPU và không có model: dùng pipeline giả, kiểm phần hạ tầng deploy.
+      PIPELINE_BACKEND: fake
+      LLM_PROVIDER: fake
+      WORKER_VARIANT: cpu
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chọn image
+        id: image
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            echo "prefix=local/se2026" >> "$GITHUB_OUTPUT"
+            echo "tag=ci" >> "$GITHUB_OUTPUT"
+            echo "pull=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "prefix=$IMAGE_PREFIX" >> "$GITHUB_OUTPUT"
+            echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            echo "pull=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: github.event_name == 'pull_request'
+        uses: docker/setup-buildx-action@v3
+      - if: github.event_name == 'pull_request'
+        name: Build api (pull request)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/api.Dockerfile
+          tags: local/se2026-api:ci
+          load: true
+          cache-from: type=gha,scope=api
+      - if: github.event_name == 'pull_request'
+        name: Build web (pull request)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          tags: local/se2026-web:ci
+          load: true
+          cache-from: type=gha,scope=web
+      - if: github.event_name == 'pull_request'
+        name: Build worker-cpu (pull request)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/worker.Dockerfile
+          build-args: VARIANT=cpu
+          tags: local/se2026-worker-cpu:ci
+          load: true
+          cache-from: type=gha,scope=worker-cpu
+
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy
+        env:
+          IMAGE_PREFIX: ${{ steps.image.outputs.prefix }}
+          DEPLOY_PULL: ${{ steps.image.outputs.pull }}
+        run: |
+          scripts/deploy.sh init
+          scripts/deploy.sh up "${{ steps.image.outputs.tag }}"
+
+      - name: Smoke test qua Nginx
+        env:
+          IMAGE_PREFIX: ${{ steps.image.outputs.prefix }}
+        run: scripts/deploy_smoke.sh http://127.0.0.1:8080
+
+      - name: Log khi lỗi
+        if: failure()
+        env:
+          IMAGE_PREFIX: ${{ steps.image.outputs.prefix }}
+        run: |
+          scripts/deploy.sh status || true
+          scripts/deploy.sh logs || true
+
+      - name: Dọn
+        if: always()
+        env:
+          IMAGE_PREFIX: ${{ steps.image.outputs.prefix }}
+        run: scripts/deploy.sh down || true
+
+      - name: Tóm tắt
+        run: |
+          {
+            echo "### Staging đạt smoke test"
+            echo "Image: \`${{ steps.image.outputs.prefix }}-*:${{ steps.image.outputs.tag }}\`"
+            echo ""
+            echo "Deploy lên máy demo: \`scripts/deploy.sh up ${{ steps.image.outputs.tag }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: staging
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo "## Image"
+            for name in api web worker-cpu worker-cuda; do
+              echo "- \`$IMAGE_PREFIX-$name:$TAG\`"
+            done
+            echo ""
+            echo "## Deploy"
+            echo '```bash'
+            echo "scripts/deploy.sh init   # lần đầu"
+            echo "scripts/deploy.sh up $TAG"
+            echo '```'
+            echo "Hướng dẫn: docs/deploy/README.md. Bản này đã qua staging smoke test."
+          } > notes.md
+          gh release create "$TAG" --verify-tag --generate-notes --notes-file notes.md \
+            docker-compose.prod.yml docker-compose.gpu.yml scripts/deploy.sh scripts/deploy_smoke.sh

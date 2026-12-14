@@ -1,0 +1,37 @@
+# Cập nhật dependency tự động. Mỗi hệ sinh thái gom thành một PR mỗi tháng (cảnh báo bảo mật
+# vẫn tạo PR riêng ngay khi có), để PR không lấn át việc phát triển.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /infra/docker
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directories: [/backend, /pipeline]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
