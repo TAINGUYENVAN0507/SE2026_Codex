@@ -132,3 +132,33 @@ def contested() -> None:
             assert points == summary["key_points"]
             references = {i for p in points for i in p["evidence_segment_ids"]}
             assert references and references <= {s["id"] for s in data["segments"]}
+
+
+def playback() -> None:
+    with lab.stack(web=True) as project, httpx.Client(base_url="http://127.0.0.1:18094") as client:
+        login(client)
+        path = ready(client)
+        url = path + "/audio"
+        audio = client.get(url).raise_for_status()
+        assert audio.headers["content-type"] == "audio/wav"
+        headers = {"Range": "bytes=32-127"}
+        seek = client.get(url, headers=headers)
+        assert seek.status_code == 206 and seek.content == audio.content[32:128]
+        assert seek.headers["content-range"] == f"bytes 32-127/{len(audio.content)}"
+        lab.cmd(
+            "docker",
+            "exec",
+            project + "db",
+            "psql",
+            "-U",
+            "postgres",
+            "-d",
+            "meeting_assistant",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            "UPDATE meetings SET retention_until=now()-interval '1 day'",
+        )
+        lab.cmd("docker", "exec", project + "api", "python", "-m", "app.scripts.cleanup")
+        assert client.get(url, headers=headers).status_code == 410
+        assert get(client, path + "/transcript")["segments"]
