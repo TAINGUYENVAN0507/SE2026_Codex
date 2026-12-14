@@ -133,7 +133,13 @@ def stack(limit=20, timeout=10, web=False, scenario="ok", upload_mb=None, seed=T
             cmd(*compose, "down", "--volumes", "--timeout", "2")
 
 
-def measure(project, name, n=40, search=4, inside=False, polls=5):
+def measure(
+    project, name, n=40, search=4, inside=False, polls=5, client_procs=None, distinct=False
+):
+    if client_procs is None:
+        client_procs = 4 if n == 247 else 1
+    if not 1 <= client_procs <= n:
+        raise ValueError("Số process sinh tải phải nằm trong khoảng từ 1 đến số client")
     if not name.isascii() or not name.isalnum():
         raise ValueError("Tên lượt đo chỉ gồm chữ và số ASCII")
     folder = OUT / name
@@ -191,7 +197,7 @@ def measure(project, name, n=40, search=4, inside=False, polls=5):
             "--clients",
             str(n),
             "--client-procs",
-            "4" if n == 247 else "1",
+            str(client_procs),
             "--search",
             str(search),
             "--polls",
@@ -199,6 +205,8 @@ def measure(project, name, n=40, search=4, inside=False, polls=5):
             "--out",
             f"/out/{name}" if inside else str(folder),
         ]
+        if distinct:
+            args.append("--distinct-audio")
         result = sp.run(program + args, cwd=ROOT / "backend", capture_output=True, timeout=300)
         if not (folder / "summary.json").exists():
             raise RuntimeError(result.stderr.decode(errors="replace")[-1200:])

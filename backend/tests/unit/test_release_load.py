@@ -47,3 +47,24 @@ def test_lab_rejects_unsafe_name_and_excess_admission():
         measure("test", "../outside")
     with pytest.raises(ValueError), stack(limit=21):
         pytest.fail("Không được khởi động project")
+
+
+def test_distinct_workload_preserves_wav_length_and_rate(tmp_path):
+    import io
+    import wave
+
+    from scripts.load_vt018 import client_audio, make_wav
+    from scripts.release_lab import measure
+
+    path = tmp_path / "generated.wav"
+    make_wav(path)
+    original = client_audio(path, 0, False)
+    payloads = {client_audio(path, i, True) for i in range(247)}
+    assert len(payloads) == 247 and original not in payloads
+    for body in payloads:
+        assert len(body) == len(original)
+        with wave.open(io.BytesIO(body)) as wav:
+            assert wav.getframerate() == 16000 and wav.getnframes() == 48000
+    for count in (0, 41):
+        with pytest.raises(ValueError):
+            measure("test", "unused", n=40, client_procs=count)
