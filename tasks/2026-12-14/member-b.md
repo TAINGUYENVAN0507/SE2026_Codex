@@ -37,3 +37,31 @@ Tệp mã nằm trong `backend/scripts/`, số đo và tài liệu nằm trong
 Tính từ `6b99319` theo tác giả B, loại merge. 86 commit trước hôm nay và 14
 commit trong ngày. Đối chiếu qua lịch sử đầy đủ vì nhánh đã cập nhật từ main
 bằng fast-forward sau các PR, một số commit nằm ở nhánh cha thứ hai của merge.
+
+## Bổ sung sau mốc 100 · Ba đợt ổn định đã duyệt
+
+Các mốc bên trên phản ánh thời điểm chốt lịch ban đầu tại `f3eea3d`. Phần bổ sung thuộc [PR #113](https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/113) từ `haquang` vào `main`, không tính lại lịch 100 commit. Không merge.
+
+| Đợt | Xong | Task ID | Nội dung | Commit |
+|---:|:---:|---|---|---|
+| 1 | [x] | BE-18 | Kiểm tra lại upload trước khi xóa tài khoản | `77d29c6` |
+| 1 | [x] | BE-13 | Ghi job và phản hồi retry trong cùng giao dịch | `672531a` |
+| 1 | [x] | BE-13 | Đối chiếu hai phiên retry cùng key | `e25b228` |
+| 1 | [x] | BE-04 | Phục hồi khi mất xác nhận upload | `7132587` |
+| 2 | [x] | BE-18 | Xóa theo lô PostgreSQL | `ae85d36` |
+| 2 | [x] | BE-18 | Chặn tăng số truy vấn và kiểm tra lỗi giữa lô | `af977cc` |
+| 2 | [x] | BE-04 | Gộp kiểm tra tệp trùng đang chạy | `6cfee09` |
+| 2 | [x] | BE-16 | Cố định số process và thêm WAV khác nhau | `76d6ee5` |
+| 2 | [x] | BE-16 | Đo tải liên tục và bộ nhớ | `8535551` |
+| 3 | [x] | BE-15 | Chạy ASR thật, xuất và xóa | `7637946` |
+| 3 | [x] | BE-10 | Kiểm chứng summarize ngoại tuyến | `6f11f2d` |
+| 3 | [x] | BE-15 | Tự động hóa chín ca nghiệm thu | `11a9e82` |
+| 3 | [x] | BE-16 | Thêm kiểm tra OpenAPI và Compose cho PR | `cd7dfab` |
+| 3 | [x] | BE-16 | Ghi bằng chứng tải, ASR và hướng dẫn khôi phục | `423f0e9` |
+| 3 | [x] | G0 | Đối chiếu ba đợt ngoài lịch 100 | commit này |
+
+- [x] Bổ sung cho 088–089 bằng ASR thật trên CPU với mẫu tổng hợp, LLM tắt. Chưa đánh giá GPU, chất lượng nhận dạng hoặc tách người nói bằng model cần quyền truy cập.
+- [x] Linux cục bộ và CI đều đạt 807/807 tại `cd7dfab`. GitHub đạt 18/18 kiểm tra gồm chín ca trong job release. Sau mốc này chỉ bổ sung tài liệu và số đo.
+- [x] Đo 16 lượt với bốn process sinh tải và tính lại p95 trên 30.760 phản hồi. Xem [kết quả và giới hạn](../../docs/backend/stability-2026-12-14/README.md).
+- [ ] Chưa đạt ngưỡng ở 239 và 247 client kể cả khi dừng các bài thử khác. Cần đo trên cấu hình triển khai trước khi phát hành.
+- [ ] Chờ A và C xác nhận phạm vi phụ trách, nhóm trưởng review PR và quyết định phát hành.
