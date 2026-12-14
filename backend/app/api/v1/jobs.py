@@ -31,7 +31,7 @@ from app.db.models.transcript import Segment
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.job import JobErrorOut, JobOut, JobRetryCreate
-from app.services.idempotency import IdempotencyCheckResult, IdempotencyService
+from app.services.idempotency import IdempotencyService
 from app.services.meetings.locking import acquire_meeting_lock
 from app.services.meetings.queries import get_latest_job_for_meeting
 from app.services.retention import is_audio_retention_expired
@@ -46,17 +46,6 @@ router = APIRouter(
 )
 
 meeting_jobs_router = APIRouter()
-
-
-def _release_idempotency_key(
-    db: Session,
-    idempotency_service: IdempotencyService | None,
-    idem_res: IdempotencyCheckResult | None,
-) -> None:
-    """Giải phóng Idempotency-Key khi yêu cầu bị từ chối trước lúc tạo job."""
-    if idempotency_service and idem_res and idem_res.record_id:
-        idempotency_service.fail(session=db, record_id=idem_res.record_id)
-        db.commit()
 
 
 def serialize_job(job: Job) -> JobOut:
@@ -201,26 +190,6 @@ def retry_meeting_job(
             if idem_res.response_code:
                 response.status_code = idem_res.response_code
             return JobOut.model_validate(idem_res.response_body)
-        db.commit()
-
-        # Commit key nhả khóa; đọc lại trạng thái mới nhất trước khi kiểm bản sửa và tạo job.
-        try:
-            meeting = acquire_meeting_lock(
-                db,
-                select(Meeting)
-                .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-                .with_for_update(),
-            )
-        except APIError:
-            _release_idempotency_key(db, idempotency_service, idem_res)
-            raise
-        if meeting is None:
-            _release_idempotency_key(db, idempotency_service, idem_res)
-            raise APIError(
-                code="MEETING_NOT_FOUND",
-                message="Không tìm thấy cuộc họp được yêu cầu.",
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
 
     # 2. Đang có job queued hoặc running (hoặc retry_scheduled) thì 409 JOB_ALREADY_ACTIVE kèm job
     active_job = db.execute(
@@ -231,7 +200,7 @@ def retry_meeting_job(
     ).scalar_one_or_none()
     if active_job:
         active_job_out = serialize_job(active_job)
-        _release_idempotency_key(db, idempotency_service, idem_res)
+        db.rollback()
         raise APIError(
             code="JOB_ALREADY_ACTIVE",
             message="Cuộc họp hiện đang có một tiến trình xử lý đang chạy.",
@@ -246,7 +215,7 @@ def retry_meeting_job(
         and latest_job.status == "succeeded"
         and (payload.from_stage is None or payload.from_stage == latest_job.from_stage)
     ):
-        _release_idempotency_key(db, idempotency_service, idem_res)
+        db.rollback()
         raise APIError(
             code="JOB_ALREADY_SUCCEEDED",
             message="Cuộc họp đã được xử lý thành công.",
@@ -274,7 +243,7 @@ def retry_meeting_job(
         )
 
         if has_user_edits:
-            _release_idempotency_key(db, idempotency_service, idem_res)
+            db.rollback()
             raise APIError(
                 code="HAS_USER_EDITS",
                 message="Cuộc họp đã có chỉnh sửa thủ công, không thể chạy lại từ đầu.",
@@ -284,7 +253,7 @@ def retry_meeting_job(
     # 4b. Mọi stage ngoài summarize đều cần tệp âm thanh còn hạn và còn trong storage
     if payload.from_stage != "summarize":
         if is_audio_retention_expired(meeting.retention_until):
-            _release_idempotency_key(db, idempotency_service, idem_res)
+            db.rollback()
             raise APIError(
                 code="AUDIO_EXPIRED",
                 message="Tệp âm thanh đã hết hạn lưu trữ và đã được dọn dẹp.",
@@ -294,7 +263,7 @@ def retry_meeting_job(
             not meeting.audio_path
             or storage.resolve_audio_file(meeting.id, meeting.audio_path) is None
         ):
-            _release_idempotency_key(db, idempotency_service, idem_res)
+            db.rollback()
             raise APIError(
                 code="AUDIO_NOT_FOUND",
                 message="Không tìm thấy tệp âm thanh của cuộc họp.",
@@ -333,29 +302,40 @@ def retry_meeting_job(
     meeting.updated_at = now
 
     try:
+        # Giữ khóa cuộc họp đến khi job và phản hồi gửi lại cùng bền vững.
+        db.flush()
+        job_out = serialize_job(new_job)
+        if idempotency_service and idem_res and idem_res.record_id:
+            idempotency_service.complete(
+                session=db,
+                record_id=idem_res.record_id,
+                response_code=status.HTTP_202_ACCEPTED,
+                response_body=job_out.model_dump(mode="json"),
+            )
         db.commit()
         logger.info(
             "Job %s đã được tạo lại cho cuộc họp %s",
-            new_job.id,
-            meeting.id,
+            job_out.id,
+            job_out.meeting_id,
             extra={
                 "event": "job_created",
-                "job_id": new_job.id,
-                "meeting_id": meeting.id,
-                "stage": new_job.stage,
-                "attempt": new_job.attempt,
+                "job_id": job_out.id,
+                "meeting_id": job_out.meeting_id,
+                "stage": job_out.stage,
+                "attempt": job_out.attempt,
                 "status": "queued",
             },
         )
     except IntegrityError as exc:
         db.rollback()
-        _release_idempotency_key(db, idempotency_service, idem_res)
         active_job = db.execute(
             select(Job).where(
                 Job.meeting_id == meeting.id,
                 Job.status.in_(["queued", "running", "retry_scheduled"]),
             )
         ).scalar_one_or_none()
+        if active_job is None:
+            raise
         raise APIError(
             code="JOB_ALREADY_ACTIVE",
             message="Cuộc họp hiện đang có một tiến trình xử lý đang chạy.",
@@ -365,15 +345,8 @@ def retry_meeting_job(
             },
         ) from exc
 
-    job_out = serialize_job(new_job)
-
-    if idempotency_service and idem_res and idem_res.record_id:
-        idempotency_service.complete(
-            session=db,
-            record_id=idem_res.record_id,
-            response_code=status.HTTP_202_ACCEPTED,
-            response_body=job_out.model_dump(mode="json"),
-        )
-        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     return job_out

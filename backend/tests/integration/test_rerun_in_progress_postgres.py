@@ -613,50 +613,37 @@ def test_busy_meeting_lock_returns_503_with_a_bounded_wait(
         get_settings.cache_clear()
 
 
-def test_key_is_released_if_relocking_after_idempotency_commit_times_out(
+def test_key_and_job_become_visible_in_the_same_transaction(
     db_session: Session, storage: LocalStorage, make_client, monkeypatch
 ) -> None:
-    """Transaction chen giữa hai lần khóa không được để key vĩnh viễn ở processing."""
-    from app.api.v1 import jobs as job_routes
-    from app.core.config import get_settings
+    """Kết nối khác không được thấy key hoặc job mới trước khi lưu phản hồi."""
     from app.db.models.idempotency import IdempotencyKey
+    from app.services.idempotency import IdempotencyService
 
-    monkeypatch.setenv("DB_LOCK_TIMEOUT_MS", "100")
-    get_settings.cache_clear()
     user, meeting, _, _ = _meeting_with_transcript(db_session, storage, "ready", "succeeded")
-    meeting_id = meeting.id
-    acquire = job_routes.acquire_meeting_lock
-    calls = 0
     key = str(uuid.uuid4())
-    try:
-        with Session(db_session.get_bind()) as blocker, make_client(user) as client:
+    original = IdempotencyService.complete
+    seen = []
 
-            def lock_between_transactions(db, statement):
-                nonlocal calls
-                calls += 1
-                if calls == 2:
-                    blocker.execute(
-                        select(Meeting).where(Meeting.id == meeting_id).with_for_update()
-                    )
-                return acquire(db, statement)
+    def inspect_before_commit(service, **kwargs):
+        job_id = kwargs["response_body"]["id"]
+        with Session(db_session.get_bind()) as other:
+            seen.append((other.get(IdempotencyKey, kwargs["record_id"]), other.get(Job, job_id)))
+        original(service, **kwargs)
 
-            monkeypatch.setattr(job_routes, "acquire_meeting_lock", lock_between_transactions)
-            base = f"/api/v1/meetings/{meeting_id}/jobs"
-            response = client.post(
-                base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
-            )
-            assert response.status_code == 503, response.text
-            assert response.headers["Retry-After"] == "2"
-            assert (
-                db_session.scalar(select(IdempotencyKey).where(IdempotencyKey.key == key)) is None
-            )
-            blocker.rollback()
-            retried = client.post(
-                base, json={"from_stage": "asr"}, headers={"Idempotency-Key": key}
-            )
-            assert retried.status_code == 202, retried.text
-    finally:
-        get_settings.cache_clear()
+    monkeypatch.setattr(IdempotencyService, "complete", inspect_before_commit)
+    with make_client(user) as client:
+        response = client.post(
+            f"/api/v1/meetings/{meeting.id}/jobs",
+            json={"from_stage": "asr"},
+            headers={"Idempotency-Key": key},
+        )
+    assert response.status_code == 202
+    assert seen == [(None, None)]
+    with Session(db_session.get_bind()) as other:
+        saved = other.scalar(select(IdempotencyKey).where(IdempotencyKey.key == key))
+        assert saved.status == "completed" and saved.response_body == response.json()
+        assert other.get(Job, saved.response_body["id"]) is not None
 
 
 def test_relocking_refreshes_a_meeting_loaded_after_the_idempotency_commit(

@@ -338,6 +338,39 @@ def test_rt10_idempotency_replay_and_succeeded(
     assert res4.json()["error"]["code"] == "JOB_ALREADY_SUCCEEDED"
 
 
+def test_retry_rolls_back_job_and_key_if_response_storage_fails(
+    app_with_db, test_db: Session, test_storage: LocalStorage, users, monkeypatch
+) -> None:
+    """Lỗi ghi kết quả không được để lại job đã commit hoặc key đang xử lý."""
+    from app.services.idempotency import IdempotencyService
+
+    owner = users["a"]
+    meeting = Meeting(id=str(uuid.uuid4()), owner_id=owner.id, title="Test", status="failed")
+    _attach_audio(test_storage, meeting)
+    test_db.add(meeting)
+    test_db.commit()
+    path = f"/api/v1/meetings/{meeting.id}/jobs"
+    client = create_auth_client(app_with_db, owner)
+    headers = {"Idempotency-Key": str(uuid.uuid4())}
+
+    def interrupt(*args, **kwargs):
+        raise RuntimeError("Lỗi ghi kết quả")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(IdempotencyService, "complete", interrupt)
+        with pytest.raises(RuntimeError, match="Lỗi ghi kết quả"):
+            client.post(path, json={}, headers=headers)
+    test_db.rollback()
+    assert test_db.scalar(select(Job)) is None
+    assert test_db.scalar(select(IdempotencyKey)) is None
+    assert test_db.get(Meeting, meeting.id).status == "failed"
+    first = client.post(path, json={}, headers=headers)
+    replay = client.post(path, json={}, headers=headers)
+    assert first.status_code == replay.status_code == 202
+    assert first.json() == replay.json()
+    assert replay.headers["Idempotent-Replayed"] == "true"
+
+
 def test_job_conflict_when_user_has_edits(
     app_with_db, test_db: Session, users: dict[str, User]
 ) -> None:
