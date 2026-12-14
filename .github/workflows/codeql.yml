@@ -1,0 +1,44 @@
+name: codeql
+
+# Quét bảo mật mã nguồn (SAST) cho backend/pipeline (Python) và frontend (TypeScript).
+# Kết quả nằm ở tab Security → Code scanning của repo.
+on:
+  pull_request:
+    paths: ["backend/**", "pipeline/**", "frontend/src/**", ".github/workflows/codeql.yml"]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # Không quét test, evaluation và file sinh tự động.
+          config: |
+            paths-ignore:
+              - "**/tests/**"
+              - "**/*.test.ts"
+              - "**/*.test.tsx"
+              - "frontend/e2e/**"
+              - "evaluation/**"
+              - "frontend/src/api/schema.d.ts"
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
