@@ -68,3 +68,23 @@ def test_distinct_workload_preserves_wav_length_and_rate(tmp_path):
     for count in (0, 41):
         with pytest.raises(ValueError):
             measure("test", "unused", n=40, client_procs=count)
+
+
+def test_soak_rejects_resource_gaps_and_container_restarts(monkeypatch):
+    from scripts import release_soak as soak
+
+    assert soak.memory_mib("0.5GiB") == 512
+    assert soak.memory_mib("512KiB") == 0.5
+    assert soak.memory_mib("12MiB") == 12
+    with pytest.raises(ValueError):
+        soak.memory_mib("--")
+    row = {"missing": [], "restarted": [], "services": {"api": {"memory": "1GiB", "restarts": 0}}}
+    monkeypatch.setattr(soak.compose_samples, "sample", lambda *_: row)
+    assert soak.snapshot("test", {}) == {"api": 1024}
+    row["services"]["api"]["restarts"] = 1
+    with pytest.raises(RuntimeError):
+        soak.snapshot("test", {})
+    row["services"]["api"]["restarts"] = 0
+    row["missing"] = ["db"]
+    with pytest.raises(RuntimeError):
+        soak.snapshot("test", {})
