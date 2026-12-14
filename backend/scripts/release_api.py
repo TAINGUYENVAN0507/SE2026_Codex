@@ -260,3 +260,53 @@ def restart() -> None:
             raise TimeoutError("API chưa sẵn sàng")
         conflict(client, path, draft, winner)
         assert get(client, path + "/transcript")["segments"][0] == winner
+
+
+def isolation() -> None:
+    with (
+        lab.stack() as project,
+        httpx.Client(base_url=lab.BASE) as first,
+        httpx.Client(base_url=lab.BASE) as second,
+    ):
+        email = "second@example.invalid"
+        lab.cmd(
+            "docker",
+            "exec",
+            "-i",
+            project + "api",
+            "python",
+            "-m",
+            "app.scripts.create_user",
+            "--email",
+            email,
+            "--name",
+            "Second",
+            input=lab.load.PASSWORD + "\n",
+        )
+        login(first)
+        second.post(
+            "/api/v1/auth/login", json={"email": email, "password": lab.load.PASSWORD}
+        ).raise_for_status()
+        a, b = ready(first), ready(second)
+        for owner, other, path in ((first, second, a), (second, first, b)):
+            job = rerun(owner, path)
+            wait_job(owner, job)
+            assert exported(owner, path)["segments"]
+            assert owner.get(path + "/audio").status_code == 200
+            for url in (
+                path,
+                job,
+                path + "/export?format=json",
+                path + "/audio",
+                path + "/transcript",
+            ):
+                assert other.get(url).status_code == 404
+            assert other.post(path + "/jobs", json={"from_stage": "summarize"}).status_code == 404
+            assert other.delete(path).status_code == 404
+        before = exported(second, b)
+        audio = second.get(b + "/audio").raise_for_status().content
+        assert first.delete(a).status_code == 204
+        assert first.get(a).status_code == 404
+        assert exported(second, b) == before
+        assert second.get(b + "/audio").raise_for_status().content == audio
+        assert second.delete(b).status_code == 204
