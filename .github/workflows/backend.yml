@@ -11,6 +11,9 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -44,6 +47,32 @@ jobs:
         run: uv sync --locked
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
+      - name: Check OpenAPI
+        run: uv run --locked python scripts/generate_openapi.py --check
       - name: Test
         run: uv run pytest
 
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      LOAD_API_IMAGE: release-api:local
+      LOAD_WEB_IMAGE: release-web:local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build API and web from this checkout
+        run: |
+          docker build -f infra/docker/api.Dockerfile -t "$LOAD_API_IMAGE" .
+          docker build -f infra/docker/web.Dockerfile -t "$LOAD_WEB_IMAGE" .
+      - name: Install Chromium
+        working-directory: frontend
+        run: |
+          npm ci --legacy-peer-deps
+          npx playwright install --with-deps chromium
+      - name: Run isolated release scenarios
+        working-directory: backend
+        run: uv run --locked python -m scripts.release_checks
