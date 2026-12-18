@@ -27,12 +27,21 @@ def diarize_engine() -> DiarizeEngine:
     return PyannoteDiarizer(PyannoteConfig.from_env())
 
 
+def clear_model_caches() -> None:
+    """Bỏ model đang giữ trong process (test, hoặc khi cần giải phóng VRAM)."""
+    from meeting_pipeline.engines import pyannote, whisper
+
+    whisper.load_whisper_model.cache_clear()
+    pyannote._cached_pipeline.cache_clear()
+
+
 __all__ = [
     "AsrEngine",
     "DiarizeEngine",
     "VadEngine",
     "WavAudio",
     "asr_engine",
+    "clear_model_caches",
     "diarize_engine",
     "read_wav",
     "vad_engine",

@@ -16,6 +16,7 @@ Hugging Face phải chấp nhận điều kiện sử dụng trên trang của m
 
 from __future__ import annotations
 
+import functools
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -56,17 +57,26 @@ def _waveform(audio: WavAudio) -> Any:
     return torch.from_numpy(load_float32(audio).copy()).unsqueeze(0)
 
 
-def _load_pipeline(config: PyannoteConfig) -> Any:
+def _build_pipeline(model: str, device: str) -> Any:
     import torch
     from pyannote.audio import Pipeline
 
-    pipeline = Pipeline.from_pretrained(config.model, token=os.environ.get("HF_TOKEN") or None)
+    pipeline = Pipeline.from_pretrained(model, token=os.environ.get("HF_TOKEN") or None)
     if pipeline is None:  # pyannote trả None khi không tải được model gated
         raise RuntimeError("Pipeline.from_pretrained trả về None")
-    device = config.device
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
     return pipeline.to(torch.device(device))
+
+
+@functools.lru_cache(maxsize=1)
+def _cached_pipeline(model: str, device: str) -> Any:
+    """Giữ pipeline đã nạp trong process (host thường trú). Lỗi khi nạp không được cache."""
+    return _build_pipeline(model, device)
+
+
+def _load_pipeline(config: PyannoteConfig) -> Any:
+    return _cached_pipeline(config.model, config.device)
 
 
 class PyannoteDiarizer:

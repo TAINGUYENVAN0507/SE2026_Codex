@@ -154,3 +154,47 @@ def test_fake_engines(tmp_path):
     assert FakeVad([(0.5, 1.5)]).speech_regions(audio) == [(0.5, 1.5)]
     with pytest.raises(ValueError):
         FakeVad(error=ValueError("x")).speech_regions(audio)
+
+
+# ------------------------------------------------- model thường trú trong process
+
+
+def test_default_factory_loads_the_model_once(monkeypatch, tmp_path):
+    """Host thường trú gọi asr_engine() mỗi job: model chỉ được nạp một lần."""
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import whisper
+
+    built = []
+
+    def construct(model, device, compute_type):
+        built.append((model, device, compute_type))
+        return FakeModel(segments=[fw_segment(0.0, 1.0, "xin chào")])
+
+    monkeypatch.setattr(whisper, "_construct_whisper", construct)
+    engines.clear_model_caches()
+    for _ in range(2):
+        FasterWhisperAsr(CPU, loader=lambda audio: [0.0]).transcribe(None, lambda v: None)
+    assert built == [("large-v3-turbo", "cpu", "int8_float16")]
+    engines.clear_model_caches()
+
+
+def test_failed_load_is_not_cached(monkeypatch):
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import whisper
+
+    attempts = []
+
+    def construct(*args):
+        attempts.append(args)
+        if len(attempts) == 1:
+            raise RuntimeError("CUDA failed with error out of memory")
+        return FakeModel()
+
+    monkeypatch.setattr(whisper, "_construct_whisper", construct)
+    engines.clear_model_caches()
+    asr = FasterWhisperAsr(CPU, loader=lambda audio: [0.0])
+    with pytest.raises(TransientPipelineError):
+        asr.transcribe(None, lambda v: None)
+    asr.transcribe(None, lambda v: None)
+    assert len(attempts) == 2
+    engines.clear_model_caches()

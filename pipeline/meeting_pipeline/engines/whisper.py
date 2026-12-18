@@ -20,6 +20,7 @@ tham số này đã bị bỏ ở PyAV mới.
 from __future__ import annotations
 
 import ctypes
+import functools
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -90,6 +91,23 @@ def _oom() -> TransientPipelineError:
     return TransientPipelineError(ErrorCode.OUT_OF_MEMORY, None, "hết bộ nhớ GPU khi chạy ASR")
 
 
+def _construct_whisper(model: str, device: str, compute_type: str) -> Any:
+    if device == "cuda":
+        preload_cuda_libs()
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(model, device=device, compute_type=compute_type)
+
+
+@functools.lru_cache(maxsize=1)
+def load_whisper_model(model: str, device: str, compute_type: str) -> Any:
+    """Model đã nạp được giữ lại trong process (host thường trú dùng lại giữa các job).
+
+    `maxsize=1`: đổi model hay device thì bỏ model cũ. Lỗi khi nạp không được cache.
+    """
+    return _construct_whisper(model, device, compute_type)
+
+
 class FasterWhisperAsr:
     """ASR bằng faster-whisper. `model_factory` và `loader` thay được trong test."""
 
@@ -108,11 +126,9 @@ class FasterWhisperAsr:
         factory = self._model_factory
         try:
             if factory is None:
-                if self.config.device == "cuda":
-                    preload_cuda_libs()
-                from faster_whisper import WhisperModel
-
-                factory = WhisperModel
+                return load_whisper_model(
+                    self.config.model, self.config.device, self.config.compute_type
+                )
             return factory(
                 self.config.model, device=self.config.device, compute_type=self.config.compute_type
             )
