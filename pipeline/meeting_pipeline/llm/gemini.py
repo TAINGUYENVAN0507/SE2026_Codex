@@ -11,12 +11,16 @@ Cài bằng `uv sync --extra gemini`. Key lấy từ `GEMINI_API_KEY`, không c�
 | `LLM_TIMEOUT_SEC` | `180` cho mỗi lần gọi |
 | `LLM_MAX_RETRIES` | `2` (SDK retry 408, 429, 5xx, timeout, lỗi kết nối) |
 | `LLM_MAX_OUTPUT_TOKENS` | `16000` |
+| `LLM_FALLBACK_MODELS` | `gemini-3.1-flash-lite,gemini-2.5-flash`; rỗng = mặc định, `none` = tắt |
 
 Free tier: Google được dùng prompt và response để cải thiện sản phẩm (xem điều khoản Gemini
 API). Transcript cuộc họp nhạy cảm thì dùng project trả phí hoặc `LLM_PROVIDER=disabled`.
 
 - Structured output: `response_mime_type="application/json"` và `response_json_schema` lấy từ
   `SummaryDraft`; response được kiểm lại bằng Pydantic.
+- Model dự phòng: `LLM_MODEL` lỗi 408, 409, 429, 5xx hoặc lỗi mạng (Google quá tải) thì thử lần
+  lượt `LLM_FALLBACK_MODELS`; 404 (model không có) thì bỏ qua model đó. 400, 401, 403, 422 dừng ngay
+  vì key và request dùng chung cho mọi model. Log `llm_fallback` chỉ có tên model và mã lỗi.
 - Lỗi: 408, 409, 429, mọi 5xx, timeout, lỗi mạng (sau khi SDK đã retry) là transient
   `LLM_UNAVAILABLE`. 429 của free tier có thể là hết quota trong ngày: retry của job sẽ thất bại
   tới khi quota reset (nửa đêm giờ Thái Bình Dương). 400, 422 và lỗi cấu hình (401, 403, 404) là
@@ -48,12 +52,29 @@ KEY_ENV = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 log = logging.getLogger("meeting_pipeline.llm")
 
 
+DEFAULT_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-2.5-flash")
+
+
+def _parse_models(value: str | None) -> tuple[str, ...]:
+    """Không đặt hoặc rỗng: mặc định; `none`: tắt; còn lại: danh sách cách nhau dấu phẩy."""
+    if value is None or not value.strip():
+        return DEFAULT_FALLBACK_MODELS
+    if value.strip().lower() == "none":
+        return ()
+    return tuple(dict.fromkeys(m.strip() for m in value.split(",") if m.strip()))
+
+
 @dataclass(frozen=True)
 class GeminiConfig:
     model: str = "gemini-3.5-flash-lite"
     max_output_tokens: int = 16000
     timeout_sec: float = 180.0
     max_retries: int = 2
+    fallback_models: tuple[str, ...] = DEFAULT_FALLBACK_MODELS
+
+    def models(self) -> tuple[str, ...]:
+        """Thứ tự thử: model chính rồi model dự phòng, bỏ trùng."""
+        return tuple(dict.fromkeys((self.model, *self.fallback_models)))
 
     @classmethod
     def from_env(cls) -> GeminiConfig:
@@ -64,6 +85,7 @@ class GeminiConfig:
             max_output_tokens=int(os.environ.get("LLM_MAX_OUTPUT_TOKENS", d.max_output_tokens)),
             timeout_sec=float(os.environ.get("LLM_TIMEOUT_SEC", d.timeout_sec)),
             max_retries=int(os.environ.get("LLM_MAX_RETRIES", d.max_retries)),
+            fallback_models=_parse_models(os.environ.get("LLM_FALLBACK_MODELS")),
         )
 
 
@@ -150,24 +172,53 @@ class GeminiProvider:
             response_json_schema=SummaryDraft.model_json_schema(),
             max_output_tokens=self.config.max_output_tokens,
         )
-        try:
-            response = client.models.generate_content(
-                model=self.config.model, contents=request.user, config=config
-            )
-        except errors.APIError as e:
-            code = e.code or 0
-            if code == 429 or code >= 500 or code in (408, 409):
-                raise _transient(
-                    f"dịch vụ LLM tạm thời không nhận yêu cầu ({code} {e.status or ''})".rstrip()
-                ) from None
-            raise _permanent(
-                ErrorCode.LLM_REQUEST_INVALID,
-                f"yêu cầu tới LLM bị từ chối ({code} {e.status or type(e).__name__})",
-            ) from None
-        except _transport_errors() as e:
-            raise _transient(f"không kết nối được dịch vụ LLM ({type(e).__name__})") from None
-
-        return SummaryResult(draft=self._draft(response), model=self._served_model(response))
+        models = self.config.models()
+        last: PermanentPipelineError | TransientPipelineError | None = None
+        transient: TransientPipelineError | None = None
+        for i, model in enumerate(models):
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=request.user, config=config
+                )
+            except errors.APIError as e:
+                code = e.code or 0
+                if code == 429 or code >= 500 or code in (408, 409):
+                    detail = f"{code} {e.status or ''}".rstrip()
+                    last = transient = _transient(
+                        f"dịch vụ LLM tạm thời không nhận yêu cầu ({detail})"
+                    )
+                elif code == 404:
+                    last = _permanent(
+                        ErrorCode.LLM_REQUEST_INVALID,
+                        f"yêu cầu tới LLM bị từ chối ({code} {e.status or type(e).__name__})",
+                    )
+                else:
+                    raise _permanent(
+                        ErrorCode.LLM_REQUEST_INVALID,
+                        f"yêu cầu tới LLM bị từ chối ({code} {e.status or type(e).__name__})",
+                    ) from None
+            except _transport_errors() as e:
+                code = 0
+                last = transient = _transient(
+                    f"không kết nối được dịch vụ LLM ({type(e).__name__})"
+                )
+            else:
+                return SummaryResult(
+                    draft=self._draft(response), model=self._served_model(response, model)
+                )
+            if i + 1 < len(models):
+                log.warning(
+                    "llm_fallback",
+                    extra={
+                        "event": "llm_fallback",
+                        "from_model": model,
+                        "to_model": models[i + 1],
+                        "http_status": code,
+                    },
+                )
+        # Có model từng quá tải thì vẫn là lỗi tạm thời: job retry sau, kể cả khi dự phòng sai tên.
+        assert last is not None
+        raise transient or last
 
     def _draft(self, response: Any) -> SummaryDraft:
         feedback = getattr(response, "prompt_feedback", None)
@@ -200,7 +251,7 @@ class GeminiProvider:
         parts = getattr(content, "parts", None) or []
         return "".join(p.text for p in parts if p.text and not getattr(p, "thought", False))
 
-    def _served_model(self, response: Any) -> str:
+    def _served_model(self, response: Any, requested: str) -> str:
         # model_version là bản model thật đã trả lời; có thể khác LLM_MODEL khi Google chuyển
         # alias (ví dụ model cũ đã deprecated được định tuyến sang model mới).
-        return getattr(response, "model_version", None) or self.config.model
+        return getattr(response, "model_version", None) or requested
