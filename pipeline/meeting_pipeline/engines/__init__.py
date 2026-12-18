@@ -9,7 +9,7 @@ from meeting_pipeline.engines.base import (
 )
 
 
-def asr_engine() -> AsrEngine:
+def local_asr_engine() -> AsrEngine:
     from meeting_pipeline.engines.whisper import FasterWhisperAsr, WhisperConfig
 
     return FasterWhisperAsr(WhisperConfig.from_env())
@@ -21,10 +21,18 @@ def vad_engine() -> VadEngine:
     return SileroVad()
 
 
-def diarize_engine() -> DiarizeEngine:
+def local_diarize_engine() -> DiarizeEngine:
     from meeting_pipeline.engines.pyannote import PyannoteConfig, PyannoteDiarizer
 
     return PyannoteDiarizer(PyannoteConfig.from_env())
+
+
+def asr_engine() -> AsrEngine:
+    return local_asr_engine()
+
+
+def diarize_engine() -> DiarizeEngine:
+    return local_diarize_engine()
 
 
 def clear_model_caches() -> None:
@@ -43,6 +51,8 @@ __all__ = [
     "asr_engine",
     "clear_model_caches",
     "diarize_engine",
+    "local_asr_engine",
+    "local_diarize_engine",
     "read_wav",
     "vad_engine",
 ]

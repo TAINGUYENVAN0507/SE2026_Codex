@@ -108,6 +108,10 @@ class PyannoteDiarizer:
                 f"không load được model {self.config.model} ({type(e).__name__})",
             ) from None
 
+    def warm_up(self) -> None:
+        """Nạp sẵn model (server suy luận gọi lúc khởi động)."""
+        self._pipeline()
+
     def turns(self, audio: WavAudio, num_speakers: int | None = None) -> list[RawTurn]:
         pipeline = self._pipeline()
         waveform = self._loader(audio)

@@ -142,6 +142,10 @@ class FasterWhisperAsr:
                 f"không load được model {self.config.model} ({type(e).__name__})",
             ) from None
 
+    def warm_up(self) -> None:
+        """Nạp sẵn model (server suy luận gọi lúc khởi động)."""
+        self._load_model()
+
     def transcribe(self, audio: WavAudio, progress: ProgressFn) -> list[RawSegment]:
         model = self._load_model()
         samples = self._loader(audio)

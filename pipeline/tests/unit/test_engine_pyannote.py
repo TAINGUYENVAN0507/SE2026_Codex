@@ -124,3 +124,20 @@ def test_default_factory_loads_the_pipeline_once(monkeypatch, audio):
         PyannoteDiarizer(PyannoteConfig(device="cpu"), loader=lambda a: "w").turns(audio)
     assert built == [("pyannote/speaker-diarization-community-1", "cpu")]
     engines.clear_model_caches()
+
+
+def test_warm_up_loads_the_pipeline_that_turns_reuses(audio, monkeypatch):
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import pyannote
+
+    built = []
+    monkeypatch.setattr(
+        pyannote, "_build_pipeline", lambda *a: built.append(a) or FakePipeline(tracks=[])
+    )
+    engines.clear_model_caches()
+    diarizer = PyannoteDiarizer(PyannoteConfig(device="cpu"), loader=lambda a: "w")
+    diarizer.warm_up()
+    assert len(built) == 1
+    diarizer.turns(audio)
+    assert len(built) == 1
+    engines.clear_model_caches()

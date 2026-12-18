@@ -198,3 +198,18 @@ def test_failed_load_is_not_cached(monkeypatch):
     asr.transcribe(None, lambda v: None)
     assert len(attempts) == 2
     engines.clear_model_caches()
+
+
+def test_warm_up_loads_the_model_that_transcribe_reuses(monkeypatch):
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import whisper
+
+    built = []
+    monkeypatch.setattr(whisper, "_construct_whisper", lambda *a: built.append(a) or FakeModel())
+    engines.clear_model_caches()
+    asr = FasterWhisperAsr(CPU, loader=lambda audio: [0.0])
+    asr.warm_up()
+    assert len(built) == 1
+    asr.transcribe(None, lambda v: None)
+    assert len(built) == 1
+    engines.clear_model_caches()

@@ -2,6 +2,7 @@
 
     python -m meeting_pipeline run-stage <stage> --workdir <dir> [--backend fake|real]
     python -m meeting_pipeline serve-stages   # host thường trú của runner (stage_host)
+    python -m meeting_pipeline serve-inference   # server chạy model cho máy khác (inference.server)
     python -m meeting_pipeline export-contracts [--check]
 
 `run-stage` là giao tiếp giữa runner và subprocess của từng stage:
@@ -89,6 +90,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     dl = sub.add_parser("download-models", help="tải trước model ASR và diarization vào cache")
     dl.add_argument("--check", action="store_true", help="chỉ kiểm cache, không tải")
+    dl.add_argument("--only", choices=("asr", "diarize"), default=None, help="chỉ một model")
+
+    srv = sub.add_parser("serve-inference", help="server chạy model cho máy khác gọi tới")
+    srv.add_argument("--host", default="0.0.0.0")
+    srv.add_argument("--port", type=int, default=8100)
     return parser
 
 
@@ -106,6 +112,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "download-models":
         from meeting_pipeline import models
 
-        return models.main(check_only=args.check)
+        return models.main(check_only=args.check, only=args.only)
+    if args.command == "serve-inference":
+        from meeting_pipeline.inference import server
+
+        return server.main(args.host, args.port)
     extra = ["--check"] if args.check else []
     return contracts_export.main(["--root", str(args.root), *extra])
