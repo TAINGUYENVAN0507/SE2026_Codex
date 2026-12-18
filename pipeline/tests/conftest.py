@@ -37,6 +37,10 @@ def _clean_pipeline_env(monkeypatch):
         "LLM_PROVIDER",
         "PIPELINE_PYTHON",
         "PIPELINE_RESIDENT",
+        "INFERENCE_URL",
+        "INFERENCE_TOKEN",
+        "INFERENCE_TIMEOUT_SEC",
+        "INFERENCE_FALLBACK_LOCAL",
     ):
         monkeypatch.delenv(var, raising=False)
     yield

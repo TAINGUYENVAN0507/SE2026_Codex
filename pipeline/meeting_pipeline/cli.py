@@ -8,6 +8,7 @@
 `run-stage` là giao tiếp giữa runner và subprocess của từng stage:
 
 - stdout: mỗi dòng một sự kiện JSON, ví dụ `{"event": "progress", "stage": "asr", "value": 0.5}`.
+  `notice` là cảnh báo cho log của worker (`notices.py`).
 - stderr: log kỹ thuật. Không bao giờ in transcript, prompt hay nội dung audio.
 - Exit code: 0 = OK, 10 = lỗi permanent, 20 = lỗi transient. Chi tiết lỗi nằm trong
   `<stage>.error.json`.
@@ -22,7 +23,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from meeting_pipeline import contracts_export
+from meeting_pipeline import contracts_export, notices
 from meeting_pipeline.errors import (
     EXIT_OK,
     ErrorCode,
@@ -55,9 +56,10 @@ def run_stage(stage: Stage, workdir: Path, backend: str | None) -> int:
         if not (workdir / JOB_FILE).is_file():
             raise PermanentPipelineError(ErrorCode.MISSING_INPUT, stage, f"thiếu {JOB_FILE}")
         fn = get_stage(stage, backend)  # type: ignore[arg-type]
-        path = execute_stage(
-            stage, workdir, fn, progress=lambda v: emit("progress", stage, value=round(v, 3))
-        )
+        with notices.forwarding(lambda name, f: emit("notice", stage, name=name, fields=f)):
+            path = execute_stage(
+                stage, workdir, fn, progress=lambda v: emit("progress", stage, value=round(v, 3))
+            )
     except PipelineError as e:
         if e.stage is None:
             e.stage = stage

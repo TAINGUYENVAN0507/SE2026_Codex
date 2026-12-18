@@ -9,8 +9,8 @@ giải phóng). `PIPELINE_RESIDENT=0` quay về mỗi stage một subprocess.
 Giao thức (stdin/stdout, mỗi dòng một JSON):
 
 - Runner gửi `{"stage": "asr", "workdir": "...", "backend": "fake"|"real"|null}`.
-- Host in các sự kiện của `run-stage` (`progress`, `done`) rồi `{"event": "exit", "code": N}`,
-  N là exit code mà `run-stage` sẽ trả (0, 10, 20).
+- Host in các sự kiện của `run-stage` (`progress`, `notice`, `done`) rồi
+  `{"event": "exit", "code": N}`, N là exit code mà `run-stage` sẽ trả (0, 10, 20).
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ from meeting_pipeline.schemas import Stage
 log = logging.getLogger("meeting_pipeline.runner")
 
 ProgressFn = Callable[[Stage, float], None]
+EventFn = Callable[[dict], None]
 
 
 def resident_enabled(env: Mapping[str, str] | None = None) -> bool:
@@ -145,6 +146,7 @@ class StageHost:
         timeout_sec: float,
         on_progress: ProgressFn,
         on_tick: Callable[[], None] | None = None,
+        on_notice: EventFn | None = None,
     ) -> int:
         """Chạy một stage trong host, trả exit code như `run-stage`.
 
@@ -160,6 +162,8 @@ class StageHost:
                     kind = event.get("event")
                     if kind == "progress":
                         on_progress(stage, float(event.get("value", 0.0)))
+                    elif kind == "notice" and on_notice is not None:
+                        on_notice(event)
                     elif kind == "exit":
                         return int(event.get("code", EXIT_PERMANENT))
                 if on_tick is not None:

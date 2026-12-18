@@ -74,3 +74,13 @@ def test_json_logging_and_privacy_redaction(client: TestClient) -> None:
     assert parsed_log["status_code"] == 200
     assert "duration_ms" in parsed_log
     assert isinstance(parsed_log["duration_ms"], (int, float))
+
+
+def test_pipeline_fallback_fields_are_logged() -> None:
+    """Log đổi model LLM phải cho biết đổi từ đâu sang đâu và vì mã lỗi nào (pipeline/notices.py)."""
+    record = logging.LogRecord("x", logging.WARNING, __file__, 1, "llm_fallback", (), None)
+    fields = {"event": "llm_fallback", "from_model": "a", "to_model": "b", "http_status": 503}
+    record.__dict__.update(fields, transcript="nội dung")
+    entry = json.loads(JSONLogFormatter().format(record))
+    assert {k: entry.get(k) for k in fields} == fields
+    assert "transcript" not in entry

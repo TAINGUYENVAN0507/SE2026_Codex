@@ -38,7 +38,8 @@ from typing import Literal
 
 from pydantic import ValidationError
 
-from meeting_pipeline import stage_host
+from meeting_pipeline import notices, stage_host
+from meeting_pipeline.engines.remote import inference_timeout_sec
 from meeting_pipeline.errors import (
     EXIT_PERMANENT,
     EXIT_TRANSIENT,
@@ -77,6 +78,7 @@ StageDoneFn = Callable[[Stage, Path], None]
 CancelledFn = Callable[[], bool]
 HeartbeatFn = Callable[[], None]
 TickFn = Callable[[], None]
+EventFn = Callable[[dict], None]
 
 INVALIDATION_MARKER = ".from_stage_applied"
 # Khoảng thời gian tối thiểu giữa hai lần gọi `is_cancelled` khi stage đang chạy, để
@@ -156,6 +158,7 @@ class TimeoutPolicy:
         - `asr`: `ASR_DEVICE` (mặc định `cuda`; `cuda` là GPU, giá trị khác là CPU).
         - `diarize`: `DIARIZATION_DEVICE`; `auto` theo `ASR_DEVICE`, vì runner (venv của
           backend) không import được torch để hỏi GPU. Image worker đặt hai biến này cùng bản.
+        - `INFERENCE_URL`: `asr` và `diarize` được cộng thêm `INFERENCE_TIMEOUT_SEC`.
         - `PIPELINE_TIMEOUT_SCALE` (1 đến 10): máy chậm hơn máy đã đo thì nhân thêm.
         """
         env = os.environ if env is None else env
@@ -177,6 +180,12 @@ class TimeoutPolicy:
             stages[Stage.ASR] = GPU_TIMEOUTS[Stage.ASR]
         if diarize_gpu:
             stages[Stage.DIARIZE] = GPU_TIMEOUTS[Stage.DIARIZE]
+        if env.get("INFERENCE_URL", "").strip():
+            # Server treo hết hạn của nó thì engine local vẫn còn đủ thời gian chạy (remote.py).
+            wait = inference_timeout_sec(env)
+            for stage in (Stage.ASR, Stage.DIARIZE):
+                t = stages[stage]
+                stages[stage] = StageTimeout(t.base_sec + wait, t.per_audio_sec)
         return cls(
             stages={
                 stage: StageTimeout(t.base_sec * scale, t.per_audio_sec * scale)
@@ -223,6 +232,17 @@ def _event(
     if duration_sec is not None:
         fields["duration_sec"] = duration_sec
     log.log(level, name, extra=fields)
+
+
+def _log_notice(spec: JobSpec, stage: Stage, event: dict) -> None:
+    """Cảnh báo từ tiến trình stage (`notices.py`), ghi vào log của worker kèm id của job."""
+    raw = event.get("fields")
+    fields = notices.allowed(event.get("name"), raw if isinstance(raw, dict) else {})
+    if fields is None:
+        return
+    ids = {"job_id": spec.job_id, "meeting_id": spec.meeting_id, "attempt": spec.attempt}
+    name = str(event["name"])
+    log.warning(name, extra={**fields, **ids, "event": name, "stage": stage.value})
 
 
 def _noop_progress(stage: Stage, value: float) -> None:
@@ -325,6 +345,7 @@ def run_job(
                 timeout_sec=timeouts.timeout_for(stage, _duration(workdir)),
                 on_progress=on_progress,
                 on_tick=functools.partial(tick, stage),
+                on_notice=functools.partial(_log_notice, spec, stage),
                 backend=backend,
                 env=env,
             )
@@ -460,6 +481,7 @@ def _run_stage_subprocess(
     timeout_sec: float,
     on_progress: ProgressFn,
     on_tick: TickFn,
+    on_notice: EventFn,
     backend: str | None,
     env: Mapping[str, str] | None,
 ) -> None:
@@ -469,6 +491,7 @@ def _run_stage_subprocess(
         timeout_sec=timeout_sec,
         on_progress=on_progress,
         on_tick=on_tick,
+        on_notice=on_notice,
         env=env,
     )
     if returncode == 0:
@@ -489,6 +512,7 @@ def _run_stage_resident(
     timeout_sec: float,
     on_progress: ProgressFn,
     on_tick: TickFn,
+    on_notice: EventFn,
     backend: str | None,
     env: Mapping[str, str] | None,
 ) -> None:
@@ -502,6 +526,7 @@ def _run_stage_resident(
             timeout_sec=timeout_sec,
             on_progress=on_progress,
             on_tick=on_tick,
+            on_notice=on_notice,
         )
     except BaseException:
         # Timeout, hủy, callback lỗi: host đã bị kill trong run(), bỏ luôn khỏi chỗ dùng chung.
@@ -546,9 +571,10 @@ def run_process(
     timeout_sec: float,
     on_progress: ProgressFn = _noop_progress,
     on_tick: TickFn | None = None,
+    on_notice: EventFn | None = None,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    """Chạy `cmd` trong process group riêng, chuyển sự kiện progress về caller thread.
+    """Chạy `cmd` trong process group riêng, chuyển sự kiện progress, notice về caller thread.
 
     `on_tick` được gọi khoảng mỗi 0.1 s trên caller thread trong lúc chờ. Quá
     `timeout_sec` thì SIGKILL cả group và raise `StageTimeoutError`.
@@ -561,7 +587,7 @@ def run_process(
         start_new_session=True,
         env={**os.environ, **(env or {})},
     )
-    events: queue.Queue[float] = queue.Queue()
+    events: queue.Queue[dict] = queue.Queue()
     stderr_tail: deque[str] = deque(maxlen=20)
 
     def read_stdout() -> None:
@@ -571,13 +597,19 @@ def run_process(
                 event = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(event, dict) and event.get("event") == "progress":
-                events.put(float(event.get("value", 0.0)))
+            if isinstance(event, dict):
+                events.put(event)
 
     def read_stderr() -> None:
         assert proc.stderr is not None
         for line in proc.stderr:
             stderr_tail.append(line.rstrip())
+
+    def dispatch(event: dict) -> None:
+        if event.get("event") == "progress":
+            on_progress(stage, float(event.get("value", 0.0)))
+        elif event.get("event") == "notice" and on_notice is not None:
+            on_notice(event)
 
     readers = [threading.Thread(target=f, daemon=True) for f in (read_stdout, read_stderr)]
     for t in readers:
@@ -588,7 +620,7 @@ def run_process(
     try:
         while True:
             with contextlib.suppress(queue.Empty):
-                on_progress(stage, events.get(timeout=0.1))
+                dispatch(events.get(timeout=0.1))
             if on_tick is not None:
                 on_tick()
             if proc.poll() is not None:
@@ -608,7 +640,7 @@ def run_process(
     for t in readers:
         t.join(timeout=2)
     while not events.empty():
-        on_progress(stage, events.get_nowait())
+        dispatch(events.get_nowait())
 
     if timed_out:
         log.warning("stage %s quá %.0f s, đã kill process group", stage.value, timeout_sec)
