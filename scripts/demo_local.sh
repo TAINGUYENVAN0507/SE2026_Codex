@@ -77,6 +77,30 @@ wait_http() {  # wait_http URL TÊN GIÂY
     return 1
 }
 
+# Server suy luận từ xa (docs/deploy/vast.md). Không dùng được cũng không chặn demo: worker tự
+# chạy model tại chỗ. Trả lời có token sai hay đúng bằng cách gọi một endpoint cần token.
+check_inference() {
+    [ -n "${INFERENCE_URL:-}" ] || { echo "Suy luận: model chạy trên máy này"; return 0; }
+    local url=${INFERENCE_URL%/} health state code
+    if ! health=$(curl -fsS --max-time 15 "$url/health" 2>/dev/null); then
+        echo "Server suy luận: không kết nối được, worker sẽ chạy model trên máy này"
+        return 0
+    fi
+    state=$(printf '%s' "$health" | sed -n 's/.*"status":"\([a-z]*\)".*/\1/p')
+    # Token qua stdin, không để lộ trong danh sách tiến trình. Body rỗng: token đúng thì nhận 400.
+    code=$(printf 'header = "Authorization: Bearer %s"\n' "${INFERENCE_TOKEN:-}" \
+        | curl -sS -o /dev/null -w '%{http_code}' --max-time 15 -K - -X POST "$url/v1/asr" 2>/dev/null || true)
+    if [ "$code" = 401 ]; then
+        echo "Server suy luận: INFERENCE_TOKEN trong .env không khớp với server, worker sẽ chạy model trên máy này"
+    else
+        case "$state" in
+            ok) echo "Server suy luận: sẵn sàng" ;;
+            loading) echo "Server suy luận: đang nạp model, chờ rồi chạy check lại" ;;
+            *) echo "Server suy luận: có model không nạp được (xem log của server): $health" ;;
+        esac
+    fi
+}
+
 check() {
     local ok=1
     echo "== Kiểm điều kiện chạy demo"
@@ -113,6 +137,7 @@ check() {
                 || { echo "LLM_PROVIDER=anthropic nhưng thiếu ANTHROPIC_API_KEY"; ok=0; } ;;
         *) echo "LLM: $LLM_PROVIDER (tóm tắt không gọi LLM thật)" ;;
     esac
+    check_inference
     [ "$ok" = 1 ] && echo "== Đủ điều kiện" || { echo "== Còn thiếu, xem các dòng trên"; return 1; }
 }
 

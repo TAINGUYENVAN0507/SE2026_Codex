@@ -77,7 +77,7 @@ def test_json_logging_and_privacy_redaction(client: TestClient) -> None:
 
 
 def test_pipeline_fallback_fields_are_logged() -> None:
-    """Log đổi model LLM phải cho biết đổi từ đâu sang đâu và vì mã lỗi nào (pipeline/notices.py)."""
+    """Log đổi model LLM phải cho biết đổi từ đâu sang đâu và vì mã lỗi nào."""
     record = logging.LogRecord("x", logging.WARNING, __file__, 1, "llm_fallback", (), None)
     fields = {"event": "llm_fallback", "from_model": "a", "to_model": "b", "http_status": 503}
     record.__dict__.update(fields, transcript="nội dung")
