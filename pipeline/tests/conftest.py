@@ -36,5 +36,11 @@ def _clean_pipeline_env(monkeypatch):
         "FAKE_HANG_SEC",
         "LLM_PROVIDER",
         "PIPELINE_PYTHON",
+        "PIPELINE_RESIDENT",
     ):
         monkeypatch.delenv(var, raising=False)
+    yield
+    # Host thường trú là trạng thái dùng chung của process: không để lọt sang test khác.
+    from meeting_pipeline import stage_host
+
+    stage_host.reset_shared_host()

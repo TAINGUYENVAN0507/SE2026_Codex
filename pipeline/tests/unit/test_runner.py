@@ -28,6 +28,13 @@ from meeting_pipeline.schemas import STAGES, JobSpec, Stage, Transcript
 from meeting_pipeline.workdir import artifact_path, read_artifact, write_json_atomic
 
 
+@pytest.fixture(autouse=True, params=["0", "1"], ids=["subprocess", "resident"])
+def stage_mode(request, monkeypatch):
+    """Mọi test của runner chạy ở cả hai chế độ: mỗi stage một subprocess và host thường trú."""
+    monkeypatch.setenv("PIPELINE_RESIDENT", request.param)
+    return request.param
+
+
 class Recorder:
     def __init__(self):
         self.done: list[Stage] = []
@@ -433,6 +440,9 @@ def test_pipeline_python_must_be_executable(job_spec, tmp_path, monkeypatch):
 def test_unknown_exit_code_is_transient_crash(job_spec, tmp_path, monkeypatch):
     from meeting_pipeline import runner
 
+    # Thay lệnh của subprocess từng stage; bản cho host thường trú ở test_stage_host.py.
+    monkeypatch.setenv("PIPELINE_RESIDENT", "0")
+
     monkeypatch.setattr(
         runner,
         "stage_command",
@@ -445,6 +455,9 @@ def test_unknown_exit_code_is_transient_crash(job_spec, tmp_path, monkeypatch):
 
 def test_exit_zero_without_artifact_is_invalid_output(job_spec, tmp_path, monkeypatch):
     from meeting_pipeline import runner
+
+    # Thay lệnh của subprocess từng stage; bản cho host thường trú ở test_stage_host.py.
+    monkeypatch.setenv("PIPELINE_RESIDENT", "0")
 
     monkeypatch.setattr(
         runner, "stage_command", lambda stage, wd, backend=None: [sys.executable, "-c", "pass"]

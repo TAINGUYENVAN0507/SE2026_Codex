@@ -2,8 +2,10 @@
 
 Worker của backend gọi `run_job()`. Runner chịu trách nhiệm ở cấp stage:
 
-- Mỗi stage chạy trong một subprocess riêng (`python -m meeting_pipeline run-stage`),
-  trong process group riêng. Quá timeout thì kill cả group, kể cả ffmpeg con.
+- Mỗi stage chạy trong subprocess, trong process group riêng: mặc định là host thường trú
+  (`stage_host`, `PIPELINE_RESIDENT=1`) giữ model giữa các job; `PIPELINE_RESIDENT=0` mở
+  `python -m meeting_pipeline run-stage` mới cho mỗi stage. Quá timeout thì kill cả group,
+  kể cả ffmpeg con.
 - Timeout tính theo thời lượng audio: `base_sec + per_audio_sec × duration_sec`.
 - Checkpoint: stage đã có artifact hợp lệ thì bỏ qua, nên retry không chạy lại ASR
   khi chỉ summary lỗi.
@@ -36,6 +38,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from meeting_pipeline import stage_host
 from meeting_pipeline.errors import (
     EXIT_PERMANENT,
     EXIT_TRANSIENT,
@@ -313,7 +316,10 @@ def run_job(
         started = time.monotonic()
         _event("stage_started", spec, stage, status="running")
         try:
-            _run_stage_subprocess(
+            run_stage_fn = (
+                _run_stage_resident if stage_host.resident_enabled(env) else _run_stage_subprocess
+            )
+            run_stage_fn(
                 stage,
                 workdir,
                 timeout_sec=timeouts.timeout_for(stage, _duration(workdir)),
@@ -474,6 +480,49 @@ def _run_stage_subprocess(
             )
         return
     raise _error_from_exit(stage, workdir, returncode)
+
+
+def _run_stage_resident(
+    stage: Stage,
+    workdir: Path,
+    *,
+    timeout_sec: float,
+    on_progress: ProgressFn,
+    on_tick: TickFn,
+    backend: str | None,
+    env: Mapping[str, str] | None,
+) -> None:
+    """Như `_run_stage_subprocess` nhưng chạy trong host thường trú (`stage_host`)."""
+    host = stage_host.shared_host(stage_python(), {**os.environ, **(env or {})})
+    try:
+        returncode = host.run(
+            stage,
+            workdir,
+            backend=backend,
+            timeout_sec=timeout_sec,
+            on_progress=on_progress,
+            on_tick=on_tick,
+        )
+    except BaseException:
+        # Timeout, hủy, callback lỗi: host đã bị kill trong run(), bỏ luôn khỏi chỗ dùng chung.
+        stage_host.reset_shared_host()
+        raise
+    if returncode == 0:
+        if not has_valid_artifact(workdir, stage):
+            raise PermanentPipelineError(
+                ErrorCode.PIPELINE_OUTPUT_INVALID,
+                stage,
+                f"stage báo thành công nhưng {ARTIFACT_FILES[stage]} thiếu hoặc sai schema",
+            )
+        return
+    error = _error_from_exit(stage, workdir, returncode)
+    if returncode not in (EXIT_PERMANENT, EXIT_TRANSIENT) or error.code in (
+        ErrorCode.OUT_OF_MEMORY,
+        ErrorCode.STAGE_CRASHED,
+    ):
+        # Host hỏng hoặc hết VRAM: bỏ host để giải phóng bộ nhớ, lần sau khởi động lại.
+        stage_host.reset_shared_host()
+    raise error
 
 
 def _error_from_exit(stage: Stage, workdir: Path, returncode: int) -> PipelineError:

@@ -1,6 +1,7 @@
 """CLI của pipeline.
 
     python -m meeting_pipeline run-stage <stage> --workdir <dir> [--backend fake|real]
+    python -m meeting_pipeline serve-stages   # host thường trú của runner (stage_host)
     python -m meeting_pipeline export-contracts [--check]
 
 `run-stage` là giao tiếp giữa runner và subprocess của từng stage:
@@ -80,6 +81,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--workdir", type=Path, required=True)
     run.add_argument("--backend", choices=BACKENDS, default=None, help="mặc định PIPELINE_BACKEND")
 
+    sub.add_parser("serve-stages", help="host thường trú: đọc request stage từ stdin (runner dùng)")
+
     exp = sub.add_parser("export-contracts", help="sinh contracts/pipeline từ Pydantic")
     exp.add_argument("--check", action="store_true")
     exp.add_argument("--root", type=Path, default=contracts_export.REPO_ROOT)
@@ -96,6 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "run-stage":
         return run_stage(Stage(args.stage), args.workdir, args.backend)
+    if args.command == "serve-stages":
+        from meeting_pipeline import stage_host
+
+        return stage_host.serve()
     if args.command == "download-models":
         from meeting_pipeline import models
 
