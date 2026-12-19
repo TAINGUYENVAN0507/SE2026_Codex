@@ -104,6 +104,11 @@ Sau đó thêm `WORKER_VARIANT=cuda` vào `.env.deploy` rồi `scripts/deploy.sh
 toolkit thì worker chạy CPU: 1 phút audio mất khoảng 2 phút xử lý, so với cuộc họp 60 phút
 mất khoảng 10 phút trên GTX 1650 Ti (`evaluation/performance/results/`).
 
+### Dùng GPU thuê
+
+Máy demo không có GPU mạnh: thuê một máy GPU chỉ để chạy Whisper và pyannote, còn web, database và dữ
+liệu vẫn ở máy demo. Máy thuê tắt thì worker tự chạy model tại chỗ. Hướng dẫn: [vast.md](vast.md).
+
 ### Mở ra Internet
 
 ```bash

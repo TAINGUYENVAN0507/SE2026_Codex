@@ -11,7 +11,7 @@ Trong khoảng 10 phút, đi hết một vòng với cuộc họp tiếng Việt
 3. Kết quả: transcript có người nói và thời gian; biên bản gồm tổng quan, ý chính, quyết định, công việc có người nhận và hạn chót.
 4. Mỗi mục trong biên bản có căn cứ: bấm vào là audio nhảy tới đúng đoạn được nói.
 5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON.
-6. Quyền riêng tư: audio không rời máy; chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
+6. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
 
 ## 2. Chọn cách chạy
 
