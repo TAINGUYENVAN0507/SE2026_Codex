@@ -339,8 +339,8 @@ def test_models_order_skips_duplicates():
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (None, ("gemini-3.1-flash-lite", "gemini-2.5-flash")),
-        ("", ("gemini-3.1-flash-lite", "gemini-2.5-flash")),
+        (None, ("gemini-3.1-flash-lite", "gemini-3.8-flash")),
+        ("", ("gemini-3.1-flash-lite", "gemini-3.8-flash")),
         ("none", ()),
         (" a, b,,a ", ("a", "b")),
     ],
@@ -363,3 +363,27 @@ def test_overload_then_missing_fallbacks_stays_transient():
     }
     with pytest.raises(TransientPipelineError):
         chain_provider(replies, called, CHAIN).summarize(REQUEST)
+
+
+def test_model_with_a_successor_is_tried_once_so_the_stage_has_time_to_switch():
+    """SDK thử lại 3 lần × 180 s sẽ vượt hạn 300 s của stage trước khi tới model dự phòng."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        model = request.url.path.rsplit("/models/", 1)[1].split(":")[0]
+        calls.append((model, request.extensions["timeout"]["read"]))
+        return httpx.Response(503, json=api_error(503, "UNAVAILABLE"))
+
+    client = genai.Client(
+        api_key="test-key",
+        vertexai=False,
+        http_options=types.HttpOptions(
+            timeout=180_000,
+            httpx_client=httpx.Client(transport=httpx.MockTransport(handler)),
+            retry_options=types.HttpRetryOptions(attempts=3, initial_delay=0.001, max_delay=0.001),
+        ),
+    )
+    config = GeminiConfig(model="a", fallback_models=("b",), timeout_sec=180, max_retries=2)
+    with pytest.raises(TransientPipelineError):
+        GeminiProvider(config, client=client).summarize(REQUEST)
+    assert calls == [("a", 90), ("b", 180), ("b", 180), ("b", 180)]

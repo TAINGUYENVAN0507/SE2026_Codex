@@ -52,7 +52,7 @@ KEY_ENV = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 log = logging.getLogger("meeting_pipeline.llm")
 
 
-DEFAULT_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-2.5-flash")
+DEFAULT_FALLBACK_MODELS = ("gemini-3.1-flash-lite", "gemini-3.8-flash")
 
 
 def _parse_models(value: str | None) -> tuple[str, ...]:
@@ -176,9 +176,19 @@ class GeminiProvider:
         last: PermanentPipelineError | TransientPipelineError | None = None
         transient: TransientPipelineError | None = None
         for i, model in enumerate(models):
+            if i + 1 < len(models):
+                # Còn model dự phòng thì gọi một lần, nửa thời hạn: thử lại ở model đang treo sẽ
+                # dùng hết hạn 300 s của stage trước khi kịp chuyển.
+                options = types.HttpOptions(
+                    timeout=int(self.config.timeout_sec * 1000 / 2),
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                )
+                request_config = config.model_copy(update={"http_options": options})
+            else:
+                request_config = config
             try:
                 response = client.models.generate_content(
-                    model=model, contents=request.user, config=config
+                    model=model, contents=request.user, config=request_config
                 )
             except errors.APIError as e:
                 code = e.code or 0
