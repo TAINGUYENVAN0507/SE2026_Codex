@@ -109,6 +109,19 @@ docker run --rm \
 
 Worker chạy bằng user không phải root (uid 10001). `.dockerignore` loại `.env`, `evaluation/`, `reports/`, audio và venv của máy dev khỏi build context.
 
+## 4. Server suy luận cho GPU thuê
+
+`inference.Dockerfile` chỉ chứa pipeline và Whisper `large-v3-turbo` tải sẵn; không có backend, database hay secret. pyannote là model gated nên tải lúc khởi động bằng `HF_TOKEN`. Cách thuê GPU và nối về máy nhà: [docs/deploy/vast.md](../../docs/deploy/vast.md).
+
+```bash
+docker build -f infra/docker/inference.Dockerfile -t meeting-inference .
+# thử trên CPU, không cần GPU hay HF_TOKEN:
+docker run --rm -p 127.0.0.1:8100:8100 -e INFERENCE_TOKEN=$(openssl rand -hex 32) -e TUNNEL=0 \
+  -e INFERENCE_STAGES=asr -e ASR_DEVICE=cpu -e ASR_COMPUTE_TYPE=int8 meeting-inference
+```
+
+Image 5.6 GB khi tải, 15.2 GB trên đĩa. Kết quả kiểm: [docs/evidence/remote-inference.md](../../docs/evidence/remote-inference.md).
+
 ## Kiểm tra
 
 Workflow `worker-image` trên CI chạy hadolint, build cả 2 bản, rồi chạy `smoke_worker.sh` trong container với `--network none`. CI không có GPU. Script kiểm:
