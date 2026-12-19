@@ -297,6 +297,9 @@ def test_worker_job_extends_lease_with_heartbeat_over_3_minutes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Job chạy với thời gian mô phỏng 3 phút (vượt quá lease 60s) vẫn giữ lease nhờ heartbeat."""
+    # Mỗi stage giả chạy 0.2 s để có đủ nhịp heartbeat, không phụ thuộc tốc độ khởi động tiến trình.
+    monkeypatch.setenv("FAKE_SCENARIO", "slow")
+    monkeypatch.setenv("FAKE_STAGE_SLEEP_SEC", "0.2")
     base_time = datetime(2026, 10, 24, 10, 0, 0, tzinfo=UTC)
     current_fake_time = [base_time]
 
