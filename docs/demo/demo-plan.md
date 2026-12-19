@@ -11,7 +11,7 @@ Trong khoảng 10 phút, đi hết một vòng với cuộc họp tiếng Việt
 3. Kết quả: transcript có người nói và thời gian; biên bản gồm tổng quan, ý chính, quyết định, công việc có người nhận và hạn chót.
 4. Mỗi mục trong biên bản có căn cứ: bấm vào là audio nhảy tới đúng đoạn được nói.
 5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON.
-6. Quyền riêng tư: audio không rời máy; chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
+6. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
 
 ## 2. Chọn cách chạy
 
@@ -132,7 +132,7 @@ Biên bản mong đợi (để so khi tập):
 | 0:00 | Slide hoặc trang đăng nhập | | Vấn đề: ghi biên bản họp mất thời gian, hay sót việc và hạn. Hệ thống nghe audio cuộc họp tiếng Việt và viết biên bản có căn cứ. |
 | 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Tài khoản do quản trị viên tạo; phiên đăng nhập bằng cookie HttpOnly. |
 | 1:30 | Danh sách → Tạo cuộc họp mới | Chọn file cuộc họp mẫu, đặt tên, Ngày họp, Số người nói dự kiến 3, tick xác nhận đồng ý | Phải có xác nhận đồng ý mới tải lên được. Audio lưu trên máy chủ của mình, tự xóa sau 14 ngày. |
-| 2:30 | Màn tiến độ 6 bước | Chờ, chỉ vào từng bước khi nó chạy | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu. Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
+| 2:30 | Màn tiến độ 6 bước | Chờ, chỉ vào từng bước khi nó chạy | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu (chỉ nói câu này khi không bật `INFERENCE_URL`). Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
 | 3:30 | Trang chi tiết: transcript | Bấm phát audio; bấm một đoạn transcript | Mỗi đoạn có người nói và thời gian, audio và transcript chạy theo nhau. |
 | 4:30 | Người nói | Đổi "Người nói 1" thành "Lan", tương tự hai người còn lại | Hệ thống chỉ biết có ba giọng khác nhau; tên do người dùng đặt. |
 | 5:30 | Tab Tóm tắt | Đọc tổng quan, quyết định; bấm một căn cứ | Mỗi ý có căn cứ là đoạn transcript; bấm là nghe lại đúng chỗ. "Đăng nhập Google" không nằm trong quyết định vì chưa chốt. |

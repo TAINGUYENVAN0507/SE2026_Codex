@@ -39,6 +39,9 @@ class JSONLogFormatter(logging.Formatter):
         "content_changed",
         "user_edits_preserved",
         "removed_ai_items",
+        "from_model",
+        "to_model",
+        "http_status",
     )
 
     def format(self, record: logging.LogRecord) -> str:

@@ -12,6 +12,7 @@
 # - HF_HUB_DIR: thư mục cache model trên máy (ví dụ ~/.cache/huggingface/hub) để dùng lại
 #   model đã tải; bỏ trống thì dùng volume `models` và tải lần đầu (khoảng 2 GB).
 # - HF_HUB_OFFLINE=1: không gọi mạng tới Hugging Face, chỉ dùng model đã có trong cache.
+# - INFERENCE_URL, INFERENCE_TOKEN: chạy ASR và diarization trên GPU thuê (docs/deploy/vast.md).
 services:
   worker:
     build:
@@ -26,6 +27,12 @@ services:
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
       LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-}
+      PIPELINE_RESIDENT: ${PIPELINE_RESIDENT:-1}
+      INFERENCE_URL: ${INFERENCE_URL:-}
+      INFERENCE_TOKEN: ${INFERENCE_TOKEN:-}
+      INFERENCE_TIMEOUT_SEC: ${INFERENCE_TIMEOUT_SEC:-900}
+      INFERENCE_FALLBACK_LOCAL: ${INFERENCE_FALLBACK_LOCAL:-1}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:

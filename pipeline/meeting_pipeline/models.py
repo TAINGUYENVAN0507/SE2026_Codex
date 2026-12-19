@@ -2,6 +2,7 @@
 
     uv run python -m meeting_pipeline download-models           # tải vào cache (HF_HOME)
     uv run python -m meeting_pipeline download-models --check   # chỉ kiểm cache, không tải
+    uv run python -m meeting_pipeline download-models --only asr   # chỉ Whisper, không cần token
 
 - ASR: model faster-whisper theo `ASR_MODEL`, repo công khai, không cần token.
 - Diarization: `DIARIZATION_MODEL` (mặc định `pyannote/speaker-diarization-community-1`) là model
@@ -154,5 +155,10 @@ def prepare(
     return EXIT_FAILED if failed else EXIT_OK
 
 
-def main(check_only: bool = False) -> int:
-    return prepare(model_specs(), HuggingFaceHub(), check_only=check_only)
+def select_specs(specs: list[ModelSpec], only: str | None) -> list[ModelSpec]:
+    """`only="asr"`: chỉ model công khai, không cần token; `"diarize"`: chỉ model gated."""
+    return [s for s in specs if only is None or s.gated == (only == "diarize")]
+
+
+def main(check_only: bool = False, only: str | None = None) -> int:
+    return prepare(select_specs(model_specs(), only), HuggingFaceHub(), check_only=check_only)

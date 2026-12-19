@@ -173,7 +173,7 @@ scripts/demo_local.sh stop
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d
 ```
-Biến trong `.env`: `HF_TOKEN` (tải model diarization lần đầu), `HF_HUB_DIR` (thư mục cache Hugging Face trên máy để dùng lại model đã tải), `HF_HUB_OFFLINE=1`, `LLM_PROVIDER`, `GEMINI_API_KEY`. Máy có `nvidia-container-toolkit`: thêm `WORKER_VARIANT=cuda` và `-f docker-compose.gpu.yml`. Trên CPU, 1 phút audio mất khoảng 2 phút xử lý; trên GTX 1650 Ti, cuộc họp 60 phút mất khoảng 10 phút (`evaluation/performance/results/`).
+Biến trong `.env`: `HF_TOKEN` (tải model diarization lần đầu), `HF_HUB_DIR` (thư mục cache Hugging Face trên máy để dùng lại model đã tải), `HF_HUB_OFFLINE=1`, `LLM_PROVIDER`, `GEMINI_API_KEY`. Máy có `nvidia-container-toolkit`: thêm `WORKER_VARIANT=cuda` và `-f docker-compose.gpu.yml`. Muốn nhanh hơn mà không có GPU: thuê GPU chỉ để chạy model, dữ liệu vẫn ở máy này ([docs/deploy/vast.md](docs/deploy/vast.md)). Trên CPU, 1 phút audio mất khoảng 2 phút xử lý; trên GTX 1650 Ti, cuộc họp 60 phút mất khoảng 10 phút (`evaluation/performance/results/`).
 
 ### 4.5. Deploy production và CI/CD
 

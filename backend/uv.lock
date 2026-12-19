@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -762,6 +762,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=1,<2" },
+    { name = "fastapi", marker = "extra == 'inference-server'", specifier = ">=0.115,<1" },
     { name = "faster-whisper", marker = "extra == 'asr'", specifier = ">=1.2,<2" },
     { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1,<3" },
     { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' and extra == 'asr'", specifier = ">=12,<13" },
@@ -773,17 +774,21 @@ requires-dist = [
     { name = "torch", marker = "extra == 'diarize-gpu'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "meeting-pipeline", extra = "diarize-gpu" } },
     { name = "torchaudio", marker = "extra == 'diarize'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "meeting-pipeline", extra = "diarize" } },
     { name = "torchaudio", marker = "extra == 'diarize-gpu'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "meeting-pipeline", extra = "diarize-gpu" } },
+    { name = "uvicorn", marker = "extra == 'inference-server'", specifier = ">=0.30,<1" },
 ]
-provides-extras = ["asr", "diarize", "diarize-gpu", "llm", "gemini"]
+provides-extras = ["asr", "diarize", "diarize-gpu", "llm", "gemini", "inference-server"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "anthropic", specifier = ">=1,<2" },
+    { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "google-genai", specifier = ">=1,<3" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
 
 [[package]]

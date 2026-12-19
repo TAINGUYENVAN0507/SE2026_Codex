@@ -88,9 +88,25 @@ def test_check_mode_reads_cache_only():
 
 def test_cli_subcommand_calls_models_main(monkeypatch):
     seen = []
-    monkeypatch.setattr(models, "main", lambda check_only=False: seen.append(check_only) or 0)
+    monkeypatch.setattr(
+        models, "main", lambda check_only=False, only=None: seen.append((check_only, only)) or 0
+    )
     assert cli.main(["download-models", "--check"]) == 0
-    assert seen == [True]
+    assert cli.main(["download-models", "--only", "asr"]) == 0
+    assert seen == [(True, None), (False, "asr")]
+
+
+def test_only_asr_needs_no_token():
+    """Image suy luận tải Whisper lúc build, không có HF_TOKEN."""
+    hub = FakeHub(token=None)
+    out = io.StringIO()
+    assert prepare(models.select_specs(SPECS, "asr"), hub, out=out) == EXIT_OK
+    assert hub.downloads == [(SPECS[0].repo, None, False)]
+
+
+def test_only_diarize_selects_the_gated_model():
+    assert models.select_specs(SPECS, "diarize") == [SPECS[1]]
+    assert models.select_specs(SPECS, None) == SPECS
 
 
 def test_real_hub_translates_errors_without_leaking_the_token():

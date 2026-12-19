@@ -27,7 +27,7 @@ Stage dùng model (`vad`, `asr`, `diarize`) gọi model qua adapter trong `meeti
 
 Diarization cài bằng `uv sync --extra diarize` (bản CPU) hoặc `uv sync --extra diarize-gpu` (bản GPU, dùng torch CUDA 12 chung cuDNN với extra `asr`, AI-16). Model `pyannote/speaker-diarization-community-1` là model gated: tài khoản Hugging Face phải chấp nhận điều kiện, token lấy từ `HF_TOKEN` hoặc `hf auth login`. Biến: `DIARIZATION_MODEL`, `DIARIZATION_DEVICE` (`auto`).
 
-Tải trước model vào cache (`HF_HOME`), kiểm token và quyền vào model gated: `uv run python -m meeting_pipeline download-models` (hoặc `../scripts/download_models.py`). Thêm `--check` để chỉ kiểm cache mà không tải. Thiếu token, token sai hoặc chưa đồng ý điều kiện của model thì exit code 2 kèm hướng dẫn; thông điệp không chứa token.
+Tải trước model vào cache (`HF_HOME`), kiểm token và quyền vào model gated: `uv run python -m meeting_pipeline download-models` (hoặc `../scripts/download_models.py`). Thêm `--check` để chỉ kiểm cache mà không tải, `--only asr` để chỉ tải Whisper (không cần token). Thiếu token, token sai hoặc chưa đồng ý điều kiện của model thì exit code 2 kèm hướng dẫn; thông điệp không chứa token.
 
 Biến môi trường của `preprocess`: `PIPELINE_MIN_DURATION_SEC` (mặc định 1), `PIPELINE_MAX_DURATION_SEC` (mặc định 3600), `FFMPEG_BIN`, `FFPROBE_BIN`.
 
@@ -46,7 +46,7 @@ Biến môi trường của `preprocess`: `PIPELINE_MIN_DURATION_SEC` (mặc đ�
 
 Biến của provider `anthropic`: `LLM_MODEL` (`claude-opus-5-5`), `LLM_EFFORT` (`medium`), `LLM_TIMEOUT_SEC` (`180`), `LLM_MAX_RETRIES` (`2`, retry trong SDK, ngoài retry của job).
 
-Biến của provider `gemini`: `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_TIMEOUT_SEC` (`180`), `LLM_MAX_RETRIES` (`2`), `LLM_MAX_OUTPUT_TOKENS` (`16000`).
+Biến của provider `gemini`: `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_TIMEOUT_SEC` (`180`), `LLM_MAX_RETRIES` (`2`), `LLM_MAX_OUTPUT_TOKENS` (`16000`), `LLM_FALLBACK_MODELS` (`gemini-3.1-flash-lite,gemini-3.8-flash`; `none` để tắt). `LLM_MODEL` quá tải (408, 409, 429, 5xx, lỗi mạng) thì chuyển sang model dự phòng kế tiếp; model còn dự phòng phía sau chỉ được gọi một lần với nửa `LLM_TIMEOUT_SEC`, chỉ model cuối được SDK thử lại. Model chậm (`gemini-3.8-flash` từng mất 136 giây) thì tăng `LLM_TIMEOUT_SEC` hoặc đặt `LLM_FALLBACK_MODELS=none`; `summary.json` ghi model đã thật sự trả lời.
 
 - Model mặc định `gemini-3.5-flash-lite` có free tier. Theo trang giá của Gemini API ngày 2026-12-09: `gemini-2.5-flash` đã deprecated và được chuyển sang `gemini-3.5-flash-lite`; `gemini-2.5-flash-lite` chỉ còn cho tài khoản đã dùng dòng 2.5. Các model free khác: `gemini-3.6-flash`, `gemini-3.8-flash` (đặt qua `LLM_MODEL`). Giới hạn free tier (RPM, RPD) tính theo project, xem trong Google AI Studio; mỗi cuộc họp chỉ gọi LLM một lần.
 - Free tier: Google được dùng prompt và response để cải thiện sản phẩm. Transcript nhạy cảm thì dùng project trả phí (bật billing) hoặc để `disabled`.
@@ -105,7 +105,7 @@ ls /tmp/job1   # preprocess.json vad.json asr.json diarization.json transcript.j
 | 10 | Lỗi permanent | `<stage>.error.json`, không nên retry |
 | 20 | Lỗi transient hoặc timeout | `<stage>.error.json`, có thể retry |
 
-Stdout là các dòng JSON (`progress`, `done`). Stderr là log kỹ thuật, không chứa transcript.
+Stdout là các dòng JSON (`progress`, `notice`, `done`). Stderr là log kỹ thuật, không chứa transcript.
 
 ### Sự kiện stage (AI-18)
 
@@ -118,6 +118,8 @@ Stdout là các dòng JSON (`progress`, `done`). Stderr là log kỹ thuật, kh
 | `stage_skipped` | đã có checkpoint hợp lệ | `skipped` |
 | `stage_failed` | stage lỗi (không tính hủy, không tính fallback) | `retry`, `failed` |
 | `stage_fallback` | diarize lỗi ở lượt cuối, dùng 1 speaker | `fallback` |
+| `llm_fallback` | Gemini quá tải, chuyển model (`from_model`, `to_model`, `http_status`) | |
+| `inference_fallback` | server suy luận lỗi, chạy model tại chỗ (`error_code`) | |
 
 Field: `event`, `job_id`, `meeting_id`, `stage`, `attempt`, và khi có thì `status`, `error_code`, `duration_sec`. Không ghi text transcript, tiêu đề, tên file hay đường dẫn tuyệt đối (PRIV-10); test canary ở `tests/unit/test_stage_events.py`.
 
@@ -160,7 +162,8 @@ except PipelineCancelledError:
     ...
 ```
 
-- Mỗi stage chạy trong subprocess riêng. Quá timeout thì kill cả process group.
+- Mặc định (`PIPELINE_RESIDENT=1`) các stage chạy trong một tiến trình con sống lâu (`serve-stages`, `stage_host.py`), nên Whisper và pyannote chỉ nạp một lần cho nhiều job. Quá timeout, bị hủy, hết VRAM hay tiến trình chết thì kill cả process group, stage sau khởi động tiến trình mới. `PIPELINE_RESIDENT=0`: mỗi stage một subprocess, trả lại RAM và VRAM ngay khi xong.
+- Có `INFERENCE_URL` thì `asr` và `diarize` gọi server suy luận (`engines/remote.py`, `inference/server.py`), server lỗi thì chạy tại chỗ. Thuê GPU: [docs/deploy/vast.md](../docs/deploy/vast.md).
 - Timeout của stage = `base_sec + per_audio_sec × thời lượng audio`, hiệu chỉnh từ benchmark (`runner.py`, bảng `CPU_TIMEOUTS` và `GPU_TIMEOUTS`). `asr` và `diarize` dùng bảng GPU khi `ASR_DEVICE=cuda` (`DIARIZATION_DEVICE=auto` theo `ASR_DEVICE`), ngược lại dùng bảng CPU. Máy chậm hơn máy đã đo thì đặt `PIPELINE_TIMEOUT_SCALE` (1 đến 10). Mặc định `TimeoutPolicy()` là bảng CPU.
 - Subprocess dùng interpreter của người gọi. Đặt `PIPELINE_PYTHON` để chạy stage bằng một venv khác (ví dụ venv của pipeline có extra `asr`, `diarize`, trong khi worker chạy bằng venv của backend). Trỏ tới file không chạy được thì `run_job()` báo lỗi permanent `INTERNAL_ERROR`. Image worker dùng cách này (`infra/docker/README.md`).
 - `on_heartbeat` được gọi ngay khi bắt đầu, sau đó ít nhất mỗi `heartbeat_sec` (mặc định 15 s), kể cả khi một stage chạy nhiều phút không báo progress. Dùng để gia hạn lease (BE-08).

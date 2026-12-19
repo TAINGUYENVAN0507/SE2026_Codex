@@ -105,3 +105,39 @@ def test_fake_diarizer_records_hint(audio):
     fake = FakeDiarizer([(0.0, 1.0, "A")])
     assert fake.turns(audio, num_speakers=3) == [(0.0, 1.0, "A")]
     assert fake.calls == [3]
+
+
+def test_default_factory_loads_the_pipeline_once(monkeypatch, audio):
+    """Host thường trú: pipeline pyannote chỉ nạp một lần cho cùng model và device."""
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import pyannote
+
+    built = []
+
+    def build(model, device):
+        built.append((model, device))
+        return FakePipeline(tracks=[(0.0, 1.0, "A")])
+
+    monkeypatch.setattr(pyannote, "_build_pipeline", build)
+    engines.clear_model_caches()
+    for _ in range(2):
+        PyannoteDiarizer(PyannoteConfig(device="cpu"), loader=lambda a: "w").turns(audio)
+    assert built == [("pyannote/speaker-diarization-community-1", "cpu")]
+    engines.clear_model_caches()
+
+
+def test_warm_up_loads_the_pipeline_that_turns_reuses(audio, monkeypatch):
+    from meeting_pipeline import engines
+    from meeting_pipeline.engines import pyannote
+
+    built = []
+    monkeypatch.setattr(
+        pyannote, "_build_pipeline", lambda *a: built.append(a) or FakePipeline(tracks=[])
+    )
+    engines.clear_model_caches()
+    diarizer = PyannoteDiarizer(PyannoteConfig(device="cpu"), loader=lambda a: "w")
+    diarizer.warm_up()
+    assert len(built) == 1
+    diarizer.turns(audio)
+    assert len(built) == 1
+    engines.clear_model_caches()

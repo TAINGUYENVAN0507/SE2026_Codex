@@ -262,3 +262,140 @@ def test_selected_by_llm_provider(no_key, monkeypatch):
     p = llm.provider()
     assert isinstance(p, GeminiProvider)
     assert (p.enabled, p.model) == (False, "gemini-3.5-flash-lite")
+
+
+# ---------------------------------------------------------------- model dự phòng
+
+
+def chain_provider(replies: dict, captured: list, config=None):
+    """Provider có transport trả lời theo model trong URL: replies[model] = (status, body)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        model = request.url.path.rsplit("/models/", 1)[1].split(":")[0]
+        captured.append(model)
+        status, body = replies[model]
+        return httpx.Response(status, json=body)
+
+    client = genai.Client(
+        api_key="test-key",
+        vertexai=False,
+        http_options=types.HttpOptions(
+            httpx_client=httpx.Client(transport=httpx.MockTransport(handler))
+        ),
+    )
+    return GeminiProvider(config or GeminiConfig(), client=client)
+
+
+CHAIN = GeminiConfig(model="m-main", fallback_models=("m-two", "m-three"))
+
+
+def test_fallback_on_503_uses_next_model(caplog):
+    called = []
+    replies = {
+        "m-main": (503, api_error(503, "UNAVAILABLE")),
+        "m-two": (200, response(model="m-two-001")),
+    }
+    with caplog.at_level("WARNING", logger="meeting_pipeline.llm"):
+        result = chain_provider(replies, called, CHAIN).summarize(REQUEST)
+    assert result.model == "m-two-001"
+    assert called == ["m-main", "m-two"]
+    assert "llm_fallback" in caplog.text and CANARY not in caplog.text
+
+
+def test_fallback_skips_404_model():
+    called = []
+    replies = {
+        "m-main": (429, api_error(429, "RESOURCE_EXHAUSTED")),
+        "m-two": (404, api_error(404, "NOT_FOUND")),
+        "m-three": (200, response(model="m-three")),
+    }
+    assert chain_provider(replies, called, CHAIN).summarize(REQUEST).model == "m-three"
+    assert called == ["m-main", "m-two", "m-three"]
+
+
+@pytest.mark.parametrize(("status", "name"), [(401, "UNAUTHENTICATED"), (403, "PERMISSION_DENIED")])
+def test_key_errors_stop_without_fallback(status, name):
+    called = []
+    replies = {"m-main": (status, api_error(status, name))}
+    with pytest.raises(PermanentPipelineError):
+        chain_provider(replies, called, CHAIN).summarize(REQUEST)
+    assert called == ["m-main"]
+
+
+def test_all_models_unavailable_is_transient():
+    called = []
+    replies = {m: (503, api_error(503, "UNAVAILABLE")) for m in ("m-main", "m-two", "m-three")}
+    with pytest.raises(TransientPipelineError) as exc:
+        chain_provider(replies, called, CHAIN).summarize(REQUEST)
+    assert exc.value.code is ErrorCode.LLM_UNAVAILABLE
+    assert called == ["m-main", "m-two", "m-three"]
+
+
+def test_models_order_skips_duplicates():
+    config = GeminiConfig(model="a", fallback_models=("b", "a", "c", "b"))
+    assert config.models() == ("a", "b", "c")
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, ("gemini-3.1-flash-lite", "gemini-3.8-flash")),
+        ("", ("gemini-3.1-flash-lite", "gemini-3.8-flash")),
+        ("none", ()),
+        (" a, b,,a ", ("a", "b")),
+    ],
+)
+def test_fallback_models_from_env(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("LLM_FALLBACK_MODELS", raising=False)
+    else:
+        monkeypatch.setenv("LLM_FALLBACK_MODELS", value)
+    assert GeminiConfig.from_env().fallback_models == expected
+
+
+def test_overload_then_missing_fallbacks_stays_transient():
+    """Model chính quá tải, dự phòng sai tên: job vẫn được retry, không thành lỗi vĩnh viễn."""
+    called = []
+    replies = {
+        "m-main": (503, api_error(503, "UNAVAILABLE")),
+        "m-two": (404, api_error(404, "NOT_FOUND")),
+        "m-three": (404, api_error(404, "NOT_FOUND")),
+    }
+    with pytest.raises(TransientPipelineError):
+        chain_provider(replies, called, CHAIN).summarize(REQUEST)
+
+
+def test_model_with_a_successor_is_tried_once_so_the_stage_has_time_to_switch():
+    """SDK thử lại 3 lần × 180 s sẽ vượt hạn 300 s của stage trước khi tới model dự phòng."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        model = request.url.path.rsplit("/models/", 1)[1].split(":")[0]
+        calls.append((model, request.extensions["timeout"]["read"]))
+        return httpx.Response(503, json=api_error(503, "UNAVAILABLE"))
+
+    client = genai.Client(
+        api_key="test-key",
+        vertexai=False,
+        http_options=types.HttpOptions(
+            timeout=180_000,
+            httpx_client=httpx.Client(transport=httpx.MockTransport(handler)),
+            retry_options=types.HttpRetryOptions(attempts=3, initial_delay=0.001, max_delay=0.001),
+        ),
+    )
+    config = GeminiConfig(model="a", fallback_models=("b",), timeout_sec=180, max_retries=2)
+    with pytest.raises(TransientPipelineError):
+        GeminiProvider(config, client=client).summarize(REQUEST)
+    assert calls == [("a", 90), ("b", 180), ("b", 180), ("b", 180)]
+
+
+def test_overload_then_rejected_fallback_stays_transient():
+    """Model chính quá tải, model dự phòng từ chối request: job vẫn được thử lại với model chính."""
+    replies = {
+        "m-main": (503, api_error(503, "UNAVAILABLE")),
+        "m-two": (400, api_error(400, "INVALID_ARGUMENT")),
+    }
+    called = []
+    with pytest.raises(TransientPipelineError):
+        chain_provider(replies, called, CHAIN).summarize(REQUEST)
+    assert called == ["m-main", "m-two"]
