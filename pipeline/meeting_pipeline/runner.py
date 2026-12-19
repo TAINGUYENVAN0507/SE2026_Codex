@@ -182,7 +182,10 @@ class TimeoutPolicy:
             stages[Stage.DIARIZE] = GPU_TIMEOUTS[Stage.DIARIZE]
         if env.get("INFERENCE_URL", "").strip():
             # Server treo hết hạn của nó thì engine local vẫn còn đủ thời gian chạy (remote.py).
-            wait = inference_timeout_sec(env)
+            try:
+                wait = inference_timeout_sec(env)
+            except PermanentPipelineError:
+                wait = 0.0  # cấu hình sai thì engine chạy tại chỗ, không chờ server
             for stage in (Stage.ASR, Stage.DIARIZE):
                 t = stages[stage]
                 stages[stage] = StageTimeout(t.base_sec + wait, t.per_audio_sec)
@@ -544,8 +547,10 @@ def _run_stage_resident(
     if returncode not in (EXIT_PERMANENT, EXIT_TRANSIENT) or error.code in (
         ErrorCode.OUT_OF_MEMORY,
         ErrorCode.STAGE_CRASHED,
+        ErrorCode.INTERNAL_ERROR,
     ):
-        # Host hỏng hoặc hết VRAM: bỏ host để giải phóng bộ nhớ, lần sau khởi động lại.
+        # Hết VRAM, host hỏng, hoặc lỗi không lường trước (ví dụ CUDA lỗi sau khi máy ngủ): process
+        # có thể không dùng lại được, bỏ host, lần sau khởi động lại.
         stage_host.reset_shared_host()
     raise error
 

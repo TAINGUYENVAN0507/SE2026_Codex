@@ -16,8 +16,9 @@ Cài bằng `uv sync --extra asr --extra diarize-gpu --extra inference-server`. 
 - Lỗi trả `{"error": mã}`. Request chạy lâu hơn `keepalive_sec` thì server gửi 200 cùng khoảng
   trắng để giữ kết nối (Cloudflare ngắt request im lặng quá 100 s), JSON ở cuối; lỗi lúc đó cũng
   nằm trong body.
-- Mỗi lúc một request dùng GPU. Audio chỉ nằm ở file tạm, xóa ngay khi xử lý xong. Log chỉ có tên
-  stage, kích thước, thời gian và mã lỗi (PRIV-10).
+- Mỗi lúc một request dùng GPU. Audio chỉ nằm ở file tạm, xóa ngay khi xử lý xong; server bị dừng
+  giữa chừng thì lần khởi động sau xóa. Log chỉ có tên stage, kích thước, thời gian và mã lỗi
+  (PRIV-10).
 """
 
 from __future__ import annotations
@@ -50,6 +51,18 @@ STAGES = ("asr", "diarize")
 
 Work = Callable[[WavAudio], dict[str, Any]]
 Result = tuple[int, dict[str, Any]]
+
+
+def audio_dir() -> Path:
+    """Nơi giữ audio đang xử lý; chỉ server này dùng nên khởi động là dọn được hết."""
+    return Path(tempfile.gettempdir()) / "meeting-inference"
+
+
+def _prepare_audio_dir() -> None:
+    """Tạo thư mục, xóa audio còn sót khi lần chạy trước bị dừng giữa request."""
+    audio_dir().mkdir(mode=0o700, exist_ok=True)
+    for path in audio_dir().glob("*.wav"):
+        path.unlink(missing_ok=True)
 
 
 class _Slot:
@@ -115,6 +128,7 @@ def create_app(
     device: str = "",
     keepalive_sec: float = DEFAULT_KEEPALIVE_SEC,
 ) -> FastAPI:
+    _prepare_audio_dir()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     slots = {"asr": _Slot(asr), "diarize": _Slot(diarizer)}
     gpu = threading.Lock()
@@ -140,7 +154,7 @@ def create_app(
 
     async def receive(request: Request) -> Path | None:
         """Ghi body ra file tạm; quá `max_body` thì bỏ và trả None."""
-        fd, name = tempfile.mkstemp(suffix=".wav")
+        fd, name = tempfile.mkstemp(suffix=".wav", dir=audio_dir())
         path = Path(name)
         size = 0
         try:

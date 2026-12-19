@@ -81,7 +81,19 @@ wait_http() {  # wait_http URL TÊN GIÂY
 # chạy model tại chỗ. Trả lời có token sai hay đúng bằng cách gọi một endpoint cần token.
 check_inference() {
     [ -n "${INFERENCE_URL:-}" ] || { echo "Suy luận: model chạy trên máy này"; return 0; }
-    local url=${INFERENCE_URL%/} health state code
+    local url=${INFERENCE_URL%/} health state code problem
+    # Cùng luật cấu hình với worker (thiếu token, http ra Internet, URL sai dạng).
+    problem=$("$PIPELINE_PYTHON" -c '
+from meeting_pipeline.engines.remote import RemoteConfig
+from meeting_pipeline.errors import PipelineError
+try:
+    RemoteConfig.from_env()
+except PipelineError as e:
+    print(e.message)' 2>/dev/null || true)
+    if [ -n "$problem" ]; then
+        echo "Server suy luận: cấu hình sai, worker sẽ chạy model trên máy này. $problem"
+        return 0
+    fi
     if ! health=$(curl -fsS --max-time 15 "$url/health" 2>/dev/null); then
         echo "Server suy luận: không kết nối được, worker sẽ chạy model trên máy này"
         return 0

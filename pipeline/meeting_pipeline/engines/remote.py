@@ -9,8 +9,8 @@
 | `INFERENCE_TIMEOUT_SEC` | `900`, tính cho cả request (gửi audio, chờ, nhận kết quả) |
 | `INFERENCE_FALLBACK_LOCAL` | `1`; `0` thì server lỗi là stage lỗi transient, job được retry |
 
-- Server tắt, quá hạn, trả lỗi hay trả sai định dạng thì log `inference_fallback` kèm mã lý do rồi
-  chạy engine local, nên job không hỏng vì máy thuê đã tắt.
+- Server tắt, quá hạn, trả lỗi, trả sai định dạng, hay cấu hình sai (thiếu token) thì log
+  `inference_fallback` kèm mã lý do rồi chạy engine local: job không hỏng vì máy thuê đã tắt.
 - `name` là `remote:<model>` khi server trả lời, là tên engine local khi dự phòng: artifact cho
   biết transcript được tạo ở đâu.
 - Audio cuộc họp đi qua Internet nên URL phải là https; http chỉ nhận trong mạng nội bộ.
@@ -19,14 +19,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import ipaddress
 import json
 import logging
 import os
+import re
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import IO, Any, TypeVar
@@ -40,7 +40,10 @@ from meeting_pipeline.stages.asr_post import RawSegment
 log = logging.getLogger("meeting_pipeline.engines.remote")
 
 DEFAULT_TIMEOUT_SEC = 900.0
-READ_CHUNK = 64 * 1024
+CHUNK = 64 * 1024
+CONNECT_SEC = 30.0
+# Server gửi khoảng trắng mỗi 15 s khi đang tính: im lặng lâu hơn nhiều là kết nối đã chết.
+IDLE_SEC = 90.0
 # Transcript 60 phút có word timestamp khoảng vài MB; lớn hơn mức này là response hỏng.
 MAX_RESPONSE = 64 * 1024 * 1024
 # RFC 1918. Không dùng `is_private`: nó còn gồm dải tài liệu và dải dành riêng.
@@ -75,6 +78,10 @@ def inference_timeout_sec(env: Mapping[str, str]) -> float:
     return value
 
 
+def _fallback_enabled() -> bool:
+    return os.environ.get("INFERENCE_FALLBACK_LOCAL", "1").strip() != "0"
+
+
 @dataclass(frozen=True)
 class RemoteConfig:
     url: str
@@ -102,7 +109,7 @@ class RemoteConfig:
             url=url,
             token=token,
             timeout_sec=inference_timeout_sec(os.environ),
-            fallback_local=os.environ.get("INFERENCE_FALLBACK_LOCAL", "1").strip() != "0",
+            fallback_local=_fallback_enabled(),
         )
 
 
@@ -114,64 +121,85 @@ class _RemoteFailed(Exception):
         self.reason = reason
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None
+class _Connection:
+    """Một request tới server, mọi thao tác mạng đều nằm trong hạn chót chung.
 
+    Timeout của socket tính cho từng lần đọc hay ghi nên được đặt lại trước mỗi lần, không quá
+    thời gian còn lại và không quá `IDLE_SEC`.
+    """
 
-_opener = urllib.request.build_opener(_NoRedirect)
-
-
-class _Upload:
-    """File audio đang gửi: kiểm hạn chót ở mỗi lần đọc, vì timeout của socket tính từng lần ghi."""
-
-    def __init__(self, file: IO[bytes], deadline: float) -> None:
-        self._file = file
+    def __init__(self, config: RemoteConfig, deadline: float) -> None:
+        parts = urlsplit(config.url)
+        assert parts.hostname is not None
+        cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         self._deadline = deadline
+        self._conn = cls(parts.hostname, parts.port, timeout=self._limit(CONNECT_SEC))
+        self._base = parts.path
+        self._token = config.token
+        self._conn.connect()
+        # `getresponse()` có thể bỏ `conn.sock`; giữ lại để đặt timeout khi đọc body.
+        self._sock = self._conn.sock
 
-    def read(self, size: int = -1) -> bytes:
-        if time.monotonic() > self._deadline:
+    def _limit(self, idle: float) -> float:
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
             raise TimeoutError
-        return self._file.read(size)
+        return min(idle, remaining)
+
+    def _arm(self) -> None:
+        self._sock.settimeout(self._limit(IDLE_SEC))
+
+    def send(self, path: str, body: IO[bytes] | None, size: int) -> http.client.HTTPResponse:
+        self._arm()
+        self._conn.putrequest("POST", self._base + path)
+        self._conn.putheader("Authorization", f"Bearer {self._token}")
+        self._conn.putheader("Content-Type", "audio/wav")
+        self._conn.putheader("Content-Length", str(size))
+        self._conn.putheader("User-Agent", "meeting-pipeline")
+        self._conn.endheaders()
+        while body is not None and (chunk := body.read(CHUNK)):
+            self._arm()
+            self._conn.send(chunk)
+        self._arm()
+        return self._conn.getresponse()
+
+    def read(self, response: http.client.HTTPResponse) -> bytes:
+        body = bytearray()
+        while not response.isclosed():  # đọc đủ thì http.client tự đóng response và socket
+            self._arm()
+            body += response.read1(CHUNK)
+            if len(body) > MAX_RESPONSE:
+                raise _RemoteFailed("INVALID_RESPONSE")
+        if response.length:  # read1() không báo khi kết nối đứt trước khi đủ Content-Length
+            raise _RemoteFailed("CONNECTION_FAILED")
+        return bytes(body)
+
+    def close(self) -> None:
+        self._conn.close()
 
 
 def _post(config: RemoteConfig, path: str, audio: WavAudio, on_sent: Callable[[], None]) -> Any:
     deadline = time.monotonic() + config.timeout_sec
     try:
-        with audio.path.open("rb") as f:
-            request = urllib.request.Request(
-                config.url + path,
-                data=_Upload(f, deadline),  # type: ignore[arg-type]
-                method="POST",
-                headers={
-                    "Authorization": f"Bearer {config.token}",
-                    "Content-Type": "audio/wav",
-                    "Content-Length": str(audio.path.stat().st_size),
-                    # Cloudflare chặn User-Agent mặc định của urllib.
-                    "User-Agent": "meeting-pipeline",
-                },
-            )
-            with _opener.open(request, timeout=config.timeout_sec) as response:
-                on_sent()
-                body = bytearray()
-                while chunk := response.read1(READ_CHUNK):
-                    body += chunk
-                    if time.monotonic() > deadline:
-                        raise TimeoutError
-                    if len(body) > MAX_RESPONSE:
-                        raise _RemoteFailed("INVALID_RESPONSE")
-                missing = response.length
-        if missing:  # read1() không báo khi kết nối đứt trước khi đủ Content-Length
-            raise _RemoteFailed("CONNECTION_FAILED")
+        # Thăm dò bằng body rỗng: token đúng và model sẵn sàng thì server trả 400. Nhờ vậy 401 hay
+        # 503 được báo đúng mã (khi đang gửi file lớn, server đóng kết nối làm mất response) và
+        # không gửi audio tới server không dùng được.
+        with contextlib.closing(_Connection(config, deadline)) as probe:
+            status = probe.send(path, None, 0).status
+        if status != 400:
+            raise _RemoteFailed(f"HTTP_{status}")
+        with (
+            audio.path.open("rb") as f,
+            contextlib.closing(_Connection(config, deadline)) as conn,
+        ):
+            response = conn.send(path, f, audio.path.stat().st_size)
+            if response.status != 200:  # gồm cả redirect: không theo, token không đi nơi khác
+                raise _RemoteFailed(f"HTTP_{response.status}")
+            on_sent()
+            body = conn.read(response)
         return json.loads(body)
-    except urllib.error.HTTPError as e:
-        e.close()
-        raise _RemoteFailed(f"HTTP_{e.code}") from None
     except TimeoutError:
         raise _RemoteFailed("TIMEOUT") from None
-    except urllib.error.URLError as e:
-        timed_out = isinstance(e.reason, TimeoutError)
-        raise _RemoteFailed("TIMEOUT" if timed_out else "CONNECTION_FAILED") from None
     except (OSError, http.client.HTTPException):
         raise _RemoteFailed("CONNECTION_FAILED") from None
     except ValueError:
@@ -188,6 +216,9 @@ def _call(
     """Gọi server, trả (tên model, kết quả). Mọi lỗi thành `_RemoteFailed`."""
     body = _post(config, path, audio, on_sent)
     model = body.get("model") if isinstance(body, dict) else None
+    error = body.get("error") if isinstance(body, dict) else None
+    if isinstance(error, str) and re.fullmatch(r"[A-Z_]{1,40}", error):
+        raise _RemoteFailed(error)  # lỗi của engine sau khi server đã trả 200 để giữ kết nối
     if not isinstance(model, str) or not 0 < len(model) <= 200:
         raise _RemoteFailed("INVALID_RESPONSE")
     try:
@@ -205,6 +236,21 @@ def _report_failure(config: RemoteConfig, error: _RemoteFailed) -> None:
     log.warning(
         "inference_fallback", extra={"event": "inference_fallback", "error_code": error.reason}
     )
+
+
+def config_or_local() -> RemoteConfig | None:
+    """`RemoteConfig.from_env()`, nhưng cấu hình sai thì log và chạy tại chỗ như khi server lỗi."""
+    try:
+        return RemoteConfig.from_env()
+    except PermanentPipelineError as e:
+        if not _fallback_enabled():
+            raise
+        log.warning(
+            "inference_fallback: %s",
+            e.message,
+            extra={"event": "inference_fallback", "error_code": "CONFIG_INVALID"},
+        )
+        return None
 
 
 class RemoteAsr:

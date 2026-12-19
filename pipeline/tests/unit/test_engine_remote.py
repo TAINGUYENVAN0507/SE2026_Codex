@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import socket
 import threading
 import time
@@ -11,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from meeting_pipeline import engines
+from meeting_pipeline.engines import remote
 from meeting_pipeline.engines.base import read_wav
 from meeting_pipeline.engines.fake import FakeAsr, FakeDiarizer
 from meeting_pipeline.engines.remote import RemoteAsr, RemoteConfig, RemoteDiarizer
@@ -42,11 +44,16 @@ class Stub:
 
     def __init__(self, reply):
         stub = self
+        self.probes = 0
         self.requests = []
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 body = self.rfile.read(int(self.headers["Content-Length"]))
+                if not body:  # request thăm dò: server thật trả 400 khi token đúng
+                    stub.probes += 1
+                    send(self, {"error": "MISSING_INPUT"}, 400)
+                    return
                 stub.requests.append((self.path, dict(self.headers), body))
                 reply(self)
 
@@ -151,7 +158,18 @@ def drip(handler):
         pass
 
 
+def stall(handler):
+    """Gửi một phần rồi im lặng mà không đóng kết nối (mất mạng, tunnel treo)."""
+    handler.send_response(200)
+    handler.end_headers()
+    time.sleep(0.4)
+    handler.wfile.write(b" ")
+    handler.wfile.flush()
+    time.sleep(3)
+
+
 FAILURES = {
+    "stall": (stall, "TIMEOUT"),
     "500": (lambda h: send(h, {"error": "INTERNAL_ERROR"}, 500), "HTTP_500"),
     "401": (lambda h: send(h, {"error": "unauthorized"}, 401), "HTTP_401"),
     "413": (lambda h: send(h, b"too big", 413), "HTTP_413"),
@@ -161,7 +179,9 @@ FAILURES = {
     "not json": (lambda h: send(h, b"<html>"), "INVALID_RESPONSE"),
     "bad schema": (lambda h: send(h, {"model": "m", "segments": [{}]}), "INVALID_RESPONSE"),
     "no model": (lambda h: send(h, {"segments": []}), "INVALID_RESPONSE"),
-    "late error": (lambda h: send(h, {"error": "OUT_OF_MEMORY"}, prefix=b" "), "INVALID_RESPONSE"),
+    "late error": (lambda h: send(h, {"error": "OUT_OF_MEMORY"}, prefix=b" "), "OUT_OF_MEMORY"),
+    "odd late error": (lambda h: send(h, {"error": "nội dung lạ"}), "INVALID_RESPONSE"),
+    "302": (lambda h: send(h, b"", 302), "HTTP_302"),
 }
 
 
@@ -169,11 +189,12 @@ FAILURES = {
 def test_any_remote_failure_runs_the_local_engine(stub, audio, caplog, case):
     reply, reason = FAILURES[case]
     server = stub(reply)
-    timeout = 0.3 if reason == "TIMEOUT" else 10
+    timeout = 0.5 if reason == "TIMEOUT" else 10
     engine = remote_asr(server.url, timeout_sec=timeout)
     start = time.monotonic()
     assert engine.transcribe(audio, lambda v: None) == LOCAL
-    assert time.monotonic() - start < 5
+    # Hạn 0.5 s tính cho cả request, không phải cho từng lần đọc.
+    assert time.monotonic() - start < (0.8 if reason == "TIMEOUT" else 5)
     assert engine.name == "fake-asr"
     [record] = [r for r in caplog.records if getattr(r, "event", "") == "inference_fallback"]
     assert record.error_code == reason
@@ -212,6 +233,55 @@ def test_without_local_fallback_the_job_is_retried(stub, audio):
         engine.transcribe(audio, lambda v: None)
     assert info.value.code is ErrorCode.MODEL_UNAVAILABLE
     assert "HTTP_500" in info.value.message and TOKEN not in str(info.value)
+
+
+def test_silent_connection_is_given_up_long_before_the_total_timeout(stub, audio, monkeypatch):
+    """Server còn sống gửi khoảng trắng mỗi 15 s; im lặng lâu hơn nhiều là kết nối đã chết."""
+    monkeypatch.setattr(remote, "IDLE_SEC", 0.4)
+    server = stub(stall)
+    start = time.monotonic()
+    assert remote_asr(server.url, timeout_sec=60).transcribe(audio, lambda v: None) == LOCAL
+    assert time.monotonic() - start < 2
+
+
+@pytest.fixture
+def real_server():
+    """Server suy luận thật trên uvicorn: giữ đúng thứ tự trả 401 trước khi đọc hết body."""
+    uvicorn = pytest.importorskip("uvicorn")
+    from meeting_pipeline.inference.server import create_app
+
+    app = create_app(token=TOKEN, asr=FakeAsr(REMOTE), diarizer=None)
+    server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    while not server.started:
+        time.sleep(0.01)
+    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    server.should_exit = True
+    thread.join(5)
+
+
+@pytest.fixture
+def long_audio(tmp_path):
+    path = tmp_path / "long.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\0\0" * 16000 * 600)  # 10 phút, 19 MB
+    return read_wav(path)
+
+
+def test_real_server_accepts_a_long_recording(real_server, long_audio):
+    engine = remote_asr(real_server)
+    assert engine.transcribe(long_audio, lambda v: None) == REMOTE
+    assert engine.name == "remote:fake-asr"
+
+
+def test_wrong_token_is_reported_as_401_even_for_a_long_recording(real_server, long_audio, caplog):
+    engine = RemoteAsr(RemoteConfig(real_server, "sai" * 20), lambda: FakeAsr(LOCAL))
+    assert engine.transcribe(long_audio, lambda v: None) == LOCAL
+    assert [r.error_code for r in caplog.records if hasattr(r, "error_code")] == ["HTTP_401"]
 
 
 # ------------------------------------------------------------------ cấu hình
@@ -287,3 +357,21 @@ def test_stage_timeout_leaves_room_for_the_local_run_after_a_remote_timeout():
     default = TimeoutPolicy.from_env({"INFERENCE_URL": "https://a"})
     assert default.timeout_for(Stage.ASR, 60) == base.timeout_for(Stage.ASR, 60) + 900
     assert TimeoutPolicy.from_env({"INFERENCE_URL": " "}) == base
+
+
+@pytest.mark.parametrize("values", [{}, {"TOKEN": TOKEN, "TIMEOUT_SEC": "abc"}])
+def test_wrong_configuration_runs_locally_with_a_reason(env, caplog, values):
+    """Dán URL mà quên token: cuộc họp vẫn xử lý được, log cho biết vì sao không dùng server."""
+    env(URL="https://a.example", **values)
+    assert engines.asr_engine().name.startswith("faster-whisper:")
+    assert engines.diarize_engine().name.startswith("pyannote/")
+    records = [r for r in caplog.records if getattr(r, "event", "") == "inference_fallback"]
+    assert [r.error_code for r in records] == ["CONFIG_INVALID"] * 2
+    # run_job đọc cùng biến này để tính timeout: cũng không được làm hỏng job.
+    assert TimeoutPolicy.from_env(dict(os.environ)).timeout_for(Stage.ASR, 60) > 0
+
+
+def test_wrong_configuration_stops_the_job_when_local_fallback_is_off(env):
+    env(URL="https://a.example", FALLBACK_LOCAL="0")
+    with pytest.raises(PermanentPipelineError):
+        engines.asr_engine()

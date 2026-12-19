@@ -29,16 +29,16 @@ def local_diarize_engine() -> DiarizeEngine:
 
 def asr_engine() -> AsrEngine:
     """Engine của stage asr: server suy luận khi có `INFERENCE_URL`, ngược lại chạy tại chỗ."""
-    from meeting_pipeline.engines.remote import RemoteAsr, RemoteConfig
+    from meeting_pipeline.engines.remote import RemoteAsr, config_or_local
 
-    config = RemoteConfig.from_env()
+    config = config_or_local()
     return RemoteAsr(config, local_asr_engine) if config else local_asr_engine()
 
 
 def diarize_engine() -> DiarizeEngine:
-    from meeting_pipeline.engines.remote import RemoteConfig, RemoteDiarizer
+    from meeting_pipeline.engines.remote import RemoteDiarizer, config_or_local
 
-    config = RemoteConfig.from_env()
+    config = config_or_local()
     return RemoteDiarizer(config, local_diarize_engine) if config else local_diarize_engine()
 
 

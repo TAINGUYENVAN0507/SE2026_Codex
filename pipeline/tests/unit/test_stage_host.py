@@ -144,3 +144,22 @@ def test_resident_can_be_disabled(job_spec, tmp_path, monkeypatch):
     monkeypatch.setenv("PIPELINE_RESIDENT", "0")
     run(job_spec, tmp_path / "wd")
     assert stage_host.current_host() is None
+
+
+def test_unexpected_error_drops_the_host(job_spec, tmp_path, monkeypatch):
+    """Lỗi CUDA không phải hết bộ nhớ làm hỏng cả process: job sau phải có host mới."""
+    (tmp_path / "sitecustomize.py").write_text(
+        "from meeting_pipeline.stages import base\n"
+        "original = base.execute_stage\n"
+        "def execute_stage(stage, *a, **k):\n"
+        "    if stage.value == 'asr':\n"
+        "        raise RuntimeError('CUDA error: unknown error')\n"
+        "    return original(stage, *a, **k)\n"
+        "base.execute_stage = execute_stage\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    with pytest.raises(PermanentPipelineError) as info:
+        run(job_spec, tmp_path / "wd")
+    assert info.value.code is ErrorCode.INTERNAL_ERROR
+    assert stage_host.current_host() is None

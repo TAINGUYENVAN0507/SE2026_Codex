@@ -219,7 +219,7 @@ def test_audio_is_deleted_and_nothing_private_is_logged(wav, tmp_path, monkeypat
     client.post("/v1/asr", content=b"hong", headers=AUTH)
     make_client(asr=FakeAsr(error=RuntimeError(CANARY))).post("/v1/asr", content=wav, headers=AUTH)
     make_client(max_body=2000).post("/v1/asr", content=wav, headers=AUTH)
-    assert list(tmp.iterdir()) == []
+    assert list(tmp.rglob("*.wav")) == []
     logs = "\n".join(r.getMessage() + str(r.exc_info or "") for r in caplog.records)
     assert "asr" in logs
     assert CANARY not in logs and TOKEN not in logs
@@ -264,3 +264,22 @@ def test_cli_passes_host_and_port(monkeypatch):
     assert cli.main(["serve-inference", "--host", "127.0.0.1", "--port", "8123"]) == 0
     assert cli.main(["serve-inference"]) == 0
     assert seen == [("127.0.0.1", 8123), ("0.0.0.0", 8100)]
+
+
+def test_audio_left_by_a_killed_server_is_removed_at_the_next_start(tmp_path, monkeypatch):
+    """Container bị dừng giữa request thì WAV còn trên đĩa của máy thuê."""
+    monkeypatch.setattr(server.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("INFERENCE_TOKEN", TOKEN)
+    monkeypatch.setattr(server, "engines_from_env", lambda: (FakeAsr(), None))
+    left = []
+
+    def run(app, **kwargs):
+        left.append([p.name for p in tmp_path.rglob("*.wav")])
+        (server.audio_dir() / "dang-xu-ly.wav").write_bytes(b"x")  # server chết giữa request
+
+    monkeypatch.setattr(server.uvicorn, "run", run)
+    (tmp_path / "khac.wav").write_bytes(b"x")  # file không phải của server
+    server.main("127.0.0.1", 1)
+    server.main("127.0.0.1", 1)
+    assert left == [["khac.wav"], ["khac.wav"]]
+    assert server.audio_dir().stat().st_mode & 0o077 == 0

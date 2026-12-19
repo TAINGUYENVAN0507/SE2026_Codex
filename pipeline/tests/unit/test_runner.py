@@ -277,12 +277,17 @@ def test_rt15_cancel_during_a_stage_kills_it_within_a_second(job_spec, tmp_path)
     rec = Recorder()
     cancelled_at: list[float] = []
 
+    checks_after_vad: list[None] = []
+
     def is_cancelled():
-        # ASR treo 3600 s: hủy ngay khi đã vào ASR.
-        if artifact_path(wd, Stage.VAD).exists():
-            cancelled_at.append(time.monotonic())
-            return True
-        return False
+        # Sau VAD, lần hỏi đầu là trước khi ASR bắt đầu: cho qua. Lần sau thì ASR đang treo 3600 s.
+        if Stage.VAD not in rec.done:
+            return False
+        checks_after_vad.append(None)
+        if len(checks_after_vad) == 1:
+            return False
+        cancelled_at.append(time.monotonic())
+        return True
 
     with pytest.raises(PipelineCancelledError) as exc:
         run(job_spec, wd, "timeout", rec=rec, is_cancelled=is_cancelled)

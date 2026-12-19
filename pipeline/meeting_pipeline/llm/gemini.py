@@ -8,10 +8,10 @@ Cài bằng `uv sync --extra gemini`. Key lấy từ `GEMINI_API_KEY`, không c�
 | Biến | Mặc định |
 |---|---|
 | `LLM_MODEL` | `gemini-3.5-flash-lite` (có free tier) |
-| `LLM_TIMEOUT_SEC` | `180` cho mỗi lần gọi |
-| `LLM_MAX_RETRIES` | `2` (SDK retry 408, 429, 5xx, timeout, lỗi kết nối) |
+| `LLM_TIMEOUT_SEC` | `180` cho mỗi lần gọi; model còn dự phòng phía sau dùng một nửa |
+| `LLM_MAX_RETRIES` | `2`, chỉ cho model cuối (SDK retry 408, 429, 5xx, timeout, mạng) |
 | `LLM_MAX_OUTPUT_TOKENS` | `16000` |
-| `LLM_FALLBACK_MODELS` | `gemini-3.1-flash-lite,gemini-2.5-flash`; rỗng = mặc định, `none` = tắt |
+| `LLM_FALLBACK_MODELS` | `gemini-3.1-flash-lite,gemini-3.8-flash`; rỗng = mặc định, `none` = tắt |
 
 Free tier: Google được dùng prompt và response để cải thiện sản phẩm (xem điều khoản Gemini
 API). Transcript cuộc họp nhạy cảm thì dùng project trả phí hoặc `LLM_PROVIDER=disabled`.
@@ -203,7 +203,8 @@ class GeminiProvider:
                         f"yêu cầu tới LLM bị từ chối ({code} {e.status or type(e).__name__})",
                     )
                 else:
-                    raise _permanent(
+                    # Model trước đó quá tải thì thử lại job vẫn có ích.
+                    raise transient or _permanent(
                         ErrorCode.LLM_REQUEST_INVALID,
                         f"yêu cầu tới LLM bị từ chối ({code} {e.status or type(e).__name__})",
                     ) from None

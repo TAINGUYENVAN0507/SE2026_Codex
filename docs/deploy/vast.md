@@ -83,17 +83,21 @@ thống vẫn chạy: worker không gọi được server sẽ tự dùng model 
 
 | `error_code` | Nguyên nhân thường gặp |
 |---|---|
-| `CONNECTION_FAILED` | instance đã tắt, URL cũ |
+| `CONFIG_INVALID` | thiếu `INFERENCE_TOKEN`, hoặc `INFERENCE_URL` sai dạng, không phải https |
+| `CONNECTION_FAILED`, `HTTP_530` | instance đã tắt, URL cũ |
 | `HTTP_401` | `INFERENCE_TOKEN` hai bên khác nhau |
 | `HTTP_413` | audio dài quá giới hạn 100 MB của Cloudflare, khoảng 52 phút |
 | `HTTP_503` | server đang nạp model, hoặc một model không nạp được |
-| `TIMEOUT` | quá `INFERENCE_TIMEOUT_SEC` (mặc định 900 giây) |
+| `TIMEOUT` | quá `INFERENCE_TIMEOUT_SEC` (mặc định 900 giây), hoặc kết nối im lặng quá 90 giây |
+| `OUT_OF_MEMORY` | GPU thuê thiếu VRAM |
+| `INVALID_RESPONSE` | URL trỏ nhầm tới dịch vụ khác |
 
 Cuộc họp dài hơn khoảng 52 phút vì vậy luôn chạy trên máy nhà.
 
 ## 4. Quyền riêng tư
 
-- Audio đi qua HTTPS, server xóa file tạm ngay khi xử lý xong. Log chỉ có kích thước, thời gian và mã
+- Audio đi qua HTTPS, server xóa file tạm ngay khi xử lý xong. Instance bị dừng
+  đúng lúc đang xử lý thì file tạm còn tới lần khởi động sau, nên dùng xong hãy **Destroy**. Log chỉ có kích thước, thời gian và mã
   lỗi. `INFERENCE_URL` dạng `http://` ra ngoài mạng nội bộ bị từ chối.
 - Chủ máy thuê về kỹ thuật vẫn đọc được dữ liệu đang xử lý trên máy của họ. Vast khuyên dùng trung tâm
   dữ liệu đã xác minh cho dữ liệu nhạy cảm

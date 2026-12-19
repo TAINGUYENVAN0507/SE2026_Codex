@@ -34,6 +34,7 @@ Server và worker chạy trên cùng laptop, nên phần này kiểm chức năn
 | Bản ghi 30 phút (57 MB) qua Cloudflare quick tunnel | xong; request ASR 185 giây và diarization 115 giây không bị Cloudflare ngắt |
 | Gọi tunnel không có token | 401 |
 | Tắt server và tunnel, giữ URL cũ, chạy lại bản 30 phút | xong bằng model tại chỗ, log `HTTP_530` |
+| Token sai, qua tunnel | chạy tại chỗ, log `HTTP_401` |
 | Tìm token trong log server | không có |
 
 Image `infra/docker/inference.Dockerfile` (5.6 GB khi tải, 15.2 GB trên đĩa), chạy trên CPU vì laptop
@@ -66,3 +67,14 @@ lần với nửa `LLM_TIMEOUT_SEC`, để kịp chuyển model trong hạn 300 
 
 - Chạy trên máy thuê thật ở vast.ai (cần tài khoản).
 - Image suy luận trên GPU trong Docker: laptop này không có NVIDIA Container Toolkit.
+
+## 5. Review độc lập
+
+Reviewer riêng đọc toàn nhánh, tìm ra 4 lỗi quan trọng; mỗi lỗi đã sửa kèm test đỏ trước rồi xanh:
+
+| Lỗi | Sửa |
+|---|---|
+| Lỗi CUDA bất thường giữ lại tiến trình hỏng, mọi job sau đều lỗi | bỏ tiến trình sau `INTERNAL_ERROR` |
+| Kết nối treo im lặng có thể chờ lâu hơn `INFERENCE_TIMEOUT_SEC` | một hạn chót chung, im lặng 90 giây thì bỏ |
+| Thiếu token làm job hỏng hẳn trong khi `check` báo ổn | chạy tại chỗ kèm log `CONFIG_INVALID`; `check` dùng cùng luật với worker |
+| Token sai báo nhầm `CONNECTION_FAILED` với file vài MB | thăm dò trước khi gửi audio, báo đúng `HTTP_401` |

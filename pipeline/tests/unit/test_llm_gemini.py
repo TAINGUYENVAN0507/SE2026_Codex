@@ -387,3 +387,15 @@ def test_model_with_a_successor_is_tried_once_so_the_stage_has_time_to_switch():
     with pytest.raises(TransientPipelineError):
         GeminiProvider(config, client=client).summarize(REQUEST)
     assert calls == [("a", 90), ("b", 180), ("b", 180), ("b", 180)]
+
+
+def test_overload_then_rejected_fallback_stays_transient():
+    """Model chính quá tải, model dự phòng từ chối request: job vẫn được thử lại với model chính."""
+    replies = {
+        "m-main": (503, api_error(503, "UNAVAILABLE")),
+        "m-two": (400, api_error(400, "INVALID_ARGUMENT")),
+    }
+    called = []
+    with pytest.raises(TransientPipelineError):
+        chain_provider(replies, called, CHAIN).summarize(REQUEST)
+    assert called == ["m-main", "m-two"]
