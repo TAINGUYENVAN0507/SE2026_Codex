@@ -103,3 +103,9 @@ Kiểm tra: src/features/meetings/UploadUnload.test.tsx; lint đạt. Số liệ
 Khi metadata hoặc đồng hồ ghi âm xác nhận quá max_duration_sec, hiển thị lỗi và chặn submit cả handler lẫn nút. Metadata không hữu hạn tiếp tục giao server xác thực. UploadDurationLimit kiểm quá giới hạn, đúng biên và không đọc được metadata (A18).
 
 Kiểm tra: src/features/meetings/UploadDurationLimit.test.tsx, src/features/audio/validation.test.ts; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 18. fix(frontend): honor configured export formats and recovery states (FE-15)
+
+Menu chỉ cho xuất định dạng server công bố; chờ config, lỗi có retry, tập rỗng/định dạng lạ không tự bật TXT/JSON/Markdown. ExportConfiguration kiểm A19 và pending/error/recovery/empty/unknown. Bộ test export cũ được cấp QueryClient/config fixture để giữ nguyên kiểm tra download.
+
+Kiểm tra: src/features/export/ExportMenu.test.tsx, src/features/meetings/ExportConfiguration.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import config from '../../../../contracts/fixtures/api/config.json'
+import { render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -16,9 +18,21 @@ import { ExportMenu } from './ExportMenu'
 import * as download from './download'
 import fixture from '../../../../contracts/fixtures/api/meeting_processing.json'
 
+const clients: QueryClient[] = []
+function render(node: React.ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  clients.push(client)
+  client.setQueryData(['config'], config)
+  return rtlRender(
+    <QueryClientProvider client={client}>{node}</QueryClientProvider>,
+  )
+}
 const server = setupServer(...handlers)
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {
+  for (const client of clients.splice(0)) client.clear()
   server.resetHandlers()
   vi.restoreAllMocks()
 })
