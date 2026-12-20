@@ -56,6 +56,7 @@ export function Transcript({
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState('all')
   const [editing, setEditing] = useState<string>()
+  const [editingVersion, setEditingVersion] = useState<number>()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [replacedTranscript, setReplacedTranscript] = useState(false)
@@ -137,7 +138,7 @@ export function Transcript({
       if (previous.version != null) {
         const saved = await patchSegment(meeting.id, id, {
           text,
-          version: previous.version,
+          version: editingVersion ?? previous.version,
         })
         onUpdate((m) => ({
           ...m,
@@ -197,7 +198,7 @@ export function Transcript({
       if (previous.version != null) {
         const saved = await patchSegment(meeting.id, id, {
           speaker_id: speakerId,
-          version: previous.version,
+          version: editingVersion ?? previous.version,
         })
         onUpdate((m) => ({
           ...m,
@@ -569,6 +570,7 @@ export function Transcript({
                         onClick={() => {
                           setRetrySegment(false)
                           setEditing(s.id)
+                          setEditingVersion(s.version)
                           setDraft(s.text)
                           setError('')
                         }}
