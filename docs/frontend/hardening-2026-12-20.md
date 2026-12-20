@@ -43,3 +43,9 @@ Kiểm tra: src/features/meetings/TaskPendingEditor.test.tsx, src/features/meeti
 Khóa nội dung, thêm/xóa ý và Hủy trong lúc đang gửi bản sửa, ngăn chữ gõ sau bị response cũ bỏ mất. SummaryPendingEditor kiểm request chậm và mở lại sau thành công; probe A04 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/SummaryPendingEditor.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 08. fix(frontend): warn before discarding transcript and speaker edits (FE-10, FE-11, FE-16)
+
+Nháp text và tên người nói đã sửa có cảnh báo trước F5/rời tài liệu, dùng cơ chế chung hiện có. Không thêm Web Storage. TranscriptUnsaved kiểm cả hai editor; probe A05 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/TranscriptUnsaved.test.tsx, src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

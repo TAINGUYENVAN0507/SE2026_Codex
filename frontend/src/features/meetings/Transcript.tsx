@@ -1,3 +1,4 @@
+import { useUnsavedDraft } from './useUnsavedDraft'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
 import { TRANSCRIPT_TEXT_MAX_LENGTH } from './limits'
@@ -58,6 +59,7 @@ export function Transcript({
   const [editing, setEditing] = useState<string>()
   const [editingVersion, setEditingVersion] = useState<number>()
   const [draft, setDraft] = useState('')
+  const [originalDraft, setOriginalDraft] = useState('')
   const [error, setError] = useState('')
   const [replacedTranscript, setReplacedTranscript] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -68,6 +70,7 @@ export function Transcript({
   const [editingSpeaker, setEditingSpeaker] = useState<string>()
   const [speakerVersion, setSpeakerVersion] = useState<number>()
   const [speakerDraft, setSpeakerDraft] = useState('')
+  const [speakerOriginal, setSpeakerOriginal] = useState('')
   const [speakerError, setSpeakerError] = useState('')
   const [versionConflict, setVersionConflict] = useState(false)
   const [savingSpeaker, setSavingSpeaker] = useState(false)
@@ -76,6 +79,12 @@ export function Transcript({
   const [aiOriginal, setAiOriginal] = useState(false)
   const segmentReturnFocus = useRef<HTMLElement | null>(null)
   const speakerReturnFocus = useRef<HTMLElement | null>(null)
+  useUnsavedDraft(
+    Boolean(
+      (editing && draft !== originalDraft) ||
+      (editingSpeaker && speakerDraft !== speakerOriginal),
+    ),
+  )
   const shownSpeakerId = (s: Segment) =>
     aiOriginal && s.aiSpeakerId !== undefined ? s.aiSpeakerId : s.speakerId
   const visible = meeting.segments.filter(
@@ -462,6 +471,7 @@ export function Transcript({
                       setEditingSpeaker(p.id)
                       setSpeakerVersion(p.version)
                       setSpeakerDraft(p.name)
+                      setSpeakerOriginal(p.name)
                       setSpeakerError('')
                     }}
                   >
@@ -579,6 +589,7 @@ export function Transcript({
                           setEditing(s.id)
                           setEditingVersion(s.version)
                           setDraft(s.text)
+                          setOriginalDraft(s.text)
                           setError('')
                         }}
                         aria-label={`Sửa đoạn ${s.id}`}
