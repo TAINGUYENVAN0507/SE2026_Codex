@@ -91,3 +91,9 @@ Kiểm tra: src/features/meetings/UploadProvenance.test.tsx; lint đạt. Số l
 T?n t? sinh t? file gi?i h?n 200 k? t? UTF-16 v? kh?ng c?t ??i surrogate pair; t?n ng??i d?ng ?? nh?p ???c gi?. UploadTitleLimit t?i hi?n filename d?i v??t gi?i h?n (A11).
 
 Kiểm tra: src/features/meetings/UploadTitleLimit.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 16. fix(frontend): warn before leaving an active upload (FE-05, FE-16)
+
+D?ng guard chung khi ghi ?m ho?c ?ang upload. Guard g? khi h?y, ho?n t?t ho?c unmount. UploadUnload ki?m F5 trong upload v? sau h?y; A12 ??, A16 l? regression baseline xanh.
+
+Kiểm tra: src/features/meetings/UploadUnload.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

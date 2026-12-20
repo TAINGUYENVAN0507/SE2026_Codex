@@ -18,6 +18,7 @@ import { getConfig } from '../api/client'
 import { validateAudio } from '../features/audio/validation'
 import { useMeetings } from '../features/meetings/DemoStore'
 import { formatTime } from '../features/meetings/model'
+import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
 
 export function NewMeetingPage() {
   const { add } = useMeetings()
@@ -78,12 +79,7 @@ export function NewMeetingPage() {
       activeUpload.current?.abort()
     }
   }, [])
-  useEffect(() => {
-    if (!recording) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [recording])
+  useUnsavedDraft(recording || uploading)
 
   function choose(selected: File, source: 'upload' | 'recording' = 'upload') {
     if (uploading || !uploadConfig) return
