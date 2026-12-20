@@ -52,6 +52,10 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   const initialPosition = hasSource
     ? 0
     : Math.max(0, Math.min(255, fallbackDuration))
+  const pendingSeek = useRef<{
+    source: string | undefined
+    seconds: number
+  } | null>(null)
   const positionRef = useRef(initialPosition)
   const [position, setPosition] = useState(initialPosition)
   const [duration, setDuration] = useState(file ? 0 : fallbackDuration)
@@ -67,7 +71,16 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   }
   const seek = (seconds: number) => {
     const value = Math.max(0, Math.min(duration, seconds))
-    if (audio.current && hasSource) audio.current.currentTime = value
+    if (audio.current && hasSource) {
+      const waiting = audio.current.readyState < 1
+      pendingSeek.current = waiting ? { source: url, seconds } : null
+      try {
+        audio.current.currentTime = value
+      } catch (cause) {
+        // M?t s? tr?nh duy?t ch?a cho tua tr??c khi metadata s?n s?ng.
+        if (!waiting) throw cause
+      }
+    }
     commitPosition(value)
   }
   useImperativeHandle(ref, () => ({ seek }))
@@ -339,7 +352,14 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
             return
           }
           setDuration(value)
-          commitPosition(0)
+          const requested =
+            pendingSeek.current && pendingSeek.current.source === url
+              ? pendingSeek.current.seconds
+              : 0
+          pendingSeek.current = null
+          const next = Math.max(0, Math.min(value, requested))
+          e.currentTarget.currentTime = next
+          commitPosition(next)
           e.currentTarget.volume = volume
           e.currentTarget.playbackRate = speed
           setError('')

@@ -61,3 +61,9 @@ Kiểm tra: src/features/meetings/HistoryAfterEdit.test.tsx; lint đạt. Số l
 Thử lại GET công việc ngay trong panel mà không reload trang. TaskLoadRetry kiểm lỗi rồi thành công, không lộ message thô; probe A06 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/TaskLoadRetry.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 11. fix(frontend): retain evidence seeks while audio metadata loads (FE-08, FE-18)
+
+Giữ yêu cầu tua theo nguồn audio đến khi metadata sẵn sàng, giới hạn theo thời lượng thật; nguồn khác không nhận yêu cầu cũ. PlayerPendingSeek kiểm không bị trả về giây 0, probe A08 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/PlayerPendingSeek.test.tsx, src/features/meetings/PlayerSync.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
