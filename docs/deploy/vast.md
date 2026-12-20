@@ -36,23 +36,43 @@ không phải chứa secret.
 | `INFERENCE_TOKEN` | chuỗi vừa tạo |
 | `HF_TOKEN` | token Hugging Face đã đồng ý điều kiện của `pyannote/speaker-diarization-community-1` |
 
-**Image.** Build từ gốc repo rồi đẩy lên Docker Hub của bạn. Image công khai được vì không có secret
-và không có pyannote (model gated, tải lúc khởi động bằng `HF_TOKEN`).
+**Image.** Workflow `cd` build image, chạy smoke test trên CPU
+([`infra/docker/smoke_inference.sh`](../../infra/docker/smoke_inference.sh)) rồi đẩy lên registry mỗi
+lần merge vào `main`. Image công khai được vì không có secret và không có pyannote (model gated, tải
+lúc khởi động bằng `HF_TOKEN`).
+
+| Registry | Image | Cần làm một lần |
+|---|---|---|
+| GHCR | `ghcr.io/tainguyenvan0507/se2026_codex-inference:latest` | Lần đẩy đầu tiên GitHub để package ở chế độ riêng tư: vào *Packages* → `se2026_codex-inference` → *Package settings* → *Change visibility* → Public, để vast tải được không cần đăng nhập |
+| Docker Hub | `docker.io/<user>/meeting-inference:latest` | Trong repo GitHub, *Settings → Secrets and variables → Actions*: biến `DOCKERHUB_USERNAME` và secret `DOCKERHUB_TOKEN` (access token *Read & Write* tạo ở Docker Hub). Thiếu hai giá trị này thì workflow bỏ qua Docker Hub |
+
+Mỗi lần đẩy có thêm tag `sha-<7 ký tự commit>`; bản phát hành `v*` có tag cùng tên. Tự build trên máy:
 
 ```bash
-docker login
-docker build -f infra/docker/inference.Dockerfile -t docker.io/<user>/meeting-inference:latest .
-docker push docker.io/<user>/meeting-inference:latest
+docker build -f infra/docker/inference.Dockerfile -t meeting-inference .
+infra/docker/smoke_inference.sh meeting-inference     # khoảng 1 phút, không cần GPU
 ```
 
-**Template.** Vào https://cloud.vast.ai/templates/, tạo template mới:
+**Template.** Cài CLI của vast.ai và đăng nhập trên máy bạn (API key lấy ở
+https://cloud.vast.ai/manage-keys/; script không đọc hay in key), rồi tạo template:
+
+```bash
+pip install vastai
+vastai set api-key <key>
+scripts/vast_template.sh ghcr.io/tainguyenvan0507/se2026_codex-inference:latest
+scripts/vast_template.sh --dry-run <image>     # chỉ in lệnh, không gọi vast.ai
+```
+
+Script tạo template riêng tư với các giá trị dưới đây. Tạo bằng web
+(https://cloud.vast.ai/templates/) thì điền tay đúng các giá trị này.
 
 | Mục | Giá trị |
 |---|---|
-| Image | `docker.io/<user>/meeting-inference:latest` |
+| Image | image ở trên |
 | Docker options | `-e TUNNEL=1` |
-| Launch mode | **docker ENTRYPOINT**. Chế độ SSH và Jupyter bỏ qua entrypoint của image nên server không chạy |
-| Disk | 40 GB (không đổi được sau khi thuê) |
+| Launch mode | **docker ENTRYPOINT**. Chế độ SSH và Jupyter bỏ qua entrypoint của image nên server không chạy. Tạo bằng script xong vẫn nên mở template trên web kiểm lại mục này |
+| Disk | 40 GB (`VAST_DISK_GB`; không đổi được sau khi thuê) |
+| Bộ lọc máy | 1 GPU từ 8 GB, `cuda_vers>=12.6`, bỏ RTX 50xx, chỉ trung tâm dữ liệu (`VAST_DATACENTER_ONLY=0` để bỏ điều kiện này) |
 | Hiển thị | riêng tư |
 
 ## 2. Mỗi lần cần GPU
