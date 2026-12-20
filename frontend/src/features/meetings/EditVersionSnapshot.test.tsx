@@ -77,7 +77,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 afterAll(() => server.close())
-it.each(['segment'] as const)(
+it.each(['segment', 'speaker'] as const)(
   'A13-%s: an edit should keep its original version when server data refreshes',
   async (kind) => {
     let sent: Record<string, unknown> | null = null

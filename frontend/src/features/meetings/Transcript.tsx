@@ -66,6 +66,7 @@ export function Transcript({
   const [showOriginal, setShowOriginal] = useState<string>()
   const [follow, setFollow] = useState(false)
   const [editingSpeaker, setEditingSpeaker] = useState<string>()
+  const [speakerVersion, setSpeakerVersion] = useState<number>()
   const [speakerDraft, setSpeakerDraft] = useState('')
   const [speakerError, setSpeakerError] = useState('')
   const [versionConflict, setVersionConflict] = useState(false)
@@ -257,7 +258,12 @@ export function Transcript({
       const saved =
         current.version == null
           ? { display_name: name, version: 1 }
-          : await patchSpeaker(meeting.id, current.id, name, current.version)
+          : await patchSpeaker(
+              meeting.id,
+              current.id,
+              name,
+              speakerVersion ?? current.version,
+            )
       onUpdate((before) => ({
         ...before,
         speakers: before.speakers.map((speaker) =>
@@ -454,6 +460,7 @@ export function Transcript({
                     onClick={() => {
                       setRetrySpeaker(false)
                       setEditingSpeaker(p.id)
+                      setSpeakerVersion(p.version)
                       setSpeakerDraft(p.name)
                       setSpeakerError('')
                     }}
