@@ -79,3 +79,9 @@ Kiểm tra: src/features/meetings/PlayerLatePlay.test.tsx, src/features/meetings
 Lần phát lại thành công xóa cảnh báo lỗi cũ; request cũ đã bị vô hiệu không được đổi thông báo. PlayerErrorRecovery kiểm lỗi tạm thời rồi phát được, probe A15 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/PlayerErrorRecovery.test.tsx, src/features/meetings/PlayerLatePlay.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 14. fix(frontend): preserve audio provenance when switching input tabs (FE-05, FE-06)
+
+Ngu?n upload/recording ?i theo file th?c t? v? idempotency payload, kh?ng theo tab ?ang xem. Test UploadProvenance g?i file r?i ??i tab ghi ?m v?n nh?n source upload; probe A10 ?? tr??c s?a.
+
+Kiểm tra: src/features/meetings/UploadProvenance.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

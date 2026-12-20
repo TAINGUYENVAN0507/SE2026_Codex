@@ -32,6 +32,7 @@ export function NewMeetingPage() {
   const uploadConfig = configuration.data
   const [mode, setMode] = useState<'upload' | 'record'>('upload')
   const [file, setFile] = useState<File>()
+  const [fileOrigin, setFileOrigin] = useState<'upload' | 'recording'>('upload')
   const [duration, setDuration] = useState(0)
   const [title, setTitle] = useState('')
   const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
@@ -56,10 +57,15 @@ export function NewMeetingPage() {
   const url = useObjectUrl(file)
   const idempotencyKey = useIdempotencyKey(
     file ?? null,
-    JSON.stringify({ title: title.trim(), date, source: mode, keyGeneration }),
+    JSON.stringify({
+      title: title.trim(),
+      date,
+      source: fileOrigin,
+      keyGeneration,
+    }),
   )
   const record = useRecorder((recordedFile, seconds) => {
-    choose(recordedFile)
+    choose(recordedFile, 'recording')
     setDuration(seconds)
   })
   const recording = record.status === 'recording'
@@ -79,7 +85,7 @@ export function NewMeetingPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [recording])
 
-  function choose(selected: File) {
+  function choose(selected: File, source: 'upload' | 'recording' = 'upload') {
     if (uploading || !uploadConfig) return
     const invalid = validateAudio(selected, uploadConfig)
     if (invalid) {
@@ -88,6 +94,7 @@ export function NewMeetingPage() {
     }
     setRetryUpload(false)
     setFile(selected)
+    setFileOrigin(source)
     setDuration(0)
     setError('')
     if (!title.trim())
@@ -115,13 +122,13 @@ export function NewMeetingPage() {
     setProgress(0)
     setUploadStatus('Đang tải bản ghi lên máy chủ…')
     setUploading(true)
-    if (mode === 'record') record.startUpload()
+    if (fileOrigin === 'recording') record.startUpload()
     const upload = uploadMeeting(
       file,
       {
         title: title.trim(),
         meetingDate: date,
-        source: mode === 'record' ? 'recording' : 'upload',
+        source: fileOrigin,
       },
       idempotencyKey,
       (percent) => {
@@ -158,7 +165,7 @@ export function NewMeetingPage() {
         file,
       )
       void queryClient.invalidateQueries({ queryKey: ['meetings'] })
-      if (mode === 'record') record.finishUpload()
+      if (fileOrigin === 'recording') record.finishUpload()
       navigate(`/meetings/${result.meeting.id}`)
     } catch (cause) {
       if (!alive.current) return
@@ -206,7 +213,7 @@ export function NewMeetingPage() {
         } else setError(cause.message)
       } else if (!(cause instanceof ApiError))
         setError('Không thể tải file lên. Hãy thử lại.')
-      if (mode === 'record') record.cancelUpload()
+      if (fileOrigin === 'recording') record.cancelUpload()
     } finally {
       activeUpload.current = null
       if (alive.current) setUploading(false)
