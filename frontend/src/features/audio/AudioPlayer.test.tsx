@@ -74,3 +74,28 @@ it('reports an unreadable file when seeking to the end still gives no duration',
     'Không đọc được thời lượng audio',
   )
 })
+
+it('takes the duration from seeked when the browser skips durationchange', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  render(
+    <AudioPlayer
+      src="/api/v1/meetings/m1/audio"
+      duration={0}
+      onPosition={vi.fn()}
+      onFile={vi.fn()}
+    />,
+  )
+  const audio = document.querySelector('audio')!
+  let duration = Number.POSITIVE_INFINITY
+  Object.defineProperty(audio, 'duration', {
+    configurable: true,
+    get: () => duration,
+  })
+
+  fireEvent.loadedMetadata(audio)
+  duration = 12.5
+  fireEvent.seeked(audio)
+
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByLabelText('Tua bản ghi')).toHaveAttribute('max', '12.5')
+})

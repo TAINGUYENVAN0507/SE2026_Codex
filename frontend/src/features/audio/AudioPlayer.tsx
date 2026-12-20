@@ -358,9 +358,14 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
         }}
         onSeeked={(e) => {
           if (!probing.current) return
-          // Tua xong mà vẫn không ra thời lượng: file hỏng hoặc trình duyệt không hỗ trợ.
+          const element = e.currentTarget
           probing.current = false
-          e.currentTarget.currentTime = 0
+          element.currentTime = 0
+          if (Number.isFinite(element.duration) && element.duration > 0) {
+            applyDuration(element.duration)
+            return
+          }
+          // Tua xong mà vẫn không ra thời lượng: file hỏng hoặc trình duyệt không hỗ trợ.
           if (fallbackDuration <= 0)
             setError(
               'Không đọc được thời lượng audio. Hãy thử file MP3 hoặc WAV.',
