@@ -26,6 +26,7 @@ interface Props {
   onUpdate: (transform: (m: Meeting) => Meeting) => void
   onReloadTranscript?: () => Promise<void>
   onJobActive?: () => void
+  onSaved?: () => void
 }
 function Highlight({ text, query }: { text: string; query: string }) {
   const needle = query.trim().toLocaleLowerCase('vi')
@@ -53,6 +54,7 @@ export function Transcript({
   onUpdate,
   onReloadTranscript,
   onJobActive,
+  onSaved,
 }: Props) {
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState('all')
@@ -150,6 +152,7 @@ export function Transcript({
           text,
           version: editingVersion ?? previous.version,
         })
+        onSaved?.()
         onUpdate((m) => ({
           ...m,
           segments: m.segments.map((s) =>
@@ -208,8 +211,9 @@ export function Transcript({
       if (previous.version != null) {
         const saved = await patchSegment(meeting.id, id, {
           speaker_id: speakerId,
-          version: editingVersion ?? previous.version,
+          version: previous.version,
         })
+        onSaved?.()
         onUpdate((m) => ({
           ...m,
           segments: m.segments.map((s) =>
@@ -273,6 +277,7 @@ export function Transcript({
               name,
               speakerVersion ?? current.version,
             )
+      onSaved?.()
       onUpdate((before) => ({
         ...before,
         speakers: before.speakers.map((speaker) =>

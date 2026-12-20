@@ -268,6 +268,7 @@ export function RemoteTasks({
         due_date: draft.dueDate || null,
         status: 'open',
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
       setDraft(draftFrom())
     } catch (cause) {
@@ -294,6 +295,7 @@ export function RemoteTasks({
         version:
           editingItem?.id === item.id ? editingItem.version : item.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
       closeDraft()
     } catch (cause) {
@@ -316,6 +318,7 @@ export function RemoteTasks({
         status: item.status === 'done' ? 'open' : 'done',
         version: item.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
     } catch (cause) {
       showError(cause)
@@ -334,6 +337,7 @@ export function RemoteTasks({
     setError('')
     try {
       await deleteActionItem(meeting.id, item.id, item.version)
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
     } catch (cause) {
       showError(cause)

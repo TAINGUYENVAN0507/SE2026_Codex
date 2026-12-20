@@ -186,6 +186,9 @@ function RemoteMeetingContent({
       }
       onRename={onRename}
       remote
+      onEditsSaved={() =>
+        void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
+      }
       onJobActive={() => {
         void queryClient.invalidateQueries({
           queryKey: ['meeting', meeting.id],
@@ -230,6 +233,7 @@ function Detail({
   file,
   onUpdate,
   onRename,
+  onEditsSaved,
   pending = false,
   remote = false,
   transcriptReady = meeting.status === 'ready',
@@ -243,6 +247,7 @@ function Detail({
   onJobActive?: () => void
   file?: File
   onRename?: (title: string, version?: number) => Promise<string>
+  onEditsSaved?: () => void
   onUpdate: (f: (m: Meeting) => Meeting) => void
   pending?: boolean
   remote?: boolean
@@ -510,6 +515,7 @@ function Detail({
       </nav>
       <div className="meeting-workspace" data-mobile={mobile}>
         <Transcript
+          onSaved={onEditsSaved}
           meeting={meeting}
           pending={pending}
           transcriptReady={transcriptReady}

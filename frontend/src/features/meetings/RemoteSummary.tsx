@@ -154,6 +154,7 @@ export function RemoteSummary({
         content,
         version: draftVersion ?? query.data.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       queryClient.setQueryData(queryKey, saved)
       setDraft(null)
     } catch (cause) {

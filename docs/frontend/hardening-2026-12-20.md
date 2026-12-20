@@ -49,3 +49,9 @@ Kiểm tra: src/features/meetings/SummaryPendingEditor.test.tsx; lint đạt. S�
 Nháp text và tên người nói đã sửa có cảnh báo trước F5/rời tài liệu, dùng cơ chế chung hiện có. Không thêm Web Storage. TranscriptUnsaved kiểm cả hai editor; probe A05 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/TranscriptUnsaved.test.tsx, src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 09. fix(frontend): refresh edit history after saved changes (FE-14)
+
+Vô hiệu cache lịch sử khi công việc/tóm tắt lưu thành công và sau API sửa transcript/người nói thành công. Không tạo lịch sử giả khi lỗi. HistoryAfterEdit kiểm quay lại trong staleTime 30 giây, probe A07 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/HistoryAfterEdit.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
