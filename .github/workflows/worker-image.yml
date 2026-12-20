@@ -30,6 +30,9 @@ jobs:
       - uses: hadolint/hadolint-action@v3.1.0
         with:
           dockerfile: infra/docker/worker.Dockerfile
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: infra/docker/inference.Dockerfile
 
   build:
     runs-on: ubuntu-latest

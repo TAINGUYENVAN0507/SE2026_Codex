@@ -120,6 +120,8 @@ docker run --rm -p 127.0.0.1:8100:8100 -e INFERENCE_TOKEN=$(openssl rand -hex 32
   -e INFERENCE_STAGES=asr -e ASR_DEVICE=cpu -e ASR_COMPUTE_TYPE=int8 meeting-inference
 ```
 
+`smoke_inference.sh <image>` kiểm image trên CPU, không mạng (khoảng 1 phút): thiếu token hay thiếu GPU thì container dừng kèm cách sửa, `/health` ok, `POST /v1/asr` có token 200 và không token 401, chạy bằng uid 10001, không có pyannote, token không lọt vào log. Workflow `cd` chạy script này rồi mới đẩy image lên GHCR (`ghcr.io/tainguyenvan0507/se2026_codex-inference`), và Docker Hub nếu repo có `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN`.
+
 Image 5.6 GB khi tải, 15.2 GB trên đĩa. Kết quả kiểm: [docs/evidence/remote-inference.md](../../docs/evidence/remote-inference.md).
 
 ## Kiểm tra
