@@ -98,7 +98,13 @@ export function NewMeetingPage() {
     setDuration(0)
     setError('')
     if (!title.trim())
-      setTitle(selected.name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' '))
+      setTitle(
+        selected.name
+          .replace(/\.[^.]+$/, '')
+          .replace(/[_-]/g, ' ')
+          .slice(0, 200)
+          .replace(/[\uD800-\uDBFF]$/, ''),
+      )
   }
   async function submit() {
     if (

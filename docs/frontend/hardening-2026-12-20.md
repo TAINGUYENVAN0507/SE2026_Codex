@@ -85,3 +85,9 @@ Kiểm tra: src/features/meetings/PlayerErrorRecovery.test.tsx, src/features/mee
 Ngu?n upload/recording ?i theo file th?c t? v? idempotency payload, kh?ng theo tab ?ang xem. Test UploadProvenance g?i file r?i ??i tab ghi ?m v?n nh?n source upload; probe A10 ?? tr??c s?a.
 
 Kiểm tra: src/features/meetings/UploadProvenance.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 15. fix(frontend): bound generated meeting titles to the API limit (FE-05)
+
+T?n t? sinh t? file gi?i h?n 200 k? t? UTF-16 v? kh?ng c?t ??i surrogate pair; t?n ng??i d?ng ?? nh?p ???c gi?. UploadTitleLimit t?i hi?n filename d?i v??t gi?i h?n (A11).
+
+Kiểm tra: src/features/meetings/UploadTitleLimit.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
