@@ -490,6 +490,18 @@ export function RemoteTasks({
                   <button
                     aria-label={`Sửa công việc ${item.id}`}
                     onClick={() => {
+                      if (
+                        JSON.stringify(draft) !==
+                          JSON.stringify(
+                            draftFrom(
+                              editing ? (editingItem ?? undefined) : undefined,
+                            ),
+                          ) &&
+                        !window.confirm(
+                          'Bỏ bản nháp chưa lưu để sửa công việc khác?',
+                        )
+                      )
+                        return
                       setEditing(item.id)
                       setEditingItem(item)
                       setResumeItem(null)

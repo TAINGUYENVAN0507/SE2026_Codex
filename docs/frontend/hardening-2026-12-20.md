@@ -25,3 +25,9 @@ Kiểm tra: src/features/meetings/MeetingTitleSnapshot.test.tsx, src/features/me
 Giữ các panel đã mở trong bộ nhớ của trang, ẩn panel không chọn; không lưu nội dung vào Web Storage. NotesDraftTabs tái hiện mất nháp A01 và kiểm bản nháp cùng cảnh báo F5 sau quay lại.
 
 Kiểm tra: src/features/meetings/NotesDraftTabs.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 05. fix(frontend): confirm before replacing an unsaved task draft (FE-13)
+
+Khi chuyển sang sửa việc khác hoặc rời form thêm đang có nội dung, yêu cầu xác nhận trước khi thay nháp. TaskDraftSwitch kiểm chọn ở lại, probe A02 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/TaskDraftSwitch.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
