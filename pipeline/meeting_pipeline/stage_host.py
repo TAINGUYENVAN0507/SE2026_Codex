@@ -51,10 +51,21 @@ def host_command(python: str) -> list[str]:
 # ------------------------------------------------------------------ phía host
 
 
+def _die_with_parent(parent: int, interval: float = 0.5) -> None:
+    """Worker bị SIGKILL thì host (process group riêng) không nhận tín hiệu nào và vẫn giữ GPU
+    tới khi stage đang chạy xong. Thấy đổi process cha thì kill cả group của host."""
+    while os.getppid() == parent:
+        time.sleep(interval)
+    os.killpg(os.getpgrp(), signal.SIGKILL)
+
+
 def serve(stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> int:
     """Vòng lặp của `serve-stages`: mỗi dòng request chạy một stage như `run-stage`."""
     from meeting_pipeline.cli import run_stage
 
+    parent = os.environ.get("PIPELINE_HOST_PARENT", "")
+    if parent.isdigit() and os.getpgrp() == os.getpid():  # host do runner mở
+        threading.Thread(target=_die_with_parent, args=(int(parent),), daemon=True).start()
     for line in stdin:
         if not line.strip():
             continue
@@ -64,11 +75,27 @@ def serve(stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> int:
         except (ValueError, KeyError, TypeError):
             log.error("request không hợp lệ cho host thường trú")
             code = EXIT_PERMANENT
-        print(json.dumps({"event": "exit", "code": code}), file=stdout, flush=True)
+        # Dòng mới đứng trước: chữ lạc không có newline (thư viện in ra stdout) không dính vào
+        # sự kiện exit; runner bỏ qua dòng trống.
+        print("\n" + json.dumps({"event": "exit", "code": code}), file=stdout, flush=True)
     return 0
 
 
 # ------------------------------------------------------------------ phía runner
+
+
+def _parse_event(line: str) -> dict | None:
+    """Đọc một sự kiện JSON; chữ lạc dính phía trước (in không có newline) thì cắt bỏ."""
+    for start in (0, line.find('{"event"')):
+        if start < 0:
+            continue
+        try:
+            event = json.loads(line[start:])
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            return event
+    return None
 
 
 class StageHost:
@@ -78,6 +105,8 @@ class StageHost:
         self._proc: subprocess.Popen[str] | None = None
         self._events: queue.Queue[dict] = queue.Queue()
         self._stderr_tail: deque[str] = deque(maxlen=20)
+        # Một host chạy một stage một lúc; job song song xếp hàng thay vì đọc lẫn sự kiện.
+        self._busy = threading.Lock()
 
     @property
     def pid(self) -> int | None:
@@ -98,8 +127,10 @@ class StageHost:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # Byte không phải UTF-8 từ thư viện native không được làm chết luồng đọc.
+            errors="replace",
             start_new_session=True,
-            env=self.env,
+            env={**self.env, "PIPELINE_HOST_PARENT": str(os.getpid())},
         )
         self._proc = proc
         events = self._events
@@ -107,12 +138,10 @@ class StageHost:
         def read_stdout() -> None:
             assert proc.stdout is not None
             for line in proc.stdout:
-                try:
-                    event = json.loads(line)
-                except ValueError:
+                event = _parse_event(line)
+                if event is None:
                     continue
-                if isinstance(event, dict):
-                    events.put(event)
+                events.put(event)
 
         def read_stderr() -> None:
             assert proc.stderr is not None
@@ -152,7 +181,36 @@ class StageHost:
 
         Quá `timeout_sec` thì kill host và raise `StageTimeoutError`. Callback lỗi (hủy,
         heartbeat) cũng kill host rồi raise tiếp. Host chết giữa chừng thì trả exit code của nó.
+        Job khác đang dùng host thì chờ (vẫn gọi `on_tick` để hủy được); thời gian chờ không tính
+        vào `timeout_sec`.
         """
+        while not self._busy.acquire(timeout=0.1):
+            if on_tick is not None:
+                on_tick()
+        try:
+            return self._run_locked(
+                stage,
+                workdir,
+                backend=backend,
+                timeout_sec=timeout_sec,
+                on_progress=on_progress,
+                on_tick=on_tick,
+                on_notice=on_notice,
+            )
+        finally:
+            self._busy.release()
+
+    def _run_locked(
+        self,
+        stage: Stage,
+        workdir: Path,
+        *,
+        backend: str | None,
+        timeout_sec: float,
+        on_progress: ProgressFn,
+        on_tick: Callable[[], None] | None,
+        on_notice: EventFn | None,
+    ) -> int:
         try:
             self._send({"stage": stage.value, "workdir": str(workdir), "backend": backend})
             deadline = time.monotonic() + timeout_sec
