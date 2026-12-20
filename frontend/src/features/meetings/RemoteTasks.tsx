@@ -409,7 +409,19 @@ export function RemoteTasks({
   }
 
   if (query.isPending) return <div role="status">Đang tải công việc…</div>
-  if (query.isError) return <div role="alert">Không tải được công việc.</div>
+  if (query.isError)
+    return (
+      <div role="alert">
+        <p>Không tải được công việc.</p>
+        <button
+          type="button"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          Thử lại
+        </button>
+      </div>
+    )
 
   const items = query.data.items ?? []
   return (

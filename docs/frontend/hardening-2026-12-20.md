@@ -55,3 +55,9 @@ Kiểm tra: src/features/meetings/TranscriptUnsaved.test.tsx, src/features/meeti
 Vô hiệu cache lịch sử khi công việc/tóm tắt lưu thành công và sau API sửa transcript/người nói thành công. Không tạo lịch sử giả khi lỗi. HistoryAfterEdit kiểm quay lại trong staleTime 30 giây, probe A07 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/HistoryAfterEdit.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 10. fix(frontend): allow retrying a failed task list (FE-13, FE-16)
+
+Thử lại GET công việc ngay trong panel mà không reload trang. TaskLoadRetry kiểm lỗi rồi thành công, không lộ message thô; probe A06 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/TaskLoadRetry.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
