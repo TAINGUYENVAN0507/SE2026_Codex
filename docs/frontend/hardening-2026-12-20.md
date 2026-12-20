@@ -73,3 +73,9 @@ Kiểm tra: src/features/meetings/PlayerPendingSeek.test.tsx, src/features/meeti
 Mỗi ý định phát có generation; pause/ended/error/unmount vô hiệu kết quả chậm, không bật lại biểu tượng đang phát. PlayerLatePlay dùng play pending rồi pause, probe A09 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/PlayerLatePlay.test.tsx, src/features/meetings/PlayerSync.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 13. fix(frontend): clear playback errors after a successful retry (FE-08, FE-16)
+
+Lần phát lại thành công xóa cảnh báo lỗi cũ; request cũ đã bị vô hiệu không được đổi thông báo. PlayerErrorRecovery kiểm lỗi tạm thời rồi phát được, probe A15 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/PlayerErrorRecovery.test.tsx, src/features/meetings/PlayerLatePlay.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

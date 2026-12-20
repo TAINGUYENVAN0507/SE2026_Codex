@@ -124,6 +124,7 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
       try {
         await audio.current?.play()
         if (request !== playbackRequest.current) return
+        setError('')
       } catch {
         if (request !== playbackRequest.current) return
         setError('Không thể phát file này. Hãy thử định dạng MP3 hoặc WAV.')
