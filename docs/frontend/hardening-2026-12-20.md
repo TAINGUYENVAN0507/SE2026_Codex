@@ -19,3 +19,9 @@ Kiểm tra: src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. S�
 Chụp version cho form đổi tên cuộc họp, không lấy version vừa cập nhật ở cache. MeetingTitleSnapshot kiểm request cũ sau refresh, probe A14 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/MeetingTitleSnapshot.test.tsx, src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 04. fix(frontend): keep unsaved notes when switching detail tabs (FE-12, FE-13)
+
+Giữ các panel đã mở trong bộ nhớ của trang, ẩn panel không chọn; không lưu nội dung vào Web Storage. NotesDraftTabs tái hiện mất nháp A01 và kiểm bản nháp cùng cảnh báo F5 sau quay lại.
+
+Kiểm tra: src/features/meetings/NotesDraftTabs.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
