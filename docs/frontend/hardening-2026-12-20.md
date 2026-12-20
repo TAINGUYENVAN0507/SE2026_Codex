@@ -37,3 +37,9 @@ Kiểm tra: src/features/meetings/TaskDraftSwitch.test.tsx; lint đạt. Số li
 Khóa trường nhập, Hủy và các thao tác chuyển/xóa khi request đang chờ. TaskPendingEditor kiểm không thể mở nháp B trong lúc A đang lưu; mở lại được sau khi hoàn tất. Probe A03 đã tái hiện phản hồi cũ xóa nháp mới.
 
 Kiểm tra: src/features/meetings/TaskPendingEditor.test.tsx, src/features/meetings/TaskDraftSwitch.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 07. fix(frontend): protect summary drafts while saving (FE-12)
+
+Khóa nội dung, thêm/xóa ý và Hủy trong lúc đang gửi bản sửa, ngăn chữ gõ sau bị response cũ bỏ mất. SummaryPendingEditor kiểm request chậm và mở lại sau thành công; probe A04 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/SummaryPendingEditor.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
