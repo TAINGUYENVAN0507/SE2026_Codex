@@ -67,3 +67,9 @@ Kiểm tra: src/features/meetings/TaskLoadRetry.test.tsx; lint đạt. Số li�
 Giữ yêu cầu tua theo nguồn audio đến khi metadata sẵn sàng, giới hạn theo thời lượng thật; nguồn khác không nhận yêu cầu cũ. PlayerPendingSeek kiểm không bị trả về giây 0, probe A08 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/PlayerPendingSeek.test.tsx, src/features/meetings/PlayerSync.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 12. fix(frontend): ignore playback promises after pause or teardown (FE-08)
+
+Mỗi ý định phát có generation; pause/ended/error/unmount vô hiệu kết quả chậm, không bật lại biểu tượng đang phát. PlayerLatePlay dùng play pending rồi pause, probe A09 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/PlayerLatePlay.test.tsx, src/features/meetings/PlayerSync.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

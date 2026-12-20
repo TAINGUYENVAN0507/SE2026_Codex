@@ -56,6 +56,7 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
     source: string | undefined
     seconds: number
   } | null>(null)
+  const playbackRequest = useRef(0)
   const positionRef = useRef(initialPosition)
   const [position, setPosition] = useState(initialPosition)
   const [duration, setDuration] = useState(file ? 0 : fallbackDuration)
@@ -104,20 +105,27 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   }, [playing, hasSource, speed, fallbackDuration, onPosition])
   useEffect(() => {
     const element = audio.current
-    return () => element?.pause()
+    return () => {
+      playbackRequest.current += 1
+      element?.pause()
+    }
   }, [])
 
   async function toggle() {
     if (playing) {
+      playbackRequest.current += 1
       audio.current?.pause()
       setPlaying(false)
       return
     }
     if (position >= duration) seek(0)
     if (hasSource) {
+      const request = ++playbackRequest.current
       try {
         await audio.current?.play()
+        if (request !== playbackRequest.current) return
       } catch {
+        if (request !== playbackRequest.current) return
         setError('Không thể phát file này. Hãy thử định dạng MP3 hoặc WAV.')
         return
       }
@@ -368,10 +376,17 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
           if (hasSource) commitPosition(e.currentTarget.currentTime)
         }}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
+        onPause={() => {
+          playbackRequest.current += 1
+          setPlaying(false)
+        }}
+        onEnded={() => {
+          playbackRequest.current += 1
+          setPlaying(false)
+        }}
         onError={() => {
           if (hasSource) {
+            playbackRequest.current += 1
             onPlaybackError?.()
             setError('Trình duyệt không đọc được file audio này.')
             setPlaying(false)
