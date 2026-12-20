@@ -83,11 +83,9 @@ it('A19: export options should follow the published server configuration', async
   act(() =>
     v.client.setQueryData(['config'], { ...config, export_formats: ['txt'] }),
   )
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Xuất biên bản', exact: true }),
-  )
+  await userEvent.click(screen.getByRole('button', { name: 'Xuất biên bản' }))
   expect(
-    screen.queryByRole('button', { name: 'Dữ liệu (.json)', exact: true }),
+    screen.queryByRole('button', { name: 'Dữ liệu (.json)' }),
   ).not.toBeInTheDocument()
 })
 

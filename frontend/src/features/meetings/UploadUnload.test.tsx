@@ -100,9 +100,7 @@ it('A12: an upload in progress should warn before F5 discards it', async () => {
   uploadPage()
   const u = userEvent.setup()
   await u.click(screen.getByRole('checkbox', { name: /Tôi xác nhận/ }))
-  await u.click(
-    screen.getByRole('button', { name: 'Tạo biên bản', exact: true }),
-  )
+  await u.click(screen.getByRole('button', { name: 'Tạo biên bản' }))
   expect(UploadXHR.all).toHaveLength(1)
   expect(guarded()).toBe(true)
 })
@@ -111,11 +109,7 @@ it('A16: upload cancellation should not leave the page guarded', async () => {
   uploadPage()
   const u = userEvent.setup()
   await u.click(screen.getByRole('checkbox', { name: /Tôi xác nhận/ }))
-  await u.click(
-    screen.getByRole('button', { name: 'Tạo biên bản', exact: true }),
-  )
-  await u.click(
-    screen.getByRole('button', { name: 'Hủy tải lên', exact: true }),
-  )
+  await u.click(screen.getByRole('button', { name: 'Tạo biên bản' }))
+  await u.click(screen.getByRole('button', { name: 'Hủy tải lên' }))
   expect(guarded()).toBe(false)
 })

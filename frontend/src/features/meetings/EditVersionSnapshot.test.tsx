@@ -155,7 +155,6 @@ it.each(['segment', 'speaker'] as const)(
     await u.click(
       screen.getByRole('button', {
         name: kind === 'segment' ? 'Lưu thay đổi' : 'Lưu',
-        exact: true,
       }),
     )
     await waitFor(() => expect(sent).not.toBeNull())

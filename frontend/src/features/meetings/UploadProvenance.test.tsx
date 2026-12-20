@@ -95,10 +95,8 @@ it('A10: changing to recording mode must not relabel an uploaded file as a recor
   uploadPage()
   const u = userEvent.setup()
   await u.click(screen.getByRole('checkbox', { name: /Tôi xác nhận/ }))
-  await u.click(screen.getByRole('button', { name: 'Ghi âm', exact: true }))
-  await u.click(
-    screen.getByRole('button', { name: 'Tạo biên bản', exact: true }),
-  )
+  await u.click(screen.getByRole('button', { name: 'Ghi âm' }))
+  await u.click(screen.getByRole('button', { name: 'Tạo biên bản' }))
   expect(UploadXHR.all).toHaveLength(1)
   expect(UploadXHR.all[0].body?.get('source')).toBe('upload')
 })

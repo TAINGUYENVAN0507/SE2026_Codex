@@ -99,7 +99,6 @@ it.each(['summary', 'tasks'] as const)(
       await screen.findByRole('button', {
         name:
           kind === 'tasks' ? `Sửa công việc ${tasks.items[0].id}` : 'Chỉnh sửa',
-        exact: true,
       }),
     )
     const field = kind === 'tasks' ? 'Sửa nội dung' : 'Chỉnh sửa tổng quan'
@@ -107,12 +106,11 @@ it.each(['summary', 'tasks'] as const)(
       target: { value: 'Bản nháp cần giữ qua đổi tab' },
     })
     expect(guarded()).toBe(true)
-    await u.click(screen.getByRole('button', { name: 'Lịch sử', exact: true }))
+    await u.click(screen.getByRole('button', { name: 'Lịch sử' }))
     await screen.findByRole('region', { name: 'Lịch sử chỉnh sửa' })
     await u.click(
       screen.getByRole('button', {
         name: kind === 'tasks' ? 'Công việc' : 'Tóm tắt',
-        exact: true,
       }),
     )
 

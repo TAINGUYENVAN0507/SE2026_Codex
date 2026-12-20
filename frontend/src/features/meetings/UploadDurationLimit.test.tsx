@@ -102,9 +102,7 @@ it('A18: a file already known to exceed the configured duration should not be su
   Object.defineProperty(audio, 'duration', { configurable: true, value: 120 })
   fireEvent.loadedMetadata(audio)
   await userEvent.click(screen.getByRole('checkbox', { name: /Tôi xác nhận/ }))
-  expect(
-    screen.getByRole('button', { name: 'Tạo biên bản', exact: true }),
-  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Tạo biên bản' })).toBeDisabled()
 })
 
 it('allows the configured duration boundary and delegates unreadable metadata to the server', () => {

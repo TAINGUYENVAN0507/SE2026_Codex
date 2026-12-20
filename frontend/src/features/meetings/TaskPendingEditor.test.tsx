@@ -116,9 +116,7 @@ it('A03: an old task save must not close the second task editor', async () => {
     screen.getByRole('button', { name: `Sửa công việc ${tasks.items[1].id}` }),
   ).toBeDisabled()
   expect(screen.getByRole('textbox', { name: 'Sửa nội dung' })).toBeDisabled()
-  expect(
-    screen.getByRole('button', { name: 'Hủy', exact: true }),
-  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled()
   await act(async () => wait.resolve())
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Lưu công việc' })).toBeNull(),

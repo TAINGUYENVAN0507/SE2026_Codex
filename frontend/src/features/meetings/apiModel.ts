@@ -1,3 +1,4 @@
+import { meetingDay, meetingClock } from './dateTime'
 import type { MeetingDetail, TranscriptData } from '../../api/client'
 import { initials, type Meeting } from './model'
 
@@ -9,11 +10,8 @@ export function apiMeetingToView(
     id: meeting.id,
     version: meeting.version,
     title: meeting.title,
-    date: meeting.meeting_date || meeting.created_at.slice(0, 10),
-    time: new Date(meeting.created_at).toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
+    date: meeting.meeting_date || meetingDay(meeting.created_at),
+    time: meetingClock(meeting.created_at),
     duration: meeting.duration_sec || 0,
     summaryFailed: meeting.status === 'partial',
     status:

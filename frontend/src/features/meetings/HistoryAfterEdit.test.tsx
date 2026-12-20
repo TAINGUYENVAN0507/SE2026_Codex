@@ -114,7 +114,7 @@ it('A07: creating a task should refresh a previously viewed history tab', async 
   mount(<Panel initial="history" />, 30000)
   const u = userEvent.setup()
   await screen.findByText('Trang 1 · 0 thay đổi')
-  await u.click(screen.getByRole('button', { name: 'Công việc', exact: true }))
+  await u.click(screen.getByRole('button', { name: 'Công việc' }))
   fireEvent.change(
     await screen.findByRole('textbox', { name: 'Thêm nội dung' }),
     { target: { value: 'Việc vừa tạo' } },
@@ -125,7 +125,7 @@ it('A07: creating a task should refresh a previously viewed history tab', async 
       '',
     ),
   )
-  await u.click(screen.getByRole('button', { name: 'Lịch sử', exact: true }))
+  await u.click(screen.getByRole('button', { name: 'Lịch sử' }))
   await screen.findByRole('region', { name: 'Lịch sử chỉnh sửa' })
   expect(
     screen.getByRole('region', { name: 'Lịch sử chỉnh sửa' }),

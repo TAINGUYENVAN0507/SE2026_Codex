@@ -83,12 +83,34 @@ it('A09: a cancelled play request should not restore the playing state later', a
     />,
   )
   const u = userEvent.setup()
-  await u.click(screen.getByRole('button', { name: 'Phát audio', exact: true }))
+  await u.click(screen.getByRole('button', { name: 'Phát audio' }))
   fireEvent.play(v.container.querySelector('audio')!)
-  await u.click(screen.getByRole('button', { name: 'Tạm dừng', exact: true }))
+  await u.click(screen.getByRole('button', { name: 'Tạm dừng' }))
   fireEvent.pause(v.container.querySelector('audio')!)
   await act(async () => wait.resolve())
-  expect(
-    screen.getByRole('button', { name: 'Phát audio', exact: true }),
-  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Phát audio' })).toBeVisible()
 })
+
+it.each(['ended', 'error', 'source'])(
+  'ignores a play promise after %s',
+  async (reason) => {
+    const pending = deferred()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+      () => pending.promise,
+    )
+    const props = {
+      src: '/old.wav',
+      duration: 30,
+      onPosition: () => {},
+      onFile: () => {},
+    }
+    const view = render(<AudioPlayer {...props} />)
+    const audio = view.container.querySelector('audio')!
+    await userEvent.click(screen.getByRole('button', { name: 'Phát audio' }))
+    if (reason === 'ended') fireEvent.ended(audio)
+    else if (reason === 'error') fireEvent.error(audio)
+    else view.rerender(<AudioPlayer {...props} src="/new.wav" />)
+    await act(async () => pending.resolve())
+    expect(screen.getByRole('button', { name: 'Phát audio' })).toBeVisible()
+  },
+)

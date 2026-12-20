@@ -69,6 +69,7 @@ it('shows expired audio without losing the transcript when available=false', () 
   )
   expect(container.querySelector('time')?.textContent).toBe(
     new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
       dateStyle: 'short',
       timeStyle: 'short',
     }).format(new Date('2026-11-20T12:00:00Z')),

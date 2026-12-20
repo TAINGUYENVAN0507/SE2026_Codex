@@ -336,3 +336,14 @@ nhận tiếp tục sau 409, giữ phân công mới nếu trường này chưa 
 nháp; thay đổi hoặc bỏ phân công chủ động vẫn được giữ.
 [Hành vi FE-13](../docs/frontend/FE-13.md),
 [bằng chứng sửa review PR #104](../docs/frontend/fix-pr104-assignee-2026-12-08.md).
+
+## Bổ sung các trường hợp FE — 20/12/2026
+
+Giữ nháp khi đổi tab nội dung, giữ version lúc bắt đầu sửa và làm mới lịch sử
+sau lưu. Player giữ mốc tua khi chờ metadata, bỏ kết quả phát đã bị hủy.
+Upload giữ đúng nguồn file, kiểm tra tiêu đề/thời lượng và cảnh báo rời trang
+khi đang gửi. Export theo config của API; thời điểm hiển thị theo giờ Việt Nam.
+
+[Danh sách 19 mục và bằng chứng kiểm tra](../docs/frontend/hardening-2026-12-20.md).
+Nháp vẫn chỉ nằm trong bộ nhớ phiên; guard beforeunload áp dụng khi đóng/tải lại
+tài liệu. Đợt bổ sung này đang ở local trên nhánh vantuong, chưa push/mở PR.

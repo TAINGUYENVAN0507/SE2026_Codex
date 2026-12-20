@@ -1,3 +1,4 @@
+import { meetingDay, meetingClock } from '../features/meetings/dateTime'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
@@ -39,7 +40,7 @@ export function NewMeetingPage() {
   const [fileOrigin, setFileOrigin] = useState<'upload' | 'recording'>('upload')
   const [duration, setDuration] = useState(0)
   const [title, setTitle] = useState('')
-  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const [date, setDate] = useState(() => meetingDay(new Date()))
   const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [dateError, setDateError] = useState<{
@@ -156,10 +157,7 @@ export function NewMeetingPage() {
           id: result.meeting.id,
           title: result.meeting.title,
           date: result.meeting.meeting_date || date,
-          time: new Date().toLocaleTimeString('vi-VN', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          time: meetingClock(new Date()),
           duration: result.meeting.duration_sec || duration,
           status: 'pending',
           speakers: [],

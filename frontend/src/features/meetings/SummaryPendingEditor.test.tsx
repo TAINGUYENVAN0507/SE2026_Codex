@@ -102,21 +102,17 @@ it('A04: text typed while a summary save is pending should remain available', as
   )
   mount(<RemoteSummary meeting={meeting} onSeek={() => {}} />)
   const u = userEvent.setup()
-  await u.click(
-    await screen.findByRole('button', { name: 'Chỉnh sửa', exact: true }),
-  )
+  await u.click(await screen.findByRole('button', { name: 'Chỉnh sửa' }))
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Chỉnh sửa tổng quan' }),
     { target: { value: 'Bản đang gửi' } },
   )
-  await u.click(screen.getByRole('button', { name: 'Lưu', exact: true }))
+  await u.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(received).toBe(true))
   expect(
     screen.getByRole('textbox', { name: 'Chỉnh sửa tổng quan' }),
   ).toBeDisabled()
-  expect(
-    screen.getByRole('button', { name: 'Hủy', exact: true }),
-  ).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled()
   await act(async () => wait.resolve())
   await screen.findByText('Bản đang gửi')
   expect(

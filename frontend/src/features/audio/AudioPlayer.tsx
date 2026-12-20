@@ -78,7 +78,7 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
       try {
         audio.current.currentTime = value
       } catch (cause) {
-        // M?t s? tr?nh duy?t ch?a cho tua tr??c khi metadata s?n s?ng.
+        // Một số trình duyệt chưa cho tua trước khi metadata sẵn sàng.
         if (!waiting) throw cause
       }
     }
@@ -108,8 +108,9 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
     return () => {
       playbackRequest.current += 1
       element?.pause()
+      setPlaying(false)
     }
-  }, [])
+  }, [url])
 
   async function toggle() {
     if (playing) {

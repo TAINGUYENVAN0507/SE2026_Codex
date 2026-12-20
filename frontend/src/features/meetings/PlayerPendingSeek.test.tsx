@@ -79,3 +79,18 @@ it('A08: an evidence seek before metadata should survive metadata arrival', () =
   fireEvent.loadedMetadata(audio)
   expect(screen.getByRole('slider', { name: 'Tua bản ghi' })).toHaveValue('12')
 })
+
+it('clamps a pending seek to actual metadata and drops it for another source', () => {
+  const ref = createRef<PlayerHandle>()
+  const props = { duration: 300, onPosition: () => {}, onFile: () => {} }
+  const view = render(<AudioPlayer {...props} src="/old.wav" ref={ref} />)
+  const audio = view.container.querySelector('audio')!
+  act(() => ref.current!.seek(200))
+  Object.defineProperty(audio, 'duration', { configurable: true, value: 30 })
+  fireEvent.loadedMetadata(audio)
+  expect(audio.currentTime).toBe(30)
+  act(() => ref.current!.seek(20))
+  view.rerender(<AudioPlayer {...props} src="/new.wav" ref={ref} />)
+  fireEvent.loadedMetadata(audio)
+  expect(audio.currentTime).toBe(0)
+})
