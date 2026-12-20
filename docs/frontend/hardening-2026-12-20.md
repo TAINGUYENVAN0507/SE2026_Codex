@@ -13,3 +13,9 @@ Kiểm tra: src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. S�
 Tên nháp giữ version nguồn lúc bắt đầu sửa. Cache tên/version đổi không tự cấp quyền ghi đè; 409 vẫn giữ chữ. EditVersionSnapshot kiểm cả transcript và tên, probe A13-speaker đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 03. fix(frontend): keep the meeting version used to start renaming (FE-02)
+
+Chụp version cho form đổi tên cuộc họp, không lấy version vừa cập nhật ở cache. MeetingTitleSnapshot kiểm request cũ sau refresh, probe A14 đỏ trước sửa.
+
+Kiểm tra: src/features/meetings/MeetingTitleSnapshot.test.tsx, src/features/meetings/EditVersionSnapshot.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.

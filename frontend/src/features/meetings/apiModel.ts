@@ -7,6 +7,7 @@ export function apiMeetingToView(
 ): Meeting {
   return {
     id: meeting.id,
+    version: meeting.version,
     title: meeting.title,
     date: meeting.meeting_date || meeting.created_at.slice(0, 10),
     time: new Date(meeting.created_at).toLocaleTimeString('vi-VN', {

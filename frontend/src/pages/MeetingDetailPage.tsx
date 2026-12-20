@@ -122,10 +122,10 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
       pending={transcriptQuery.data.status === 'pending'}
       ready={transcriptQuery.data.status === 'ready'}
       audioInfo={meetingQuery.data.audio}
-      onRename={async (title) => {
+      onRename={async (title, version) => {
         const saved = await patchMeeting(meetingId, {
           title,
-          version: current.version,
+          version: version ?? current.version,
         })
         queryClient.setQueryData(['meeting', meetingId], saved)
         void queryClient.invalidateQueries({ queryKey: ['meetings'] })
@@ -147,7 +147,7 @@ function RemoteMeetingContent({
   audioInfo,
   onRename,
 }: {
-  onRename: (title: string) => Promise<string>
+  onRename: (title: string, version?: number) => Promise<string>
   meeting: Meeting
   transcript: TranscriptData
   pending: boolean
@@ -242,7 +242,7 @@ function Detail({
   onReloadTranscript?: () => Promise<void>
   onJobActive?: () => void
   file?: File
-  onRename?: (title: string) => Promise<string>
+  onRename?: (title: string, version?: number) => Promise<string>
   onUpdate: (f: (m: Meeting) => Meeting) => void
   pending?: boolean
   remote?: boolean
@@ -264,6 +264,7 @@ function Detail({
   const [savingTitle, setSavingTitle] = useState(false)
   const titleRequest = useRef(false)
   const [title, setTitle] = useState(meeting.title)
+  const titleVersion = useRef(meeting.version)
   const player = useRef<PlayerHandle>(null)
   const onPosition = useCallback((value: number) => setPosition(value), [])
   const timedSegments = useMemo(
@@ -290,7 +291,9 @@ function Detail({
     setRenameError('')
     onUpdate((m) => ({ ...m, title: next }))
     try {
-      const savedTitle = onRename ? await onRename(next) : next
+      const savedTitle = onRename
+        ? await onRename(next, titleVersion.current)
+        : next
       onUpdate((m) => ({ ...m, title: savedTitle }))
       setRename(false)
     } catch (cause) {
@@ -372,6 +375,7 @@ function Detail({
                   aria-label="Đổi tên cuộc họp"
                   onClick={() => {
                     setTitle(meeting.title)
+                    titleVersion.current = meeting.version
                     setRenameError('')
                     setRename(true)
                   }}

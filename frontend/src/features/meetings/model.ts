@@ -31,6 +31,7 @@ export interface Evidence {
   segmentId: string
 }
 export interface Meeting {
+  version?: number
   id: string
   title: string
   date: string
