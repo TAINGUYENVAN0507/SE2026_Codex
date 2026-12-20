@@ -43,7 +43,7 @@ lúc khởi động bằng `HF_TOKEN`).
 
 | Registry | Image | Cần làm một lần |
 |---|---|---|
-| GHCR | `ghcr.io/tainguyenvan0507/se2026_codex-inference:latest` | Lần đẩy đầu tiên GitHub để package ở chế độ riêng tư: vào *Packages* → `se2026_codex-inference` → *Package settings* → *Change visibility* → Public, để vast tải được không cần đăng nhập |
+| GHCR | `ghcr.io/tainguyenvan0507/se2026_codex-inference:latest` | Không cần: package công khai như repo, tải được không cần đăng nhập (đã kiểm 2026-12-20). Nếu vast báo không tải được: *Packages* → `se2026_codex-inference` → *Package settings* → *Change visibility* → Public |
 | Docker Hub | `docker.io/<user>/meeting-inference:latest` | Trong repo GitHub, *Settings → Secrets and variables → Actions*: biến `DOCKERHUB_USERNAME` và secret `DOCKERHUB_TOKEN` (access token *Read & Write* tạo ở Docker Hub). Thiếu hai giá trị này thì workflow bỏ qua Docker Hub |
 
 Mỗi lần đẩy có thêm tag `sha-<7 ký tự commit>`; bản phát hành `v*` có tag cùng tên. Tự build trên máy:
