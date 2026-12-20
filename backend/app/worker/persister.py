@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
+from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 
@@ -273,6 +274,12 @@ def persist_transcript(
             updated_at=now,
         )
         db.add(segment)
+
+    # 4. Bản ghi từ trình duyệt (WebM của MediaRecorder) không có thời lượng trong header nên
+    # ffprobe lúc upload trả về None; preprocess đã đo trên audio giải mã, dùng số đó.
+    meeting = db.get(Meeting, meeting_id)
+    if meeting is not None and meeting.duration_sec is None:
+        meeting.duration_sec = transcript.audio.duration_sec
 
     db.flush()
     _prune_dangling_evidence(db, meeting_id)
