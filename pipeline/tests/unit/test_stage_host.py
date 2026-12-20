@@ -1,5 +1,6 @@
 """Host thường trú (`serve-stages`): một process chạy nhiều stage, giữ model giữa các job."""
 
+import contextlib
 import os
 import signal
 import sys
@@ -163,3 +164,122 @@ def test_unexpected_error_drops_the_host(job_spec, tmp_path, monkeypatch):
         run(job_spec, tmp_path / "wd")
     assert info.value.code is ErrorCode.INTERNAL_ERROR
     assert stage_host.current_host() is None
+
+
+def _short_policy() -> TimeoutPolicy:
+    stages = {s: StageTimeout(base_sec=20, per_audio_sec=0) for s in TimeoutPolicy().stages}
+    return TimeoutPolicy(stages=stages)
+
+
+def _patch_host(tmp_path, monkeypatch, body: str) -> None:
+    (tmp_path / "sitecustomize.py").write_text(body, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+
+
+def test_invalid_utf8_on_host_stdout_does_not_lose_the_exit_event(job_spec, tmp_path, monkeypatch):
+    """Thư viện native in byte rác ra stdout: không được làm chết luồng đọc sự kiện."""
+    _patch_host(
+        tmp_path,
+        monkeypatch,
+        "import os\n"
+        "from meeting_pipeline.stages import base\n"
+        "original = base.execute_stage\n"
+        "def execute_stage(stage, *a, **k):\n"
+        "    os.write(1, b'\\xff\\xfe junk\\n')\n"
+        "    return original(stage, *a, **k)\n"
+        "base.execute_stage = execute_stage\n",
+    )
+    started = time.monotonic()
+    outcome = run(job_spec, tmp_path / "wd", timeouts=_short_policy())
+    assert set(outcome.stage_status.values()) == {"succeeded"}
+    assert time.monotonic() - started < 20
+
+
+def test_stray_output_without_newline_does_not_swallow_the_exit_event(
+    job_spec, tmp_path, monkeypatch
+):
+    _patch_host(
+        tmp_path,
+        monkeypatch,
+        "import sys\n"
+        "from meeting_pipeline import cli\n"
+        "original = cli.run_stage\n"
+        "def run_stage(*a, **k):\n"
+        "    code = original(*a, **k)\n"
+        "    sys.stdout.write('stray text')\n"
+        "    return code\n"
+        "cli.run_stage = run_stage\n",
+    )
+    started = time.monotonic()
+    outcome = run(job_spec, tmp_path / "wd", timeouts=_short_policy())
+    assert set(outcome.stage_status.values()) == {"succeeded"}
+    assert time.monotonic() - started < 20
+
+
+WORKER = """
+import json, sys, threading, time
+from pathlib import Path
+from meeting_pipeline import stage_host
+from meeting_pipeline.runner import run_job
+from meeting_pipeline.schemas import JobSpec
+
+def report():
+    while stage_host.current_host() is None or stage_host.current_host().pid is None:
+        time.sleep(0.05)
+    print(stage_host.current_host().pid, flush=True)
+
+threading.Thread(target=report, daemon=True).start()
+spec = JobSpec.model_validate_json(Path(sys.argv[1]).read_text())
+run_job(spec, workdir=Path(sys.argv[2]), backend="fake", env={"FAKE_SCENARIO": "timeout"})
+"""
+
+
+def test_busy_host_dies_with_a_killed_worker(job_spec, tmp_path):
+    """Worker bị SIGKILL giữa stage: host không được giữ GPU tới khi stage chạy xong."""
+    import subprocess
+
+    spec_file = tmp_path / "spec.json"
+    spec_file.write_text(job_spec.model_dump_json(), encoding="utf-8")
+    worker = subprocess.Popen(
+        [sys.executable, "-c", WORKER, str(spec_file), str(tmp_path / "wd")],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        host_pid = int(worker.stdout.readline())
+        time.sleep(1.0)
+        assert alive(host_pid)
+        worker.kill()
+        worker.wait()
+        deadline = time.monotonic() + 5
+        while alive(host_pid) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert not alive(host_pid)
+    finally:
+        worker.kill()
+        with contextlib.suppress(ProcessLookupError, NameError):
+            os.killpg(host_pid, signal.SIGKILL)
+
+
+def test_concurrent_jobs_share_the_host_one_stage_at_a_time(job_spec, tmp_path):
+    """Hai job cùng lúc trên một host: mỗi job phải nhận đúng sự kiện của stage mình."""
+    import threading
+
+    run(job_spec, tmp_path / "warm")
+    results: dict[str, object] = {}
+
+    def job(name: str) -> None:
+        try:
+            results[name] = run(job_spec, tmp_path / name)
+        except Exception as exc:  # noqa: BLE001 - ghi lại để assert ở luồng chính
+            results[name] = exc
+
+    threads = [threading.Thread(target=job, args=(n,)) for n in ("a", "b", "c")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=120)
+    for name in ("a", "b", "c"):
+        outcome = results[name]
+        assert not isinstance(outcome, Exception), outcome
+        assert set(outcome.stage_status.values()) == {"succeeded"}
