@@ -346,6 +346,7 @@ export function RemoteTasks({
     return (
       <>
         <input
+          disabled={busy}
           aria-label={`${prefix} nội dung`}
           maxLength={TASK_DESCRIPTION_MAX_LENGTH}
           placeholder="Mô tả công việc"
@@ -355,6 +356,7 @@ export function RemoteTasks({
           }
         />
         <select
+          disabled={busy}
           aria-label={`${prefix} người nói`}
           value={draft.speakerId}
           onChange={(event) => {
@@ -376,6 +378,7 @@ export function RemoteTasks({
           ))}
         </select>
         <input
+          disabled={busy}
           aria-label={`${prefix} người phụ trách`}
           maxLength={TASK_ASSIGNEE_NAME_MAX_LENGTH}
           placeholder="Chưa giao"
@@ -389,6 +392,7 @@ export function RemoteTasks({
           }
         />
         <input
+          disabled={busy}
           aria-label={`${prefix} hạn`}
           type="date"
           value={draft.dueDate}
@@ -456,7 +460,7 @@ export function RemoteTasks({
                   <button type="submit" disabled={busy}>
                     Lưu công việc
                   </button>
-                  <button type="button" onClick={closeDraft}>
+                  <button type="button" disabled={busy} onClick={closeDraft}>
                     Hủy
                   </button>
                 </form>
@@ -488,6 +492,7 @@ export function RemoteTasks({
                     onSeek={onSeek}
                   />
                   <button
+                    disabled={busy}
                     aria-label={`Sửa công việc ${item.id}`}
                     onClick={() => {
                       if (
@@ -514,6 +519,7 @@ export function RemoteTasks({
                     Sửa
                   </button>
                   <button
+                    disabled={busy}
                     aria-label={`Xóa công việc ${item.id}`}
                     onClick={() => void remove(item)}
                   >

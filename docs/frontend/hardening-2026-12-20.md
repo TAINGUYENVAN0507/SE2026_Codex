@@ -31,3 +31,9 @@ Kiểm tra: src/features/meetings/NotesDraftTabs.test.tsx; lint đạt. Số li�
 Khi chuyển sang sửa việc khác hoặc rời form thêm đang có nội dung, yêu cầu xác nhận trước khi thay nháp. TaskDraftSwitch kiểm chọn ở lại, probe A02 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/TaskDraftSwitch.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 06. fix(frontend): lock task editors while a save is pending (FE-13)
+
+Khóa trường nhập, Hủy và các thao tác chuyển/xóa khi request đang chờ. TaskPendingEditor kiểm không thể mở nháp B trong lúc A đang lưu; mở lại được sau khi hoàn tất. Probe A03 đã tái hiện phản hồi cũ xóa nháp mới.
+
+Kiểm tra: src/features/meetings/TaskPendingEditor.test.tsx, src/features/meetings/TaskDraftSwitch.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
