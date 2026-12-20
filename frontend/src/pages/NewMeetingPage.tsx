@@ -15,7 +15,10 @@ import { useRecorder } from '../features/audio/useRecorder'
 import { uploadMeeting } from '../features/audio/uploadMeeting'
 import { ApiError } from '../api/errors'
 import { getConfig } from '../api/client'
-import { validateAudio } from '../features/audio/validation'
+import {
+  validateAudio,
+  validateAudioDuration,
+} from '../features/audio/validation'
 import { useMeetings } from '../features/meetings/DemoStore'
 import { formatTime } from '../features/meetings/model'
 import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
@@ -69,6 +72,9 @@ export function NewMeetingPage() {
     choose(recordedFile, 'recording')
     setDuration(seconds)
   })
+  const durationError = uploadConfig
+    ? validateAudioDuration(duration, uploadConfig.max_duration_sec)
+    : null
   const recording = record.status === 'recording'
   const requesting = record.status === 'requesting'
 
@@ -113,7 +119,7 @@ export function NewMeetingPage() {
       uploading
     )
       return
-    const invalid = validateAudio(file, uploadConfig)
+    const invalid = validateAudio(file, uploadConfig) || durationError
     if (invalid) {
       setError(invalid)
       return
@@ -490,9 +496,9 @@ export function NewMeetingPage() {
               Khi tạo cuộc họp, file audio sẽ được gửi tới API để xử lý. Trong
               chế độ API mô phỏng, dữ liệu không được lưu lên máy chủ.
             </p>
-            {(error || record.error) && (
+            {(error || durationError || record.error) && (
               <p className="form-error" role="alert">
-                {error || record.error}
+                {error || durationError || record.error}
               </p>
             )}
             <p
@@ -533,6 +539,7 @@ export function NewMeetingPage() {
                 !uploadConfig ||
                 !consent ||
                 !title.trim() ||
+                Boolean(durationError) ||
                 recording ||
                 requesting ||
                 uploading

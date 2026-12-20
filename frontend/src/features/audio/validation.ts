@@ -19,6 +19,16 @@ export const DEFAULT_UPLOAD_CONFIG: UploadConfig = {
   ],
 }
 
+// Metadata không đọc được vẫn để máy chủ kiểm tra thời lượng thật.
+export function validateAudioDuration(
+  seconds: number,
+  maximum: number,
+): string | null {
+  return Number.isFinite(seconds) && seconds > maximum
+    ? `Bản ghi vượt quá ${Math.ceil(maximum / 60)} phút. Hãy chọn bản ghi ngắn hơn.`
+    : null
+}
+
 export function validateAudio(
   file: File,
   config: UploadConfig = DEFAULT_UPLOAD_CONFIG,

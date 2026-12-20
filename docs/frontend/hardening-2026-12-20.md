@@ -82,18 +82,24 @@ Kiểm tra: src/features/meetings/PlayerErrorRecovery.test.tsx, src/features/mee
 
 ## 14. fix(frontend): preserve audio provenance when switching input tabs (FE-05, FE-06)
 
-Ngu?n upload/recording ?i theo file th?c t? v? idempotency payload, kh?ng theo tab ?ang xem. Test UploadProvenance g?i file r?i ??i tab ghi ?m v?n nh?n source upload; probe A10 ?? tr??c s?a.
+Nguồn upload/recording đi theo file thực tế và idempotency payload, không theo tab đang xem. Test UploadProvenance gửi file rồi đổi tab ghi âm vẫn nhận source upload; probe A10 đỏ trước sửa.
 
 Kiểm tra: src/features/meetings/UploadProvenance.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
 
 ## 15. fix(frontend): bound generated meeting titles to the API limit (FE-05)
 
-T?n t? sinh t? file gi?i h?n 200 k? t? UTF-16 v? kh?ng c?t ??i surrogate pair; t?n ng??i d?ng ?? nh?p ???c gi?. UploadTitleLimit t?i hi?n filename d?i v??t gi?i h?n (A11).
+Tên tự sinh từ file giới hạn 200 ký tự UTF-16 và không cắt đôi surrogate pair; tên người dùng đã nhập được giữ. UploadTitleLimit tái hiện filename dài vượt giới hạn (A11).
 
 Kiểm tra: src/features/meetings/UploadTitleLimit.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
 
 ## 16. fix(frontend): warn before leaving an active upload (FE-05, FE-16)
 
-D?ng guard chung khi ghi ?m ho?c ?ang upload. Guard g? khi h?y, ho?n t?t ho?c unmount. UploadUnload ki?m F5 trong upload v? sau h?y; A12 ??, A16 l? regression baseline xanh.
+Dùng guard chung khi ghi âm hoặc đang upload. Guard gỡ khi hủy, hoàn tất hoặc unmount. UploadUnload kiểm F5 trong upload và sau hủy; A12 đỏ, A16 là regression baseline xanh.
 
 Kiểm tra: src/features/meetings/UploadUnload.test.tsx; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
+
+## 17. fix(frontend): reject known audio durations above the configured limit (FE-05)
+
+Khi metadata hoặc đồng hồ ghi âm xác nhận quá max_duration_sec, hiển thị lỗi và chặn submit cả handler lẫn nút. Metadata không hữu hạn tiếp tục giao server xác thực. UploadDurationLimit kiểm quá giới hạn, đúng biên và không đọc được metadata (A18).
+
+Kiểm tra: src/features/meetings/UploadDurationLimit.test.tsx, src/features/audio/validation.test.ts; lint đạt. Số liệu gate cuối và hash từng commit được ghi sau khi hoàn tất.
