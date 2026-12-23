@@ -76,7 +76,7 @@ def export_meeting(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         )
 
-    meeting_export = build_meeting_export(db, meeting_id, current_user.id)
+    meeting_export = build_meeting_export(db, meeting_id, current_user.id, variant=var)
 
     media_types = {
         "txt": "text/plain; charset=utf-8",

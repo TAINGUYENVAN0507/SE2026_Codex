@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
-from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
@@ -28,6 +27,7 @@ from app.schemas.summary import (
 )
 from app.services.action_items import validate_evidence_segments
 from app.services.audit import record_edit
+from app.services.meetings.access import require_meeting, require_meeting_with_columns
 from app.services.meetings.artifact_reads import meeting_summary_status
 
 router = APIRouter()
@@ -51,19 +51,13 @@ def get_meeting_summary(
     db: Annotated[Session, Depends(get_db)],
 ) -> SummaryOut:
     """Lấy thông tin tóm tắt cuộc họp từ cơ sở dữ liệu."""
-    row = db.execute(
-        select(Meeting, meeting_summary_status()).where(
-            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
-        )
-    ).one_or_none()
-    if row is None:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    meeting, summary_status = row
+    meeting, access, (summary_status,) = require_meeting_with_columns(
+        db,
+        meeting_id,
+        current_user.id,
+        meeting_summary_status(),
+        need="read",
+    )
     summary = db.execute(
         select(Summary).where(Summary.meeting_id == meeting.id)
     ).scalar_one_or_none()
@@ -81,15 +75,22 @@ def get_meeting_summary(
             version=1,
         )
 
+    is_viewer = access == "viewer"
     is_edited = (
-        summary.ai_content is not None
-        and summary.content is not None
-        and summary.content != summary.ai_content
+        False
+        if is_viewer
+        else (
+            summary.ai_content is not None
+            and summary.content is not None
+            and summary.content != summary.ai_content
+        )
     )
 
     content_out = SummaryContentOut.model_validate(summary.content) if summary.content else None
     ai_content_out = (
-        SummaryContentOut.model_validate(summary.ai_content) if summary.ai_content else None
+        None
+        if is_viewer
+        else (SummaryContentOut.model_validate(summary.ai_content) if summary.ai_content else None)
     )
 
     return SummaryOut(
@@ -133,15 +134,9 @@ def update_meeting_summary(
     request: Request,
 ) -> SummaryOut:
     """Cập nhật tóm tắt cuộc họp với optimistic locking."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", not_found_code="NOT_FOUND"
+    )
 
     summary = db.execute(
         select(Summary).where(Summary.meeting_id == meeting.id)

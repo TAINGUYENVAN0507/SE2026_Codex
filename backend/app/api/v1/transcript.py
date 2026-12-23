@@ -14,8 +14,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
-from app.core.errors import APIError
-from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
@@ -24,6 +22,7 @@ from app.schemas.transcript import (
     TranscriptOut,
     TranscriptSegmentOut,
 )
+from app.services.meetings.access import require_meeting_with_columns
 from app.services.meetings.artifact_reads import (
     meeting_diarization_status,
     read_segment_flags,
@@ -49,19 +48,14 @@ def get_meeting_transcript(
     db: Annotated[Session, Depends(get_db)],
 ) -> TranscriptOut:
     """Trả về dữ liệu transcript của cuộc họp từ cơ sở dữ liệu."""
-    row = db.execute(
-        select(Meeting, meeting_diarization_status()).where(
-            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
-        )
-    ).one_or_none()
-    if row is None:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    meeting, diarization_status = row
+    meeting, access, (diarization_status,) = require_meeting_with_columns(
+        db,
+        meeting_id,
+        current_user.id,
+        meeting_diarization_status(),
+        need="read",
+    )
+    is_viewer = access == "viewer"
     transcript_status = transcript_read_status(meeting.status, diarization_status)
     if transcript_status == "ready":
         speakers = (
@@ -98,7 +92,7 @@ def get_meeting_transcript(
                 label=spk.label,
                 default_name=spk.default_name,
                 display_name=spk.display_name,
-                is_edited=spk.display_name != spk.default_name,
+                is_edited=False if is_viewer else spk.display_name != spk.default_name,
                 color_index=idx % 10,
                 segment_count=int(speaker_stats[spk.id]["count"]),
                 speaking_time_sec=round(float(speaker_stats[spk.id]["time"]), 2),
@@ -113,10 +107,14 @@ def get_meeting_transcript(
                 start_sec=seg.start_sec,
                 end_sec=seg.end_sec,
                 speaker_id=seg.speaker_id,
-                ai_speaker_id=seg.ai_speaker_id,
+                ai_speaker_id=seg.speaker_id if is_viewer else seg.ai_speaker_id,
                 text=seg.text,
-                ai_text=seg.ai_text,
-                is_edited=seg.text != seg.ai_text or seg.speaker_id != seg.ai_speaker_id,
+                ai_text=seg.text if is_viewer else seg.ai_text,
+                is_edited=(
+                    False
+                    if is_viewer
+                    else (seg.text != seg.ai_text or seg.speaker_id != seg.ai_speaker_id)
+                ),
                 confidence=seg.confidence,
                 flags=read_segment_flags(seg.flags),
                 version=seg.version,

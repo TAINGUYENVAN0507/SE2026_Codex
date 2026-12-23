@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
 from app.db.models.action_item import ActionItem
-from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.services.export.models import (
@@ -33,6 +32,7 @@ from app.services.export.models import (
 from app.services.export.models import (
     Summary as ExportSummary,
 )
+from app.services.meetings.access import require_meeting
 
 
 def _parse_iso_date(value: str | None) -> date | None:
@@ -79,20 +79,16 @@ def build_meeting_export(
     db: Session,
     meeting_id: str,
     current_user_id: str,
+    *,
+    variant: str = "current",
 ) -> MeetingExport:
     """Tập hợp thông tin cuộc họp từ DB thành MeetingExport DTO thuần túy.
 
-    Kiểm tra quyền sở hữu của người dùng (nếu không khớp trả về 404 để tránh dò quét).
-    Kiểm tra trạng thái transcript sẵn sàng (nếu chưa ready/partial trả về 409).
+    Người xem chỉ được xuất bản hiện tại (variant=current) và không nhận bản AI gốc.
     """
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-
-    if meeting is None or meeting.owner_id != current_user_id:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    need = "write" if variant == "ai_original" else "read"
+    meeting, access = require_meeting(db, meeting_id, current_user_id, need=need)
+    is_viewer = access == "viewer"
 
     if meeting.status not in ("ready", "partial"):
         raise APIError(
@@ -143,8 +139,8 @@ def build_meeting_export(
                 end_sec=end_sec,
                 text=seg.text,
                 speaker_id=seg.speaker_id,
-                ai_text=seg.ai_text,
-                ai_speaker_id=seg.ai_speaker_id,
+                ai_text=seg.text if is_viewer else seg.ai_text,
+                ai_speaker_id=seg.speaker_id if is_viewer else seg.ai_speaker_id,
             )
         )
 
@@ -156,7 +152,7 @@ def build_meeting_export(
     summary_dto: ExportSummary | None = None
     if summary_db is not None:
         content_dto = _parse_summary_content(summary_db.content)
-        ai_content_dto = _parse_summary_content(summary_db.ai_content)
+        ai_content_dto = None if is_viewer else _parse_summary_content(summary_db.ai_content)
         if content_dto is not None or ai_content_dto is not None:
             summary_dto = ExportSummary(
                 content=content_dto,
@@ -182,7 +178,7 @@ def build_meeting_export(
         due_d = _parse_iso_date(item.due_date)
 
         ai_orig_dto: ExportActionOriginal | None = None
-        if item.ai_original and isinstance(item.ai_original, dict):
+        if not is_viewer and item.ai_original and isinstance(item.ai_original, dict):
             orig_due_date = _parse_iso_date(item.ai_original.get("due_date"))
             ai_orig_dto = ExportActionOriginal(
                 description=str(item.ai_original.get("description", "")),

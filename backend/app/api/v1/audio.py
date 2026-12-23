@@ -14,17 +14,16 @@ from fastapi import (
 from fastapi import (
     Path as FastApiPath,
 )
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
-from app.db.models.meeting import Meeting
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.services.audio_metadata import audio_extension, audio_media_type
+from app.services.meetings.access import require_meeting
 from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
 
@@ -147,13 +146,14 @@ def get_meeting_audio(
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-    if meeting is None or meeting.owner_id != current_user.id:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db,
+        meeting_id,
+        current_user.id,
+        need="read",
+        not_found_code="NOT_FOUND",
+        not_found_message="Không tìm thấy cuộc họp.",
+    )
 
     if is_audio_retention_expired(meeting.retention_until):
         raise _expired_audio_error()

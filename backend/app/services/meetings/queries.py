@@ -9,6 +9,7 @@ from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.schemas.meeting import MeetingArtifactsOut, MeetingDetailOut, MeetingOut, SpeakerOut
 from app.services.audio_metadata import audio_extension, audio_media_type
+from app.services.meetings.access import Access
 from app.services.meetings.artifact_reads import (
     meeting_artifact_states,
     meeting_diarization_status,
@@ -95,6 +96,8 @@ def serialize_meeting_summary(
     speaker_count: int | None | object = _UNSET_JOB,
     *,
     artifacts: MeetingArtifactsOut | None = None,
+    access: Access = "owner",
+    owner_name: str | None = None,
 ) -> MeetingOut:
     """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut.
 
@@ -151,6 +154,8 @@ def serialize_meeting_summary(
         created_at=meeting.created_at,
         updated_at=meeting.updated_at,
         version=meeting.version,
+        access=access,
+        owner_name=owner_name if access == "viewer" else None,
     )
 
 
@@ -160,6 +165,8 @@ def serialize_meeting_detail(
     storage: Storage | None = None,
     *,
     artifacts: MeetingArtifactsOut | None = None,
+    access: Access = "owner",
+    owner_name: str | None = None,
 ) -> MeetingDetailOut:
     """Tạo đối tượng MeetingDetailOut từ model Meeting."""
     from app.api.v1.jobs import serialize_job
@@ -189,7 +196,7 @@ def serialize_meeting_detail(
             label=spk.label,
             default_name=spk.default_name,
             display_name=spk.display_name,
-            is_edited=spk.display_name != spk.default_name,
+            is_edited=False if access == "viewer" else spk.display_name != spk.default_name,
             color_index=idx % 10,
             segment_count=int(seg_count),
             speaking_time_sec=round(float(spk_time), 2),
@@ -206,6 +213,8 @@ def serialize_meeting_detail(
         storage=storage,
         speaker_count=len(speakers_out),
         artifacts=artifacts,
+        access=access,
+        owner_name=owner_name,
     )
     return MeetingDetailOut(
         **meeting_summary.model_dump(),
