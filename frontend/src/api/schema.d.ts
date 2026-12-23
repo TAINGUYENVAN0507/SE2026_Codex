@@ -415,6 +415,50 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/meetings/{meeting_id}/shares': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Lấy danh sách nơi đang được chia sẻ
+     * @description Mỗi nhóm hoặc người nhận là một dòng.
+     */
+    get: operations['list_shares_api_v1_meetings__meeting_id__shares_get']
+    put?: never
+    /**
+     * Chia sẻ cuộc họp cho nhóm hoặc một người
+     * @description Người nhận chỉ xem, nghe và xuất bản hiện tại.
+     */
+    post: operations['create_share_api_v1_meetings__meeting_id__shares_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/meetings/{meeting_id}/shares/{share_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Thu hồi một lượt chia sẻ
+     * @description Người nhận mất quyền ngay, trừ khi còn được chia sẻ qua nơi khác.
+     */
+    delete: operations['revoke_share_api_v1_meetings__meeting_id__shares__share_id__delete']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/jobs/{job_id}': {
     parameters: {
       query?: never
@@ -432,6 +476,168 @@ export interface paths {
      */
     get: operations['get_job_api_v1_jobs__job_id__get']
     put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/groups': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Lấy các nhóm của tôi
+     * @description Chỉ trả nhóm mà người đang đăng nhập là thành viên.
+     */
+    get: operations['list_groups_api_v1_groups_get']
+    put?: never
+    /**
+     * Tạo nhóm
+     * @description Người tạo là chủ nhóm và là thành viên đầu tiên.
+     */
+    post: operations['create_group_api_v1_groups_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/groups/{group_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Lấy thông tin nhóm và thành viên
+     * @description Thành viên thấy tên và email của nhau.
+     */
+    get: operations['get_group_api_v1_groups__group_id__get']
+    put?: never
+    post?: never
+    /**
+     * Xóa nhóm
+     * @description Xóa luôn các lượt chia sẻ cho nhóm và tin nhắn của nhóm.
+     */
+    delete: operations['delete_group_api_v1_groups__group_id__delete']
+    options?: never
+    head?: never
+    /**
+     * Đổi tên nhóm
+     * @description Chỉ chủ nhóm đổi được tên.
+     */
+    patch: operations['rename_group_api_v1_groups__group_id__patch']
+    trace?: never
+  }
+  '/api/v1/groups/{group_id}/members': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Thêm thành viên bằng email
+     * @description Người mới xem được các cuộc họp và tin nhắn đã có trong nhóm.
+     */
+    post: operations['add_group_member_api_v1_groups__group_id__members_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/groups/{group_id}/members/{user_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Xóa thành viên hoặc rời nhóm
+     * @description Xóa luôn các lượt chia sẻ của người đó cho nhóm.
+     *
+     *     Chủ nhóm rời đi thì người vào nhóm sớm nhất thành chủ nhóm. Không còn ai thì xóa nhóm.
+     */
+    delete: operations['remove_group_member_api_v1_groups__group_id__members__user_id__delete']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Lấy các hội thoại của tôi
+     * @description Gồm hội thoại hai người và hội thoại của các nhóm đang tham gia.
+     */
+    get: operations['list_conversations_api_v1_conversations_get']
+    put?: never
+    /**
+     * Mở hội thoại hai người
+     * @description Hội thoại của nhóm có sẵn cùng nhóm nên không cần mở.
+     */
+    post: operations['open_conversation_api_v1_conversations_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations/{conversation_id}/messages': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Đọc tin nhắn
+     * @description Không gửi after và before thì trả các tin mới nhất. Gửi cả hai thì trả 422.
+     */
+    get: operations['list_messages_api_v1_conversations__conversation_id__messages_get']
+    put?: never
+    /**
+     * Gửi tin chữ hoặc thẻ cuộc họp
+     * @description Gửi thẻ cuộc họp là chia sẻ cuộc họp cho người kia hoặc cho nhóm.
+     */
+    post: operations['send_message_api_v1_conversations__conversation_id__messages_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/conversations/{conversation_id}/read': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /**
+     * Đánh dấu đã đọc
+     * @description Mốc đã đọc chỉ tăng, không lùi.
+     */
+    put: operations['mark_read_api_v1_conversations__conversation_id__read_put']
     post?: never
     delete?: never
     options?: never
@@ -753,6 +959,69 @@ export interface components {
       registration_enabled: boolean
     }
     /**
+     * ConversationCreate
+     * @description Mở hội thoại hai người.
+     */
+    ConversationCreate: {
+      /**
+       * Email
+       * @description Email đã đăng ký của người kia
+       */
+      email: string
+    }
+    /**
+     * ConversationListOut
+     * @description Các hội thoại của người đang đăng nhập.
+     */
+    ConversationListOut: {
+      /**
+       * Items
+       * @description Tối đa 100 hội thoại, có tin mới nhất đứng trước
+       */
+      items: components['schemas']['ConversationOut'][]
+    }
+    /**
+     * ConversationOut
+     * @description Một hội thoại của người đang đăng nhập.
+     */
+    ConversationOut: {
+      /**
+       * Id
+       * @description UUID của hội thoại
+       */
+      id: string
+      /**
+       * Kind
+       * @description direct: hai người; group: cả nhóm
+       * @enum {string}
+       */
+      kind: 'direct' | 'group'
+      /**
+       * Title
+       * @description Tên người kia hoặc tên nhóm
+       */
+      title: string
+      /**
+       * Group Id
+       * @description UUID của nhóm; null khi kind=direct
+       */
+      group_id: string | null
+      /** @description Người kia; null khi kind=group */
+      other_user: components['schemas']['UserOut'] | null
+      /** @description Tin cuối; null khi chưa có tin */
+      last_message: components['schemas']['MessageOut'] | null
+      /**
+       * Last Message At
+       * @description Thời điểm của tin cuối ISO 8601 UTC
+       */
+      last_message_at: string | null
+      /**
+       * Unread Count
+       * @description Số tin chưa đọc
+       */
+      unread_count: number
+    }
+    /**
      * EditActorOut
      * @description Người thực hiện hành động chỉnh sửa.
      */
@@ -879,6 +1148,137 @@ export interface components {
      */
     ErrorResponse: {
       error: components['schemas']['ErrorDetail']
+    }
+    /**
+     * GroupDetailOut
+     * @description Thông tin nhóm kèm danh sách thành viên.
+     */
+    GroupDetailOut: {
+      /**
+       * Id
+       * @description UUID của nhóm
+       */
+      id: string
+      /**
+       * Name
+       * @description Tên nhóm
+       */
+      name: string
+      /**
+       * Member Count
+       * @description Số thành viên, tính cả chủ nhóm
+       */
+      member_count: number
+      /**
+       * Is Owner
+       * @description Người đang đăng nhập có phải chủ nhóm không
+       */
+      is_owner: boolean
+      /**
+       * Created At
+       * @description Thời điểm tạo nhóm ISO 8601 UTC
+       */
+      created_at: string
+      /**
+       * Members
+       * @description Thành viên theo thứ tự vào nhóm
+       */
+      members: components['schemas']['GroupMemberOut'][]
+    }
+    /**
+     * GroupListOut
+     * @description Các nhóm mà người đang đăng nhập là thành viên.
+     */
+    GroupListOut: {
+      /**
+       * Items
+       * @description Danh sách nhóm, mới tạo đứng trước
+       */
+      items: components['schemas']['GroupOut'][]
+    }
+    /**
+     * GroupMemberAdd
+     * @description Thêm một người vào nhóm bằng đúng email đã đăng ký.
+     */
+    GroupMemberAdd: {
+      /**
+       * Email
+       * @description Email của người cần thêm
+       */
+      email: string
+    }
+    /**
+     * GroupMemberOut
+     * @description Một thành viên của nhóm.
+     */
+    GroupMemberOut: {
+      /**
+       * User Id
+       * @description UUID của thành viên
+       */
+      user_id: string
+      /**
+       * Display Name
+       * @description Tên hiển thị
+       */
+      display_name: string
+      /**
+       * Email
+       * @description Email, chỉ thành viên cùng nhóm thấy
+       */
+      email: string
+      /**
+       * Is Owner
+       * @description Thành viên này có phải chủ nhóm không
+       */
+      is_owner: boolean
+      /**
+       * Joined At
+       * @description Thời điểm vào nhóm ISO 8601 UTC
+       */
+      joined_at: string
+    }
+    /**
+     * GroupOut
+     * @description Thông tin nhóm.
+     */
+    GroupOut: {
+      /**
+       * Id
+       * @description UUID của nhóm
+       */
+      id: string
+      /**
+       * Name
+       * @description Tên nhóm
+       */
+      name: string
+      /**
+       * Member Count
+       * @description Số thành viên, tính cả chủ nhóm
+       */
+      member_count: number
+      /**
+       * Is Owner
+       * @description Người đang đăng nhập có phải chủ nhóm không
+       */
+      is_owner: boolean
+      /**
+       * Created At
+       * @description Thời điểm tạo nhóm ISO 8601 UTC
+       */
+      created_at: string
+    }
+    /**
+     * GroupWrite
+     * @description Tạo nhóm hoặc đổi tên nhóm.
+     */
+    GroupWrite: {
+      /**
+       * Name
+       * @description Tên nhóm (1-100 ký tự)
+       */
+      name: string
     }
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1083,6 +1483,37 @@ export interface components {
       retention_until?: string | null
     }
     /**
+     * MeetingCardOut
+     * @description Thẻ cuộc họp. Người đọc không còn quyền xem thì mọi trường khác là null.
+     */
+    MeetingCardOut: {
+      /**
+       * Available
+       * @description Người đang đọc còn xem được cuộc họp không
+       */
+      available: boolean
+      /**
+       * Id
+       * @description UUID của cuộc họp
+       */
+      id: string | null
+      /**
+       * Title
+       * @description Tiêu đề hiện tại của cuộc họp
+       */
+      title: string | null
+      /**
+       * Meeting Date
+       * @description Ngày họp định dạng YYYY-MM-DD
+       */
+      meeting_date: string | null
+      /**
+       * Status
+       * @description Trạng thái xử lý của cuộc họp
+       */
+      status: ('queued' | 'processing' | 'ready' | 'partial' | 'failed') | null
+    }
+    /**
      * MeetingCreateOut
      * @description Kết quả tạo mới cuộc họp và job xử lý đi kèm.
      */
@@ -1189,6 +1620,18 @@ export interface components {
        * @default 1
        */
       version: number
+      /**
+       * Access
+       * @description Quyền của người đang đăng nhập: owner là chủ cuộc họp; viewer là người được chia sẻ, chỉ xem, nghe và xuất bản hiện tại
+       * @default owner
+       * @enum {string}
+       */
+      access: 'owner' | 'viewer'
+      /**
+       * Owner Name
+       * @description Tên chủ cuộc họp khi access=viewer; null khi access=owner
+       */
+      owner_name?: string | null
       /** @description Chi tiết job xử lý gần nhất */
       latest_job?: components['schemas']['JobOut'] | null
       /**
@@ -1320,6 +1763,18 @@ export interface components {
        * @default 1
        */
       version: number
+      /**
+       * Access
+       * @description Quyền của người đang đăng nhập: owner là chủ cuộc họp; viewer là người được chia sẻ, chỉ xem, nghe và xuất bản hiện tại
+       * @default owner
+       * @enum {string}
+       */
+      access: 'owner' | 'viewer'
+      /**
+       * Owner Name
+       * @description Tên chủ cuộc họp khi access=viewer; null khi access=owner
+       */
+      owner_name?: string | null
     }
     /**
      * MeetingPatch
@@ -1336,6 +1791,102 @@ export interface components {
        * @description Phiên bản hiện tại của cuộc họp ở client
        */
       version: number
+    }
+    /**
+     * MessageCreate
+     * @description Gửi tin chữ hoặc thẻ cuộc họp. Gửi đúng một trong hai trường body, meeting_id.
+     */
+    MessageCreate: {
+      /**
+       * Client Message Id
+       * Format: uuid
+       * @description UUID do client sinh; gửi lại cùng giá trị thì không tạo tin thứ hai
+       */
+      client_message_id: string
+      /**
+       * Body
+       * @description Nội dung tin chữ (1-2000 ký tự)
+       */
+      body?: string | null
+      /**
+       * Meeting Id
+       * @description UUID của cuộc họp cần gửi; chỉ chủ cuộc họp gửi được và gửi là chia sẻ
+       */
+      meeting_id?: string | null
+    }
+    /**
+     * MessageListOut
+     * @description Một trang tin nhắn.
+     */
+    MessageListOut: {
+      /**
+       * Items
+       * @description Tin theo seq tăng dần; ít hơn limit nghĩa là đã hết theo chiều đang đọc
+       */
+      items: components['schemas']['MessageOut'][]
+    }
+    /**
+     * MessageOut
+     * @description Một tin nhắn.
+     */
+    MessageOut: {
+      /**
+       * Id
+       * @description UUID của tin
+       */
+      id: string
+      /**
+       * Seq
+       * @description Số thứ tự tăng dần trong hội thoại, có thể ngắt quãng
+       */
+      seq: number
+      /**
+       * Kind
+       * @description text: tin chữ; meeting: thẻ cuộc họp
+       * @enum {string}
+       */
+      kind: 'text' | 'meeting'
+      /** @description Người gửi */
+      sender: components['schemas']['MessageSenderOut']
+      /**
+       * Body
+       * @description Nội dung chữ thuần; null khi kind=meeting
+       */
+      body: string | null
+      /** @description Thẻ cuộc họp; null khi kind=text */
+      meeting: components['schemas']['MeetingCardOut'] | null
+      /**
+       * Created At
+       * @description Thời điểm gửi ISO 8601 UTC
+       */
+      created_at: string
+    }
+    /**
+     * MessageSenderOut
+     * @description Người gửi tin.
+     */
+    MessageSenderOut: {
+      /**
+       * Id
+       * @description UUID của người gửi
+       */
+      id: string
+      /**
+       * Display Name
+       * @description Tên hiển thị của người gửi
+       */
+      display_name: string
+    }
+    /**
+     * ReadUpdate
+     * @description Đánh dấu đã đọc tới một tin.
+     */
+    ReadUpdate: {
+      /**
+       * Seq
+       * @description seq của tin cuối đã thấy; giá trị cũ hơn bị bỏ qua
+       */
+      seq: number
     }
     /**
      * RegisterRequest
@@ -1378,6 +1929,75 @@ export interface components {
        * @description Phiên bản hiện tại của segment ở client
        */
       version: number
+    }
+    /**
+     * ShareCreate
+     * @description Chia sẻ cho một nhóm hoặc một người. Gửi đúng một trong hai trường.
+     */
+    ShareCreate: {
+      /**
+       * Group Id
+       * @description UUID của nhóm mà chủ cuộc họp đang tham gia
+       */
+      group_id?: string | null
+      /**
+       * Email
+       * @description Email đã đăng ký của người nhận
+       */
+      email?: string | null
+    }
+    /**
+     * ShareGroupOut
+     * @description Nhóm được chia sẻ.
+     */
+    ShareGroupOut: {
+      /**
+       * Id
+       * @description UUID của nhóm
+       */
+      id: string
+      /**
+       * Name
+       * @description Tên nhóm
+       */
+      name: string
+    }
+    /**
+     * ShareListOut
+     * @description Các lượt chia sẻ đang có của cuộc họp.
+     */
+    ShareListOut: {
+      /**
+       * Items
+       * @description Danh sách lượt chia sẻ, mới nhất trước
+       */
+      items: components['schemas']['ShareOut'][]
+    }
+    /**
+     * ShareOut
+     * @description Một lượt chia sẻ của cuộc họp.
+     */
+    ShareOut: {
+      /**
+       * Id
+       * @description UUID của lượt chia sẻ
+       */
+      id: string
+      /**
+       * Kind
+       * @description group: chia sẻ cho nhóm; user: cho một người
+       * @enum {string}
+       */
+      kind: 'group' | 'user'
+      /** @description Nhóm nhận; null khi kind=user */
+      group: components['schemas']['ShareGroupOut'] | null
+      /** @description Người nhận; null khi kind=group */
+      user: components['schemas']['UserOut'] | null
+      /**
+       * Created At
+       * @description Thời điểm chia sẻ ISO 8601 UTC
+       */
+      created_at: string
     }
     /**
      * SpeakerOut
@@ -1971,6 +2591,8 @@ export interface operations {
           ('queued' | 'processing' | 'ready' | 'partial' | 'failed') | null
         /** @description Tìm kiếm theo tiêu đề cuộc họp */
         q?: string | null
+        /** @description owned: cuộc họp của tôi; shared: cuộc họp người khác chia sẻ cho tôi */
+        scope?: 'owned' | 'shared'
       }
       header?: never
       path?: never
@@ -2899,6 +3521,196 @@ export interface operations {
       }
     }
   }
+  list_shares_api_v1_meetings__meeting_id__shares_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của cuộc họp */
+        meeting_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ShareListOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: người được chia sẻ không làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description MEETING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_share_api_v1_meetings__meeting_id__shares_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của cuộc họp */
+        meeting_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ShareCreate']
+      }
+    }
+    responses: {
+      /** @description Đã chia sẻ từ trước, trả lượt chia sẻ cũ */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ShareOut']
+        }
+      }
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ShareOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: người được chia sẻ không làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description MEETING_NOT_FOUND, GROUP_NOT_FOUND hoặc USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description VALIDATION_ERROR, hoặc CANNOT_TARGET_SELF khi email là của chính mình */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  revoke_share_api_v1_meetings__meeting_id__shares__share_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của cuộc họp */
+        meeting_id: string
+        /** @description UUID của lượt chia sẻ */
+        share_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: người được chia sẻ không làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description MEETING_NOT_FOUND hoặc SHARE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
   get_job_api_v1_jobs__job_id__get: {
     parameters: {
       query?: never
@@ -2921,6 +3733,659 @@ export interface operations {
         }
       }
       /** @description Không tìm thấy job */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_groups_api_v1_groups_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GroupListOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  create_group_api_v1_groups_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GroupWrite']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GroupOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_group_api_v1_groups__group_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của nhóm */
+        group_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GroupDetailOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  delete_group_api_v1_groups__group_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của nhóm */
+        group_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: chỉ chủ nhóm làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  rename_group_api_v1_groups__group_id__patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của nhóm */
+        group_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GroupWrite']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GroupOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: chỉ chủ nhóm làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  add_group_member_api_v1_groups__group_id__members_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của nhóm */
+        group_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GroupMemberAdd']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['GroupMemberOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: chỉ chủ nhóm làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description GROUP_NOT_FOUND, hoặc USER_NOT_FOUND khi email chưa có tài khoản */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description ALREADY_GROUP_MEMBER hoặc GROUP_FULL */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  remove_group_member_api_v1_groups__group_id__members__user_id__delete: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của nhóm */
+        group_id: string
+        /** @description UUID của thành viên; là chính mình để rời nhóm */
+        user_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: chỉ chủ nhóm làm được */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description GROUP_NOT_FOUND, hoặc USER_NOT_FOUND khi người đó không ở trong nhóm */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  list_conversations_api_v1_conversations_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConversationListOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  open_conversation_api_v1_conversations_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationCreate']
+      }
+    }
+    responses: {
+      /** @description Hội thoại đã có từ trước */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConversationOut']
+        }
+      }
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ConversationOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description VALIDATION_ERROR, hoặc CANNOT_TARGET_SELF khi email là của chính mình */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  list_messages_api_v1_conversations__conversation_id__messages_get: {
+    parameters: {
+      query?: {
+        /** @description Lấy các tin có seq lớn hơn */
+        after?: number | null
+        /** @description Lấy các tin có seq nhỏ hơn */
+        before?: number | null
+        /** @description Số tin tối đa */
+        limit?: number
+      }
+      header?: never
+      path: {
+        /** @description UUID của hội thoại */
+        conversation_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MessageListOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description CONVERSATION_NOT_FOUND: không có hội thoại này hoặc không tham gia */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  send_message_api_v1_conversations__conversation_id__messages_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của hội thoại */
+        conversation_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MessageCreate']
+      }
+    }
+    responses: {
+      /** @description Tin đã gửi trước đó cùng client_message_id */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MessageOut']
+        }
+      }
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MessageOut']
+        }
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description FORBIDDEN: chỉ chủ cuộc họp gửi được thẻ cuộc họp */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description CONVERSATION_NOT_FOUND hoặc MEETING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+      /** @description RATE_LIMITED: gửi quá nhanh, chờ theo Retry-After */
+      429: {
+        headers: {
+          /** @description Số giây phải chờ */
+          'Retry-After'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  mark_read_api_v1_conversations__conversation_id__read_put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description UUID của hội thoại */
+        conversation_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadUpdate']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Chưa đăng nhập */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description CONVERSATION_NOT_FOUND: không có hội thoại này hoặc không tham gia */
       404: {
         headers: {
           [name: string]: unknown

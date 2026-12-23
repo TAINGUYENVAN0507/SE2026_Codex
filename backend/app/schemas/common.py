@@ -2,7 +2,17 @@
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+
+def _reject_nul(value: str) -> str:
+    """PostgreSQL không lưu được ký tự NUL; để lọt xuống DB sẽ thành lỗi 500."""
+    if "\x00" in value:
+        raise ValueError("Nội dung chứa ký tự không hợp lệ.")
+    return value
+
+
+NoNul = AfterValidator(_reject_nul)
 
 
 class ErrorDetail(BaseModel):

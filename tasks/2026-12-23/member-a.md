@@ -4,7 +4,12 @@
 - **Số việc:** 11. Mỗi việc ít nhất một commit; việc có nhiều message gợi ý thì tách đúng theo các message đó.
 - **Thiết kế:** [`docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md`](../../docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md). Đọc hết trước khi làm. Khi file này khác thiết kế thì theo thiết kế.
 - **Điều kiện bắt đầu:** xong Bước 0, và PR hợp đồng API của C (việc 1 của C) đã vào `main`. Không phải chờ code của B: việc 1–5 và 7–10 chạy trên API giả lập.
-- **Mở PR:** một PR cho Đợt 1 (việc 1–6), một PR cho Đợt 2 (việc 7–11). PR Đợt 1 merge sau PR Đợt 1 của B, vì việc 6 cần API thật.
+- **Hạn (nộp dự án 26/12, tổng duyệt 25/12):**
+  - 23/12, 21:00: PR #123 vào `main` (Bước 0).
+  - 24/12, 15:00: PR Đợt 1 (việc 1–6).
+  - 24/12, 21:00: PR Đợt 2 (việc 7–11).
+  - Trễ mốc nào thì báo C ngay, không đợi tới hạn.
+- **Mở PR:** một PR cho Đợt 1, một PR cho Đợt 2. PR Đợt 1 merge sau PR Đợt 1 của B, vì việc 6 cần API thật.
 
 ## Bước 0: đưa PR #123 vào `main`
 
@@ -87,7 +92,7 @@ git checkout vantuong && git fetch origin && git merge origin/main
 
 ## Đợt 2: chat
 
-Bắt đầu khi PR Đợt 1 của A và B đã vào `main`.
+Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên API giả lập nên không phải chờ B.
 
 ### 7. [ ] Danh sách hội thoại (FE-22)
 - **Việc:** route `/messages`, mục "Tin nhắn" trên thanh đầu trang. Mỗi dòng có tên người hoặc nhóm, tin cuối, giờ, số chưa đọc. Nút "Tin nhắn mới" nhập email để mở hội thoại; trang Nhóm có nút mở hội thoại của nhóm.
@@ -130,6 +135,6 @@ Bắt đầu khi PR Đợt 1 của A và B đã vào `main`.
 
 ## Việc chung (không tính commit)
 
-- Đọc PR hợp đồng của C và comment xác nhận, hoặc nêu field còn thiếu, trước khi C merge.
+- Đọc PR hợp đồng của C, thấy thiếu field nào thì comment ngay trên PR đó, kể cả khi đã merge.
 - Thấy API thật khác hợp đồng thì báo B trên PR, không sửa riêng ở giao diện.
 - Tick `[x]` và ghi hash commit vào file này, trên nhánh `vantuong`.

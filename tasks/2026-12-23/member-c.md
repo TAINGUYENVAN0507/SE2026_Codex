@@ -15,6 +15,22 @@
 | 4 | C | Merge PR Đợt 1 của B, rồi của A | Đợt 2 |
 | 5 | A, B, C | Đợt 2 song song, merge theo thứ tự như Đợt 1 | |
 
+## Mốc thời gian
+
+Nộp dự án ngày 26/12, tổng duyệt ngày 25/12, nên mọi việc phải xong trong ngày 24/12.
+
+| Mốc | Ai | Phải có |
+|---|---|---|
+| 23/12, 21:00 | C, A | Hợp đồng API và PR #123 trên `main` |
+| 24/12, 12:00 | B | PR Đợt 1 |
+| 24/12, 15:00 | A | PR Đợt 1 |
+| 24/12, 18:00 | B | PR Đợt 2 |
+| 24/12, 21:00 | A | PR Đợt 2 |
+| 24/12, 23:00 | C | Merge xong, dữ liệu demo chạy được |
+| 25/12 | Cả nhóm | Tổng duyệt, chỉ sửa lỗi |
+
+PR chat nào chưa xanh lúc 24/12, 23:00 thì không merge. Bản tổng duyệt khi đó có nhóm và chia sẻ, chưa có chat.
+
 ## Bước 0
 
 ```bash
@@ -23,14 +39,15 @@ git checkout tainguyen && git fetch origin && git merge origin/main
 
 ## Đợt 1: nhóm và chia sẻ
 
-### 1. [ ] Hợp đồng API và ADR (SH-06)
+### 1. [x] Hợp đồng API và ADR (SH-06)
+- **Commit:** `97ef419`, `b52664f`.
 - **Việc:** viết hợp đồng cho cả hai đợt trong một PR:
   - Schema Pydantic trong `backend/app/schemas/`, router trả 501 cho mọi API mới.
   - Sinh lại `contracts/openapi.json` (`make openapi`) và `frontend/src/api/schema.d.ts` (`npm run gen:api`).
   - Dữ liệu mẫu trong `contracts/fixtures/api/`: nhóm, chi tiết nhóm, lượt chia sẻ, cuộc họp với `access=viewer`, danh sách hội thoại, tin chữ, thẻ cuộc họp còn và không còn được chia sẻ.
   - Mã lỗi mới trong `contracts/error_codes.md` và câu tiếng Việt trong `frontend/src/api/errors.ts`. Thiếu một bên thì `errorCoverage.test.ts` đỏ.
   - `docs/adr/0006-sharing-and-chat.md`: vì sao người xem nhận 403 còn người lạ nhận 404, vì sao hỏi theo chu kỳ thay cho WebSocket, vì sao có `seq`.
-- **Xong khi:** client cũ không đổi hành vi (field và tham số mới đều có mặc định); CI kiểm lệch hợp đồng xanh; **A và B đã comment xác nhận trên PR.**
+- **Xong khi:** client cũ không đổi hành vi (field và tham số mới đều có mặc định); CI kiểm lệch hợp đồng xanh; A và B được tag trong PR. Vì hạn gấp, C merge khi CI xanh; A hoặc B thấy thiếu thì báo, C bổ sung bằng một PR nhỏ.
 - **Message:**
   - `feat(contracts): define the group, sharing and chat API (SH-06)`
   - `docs(adr): record how sharing and chat work (SH-06)`
