@@ -57,6 +57,7 @@ def mock_smoke_env():
         mock_export_res = MagicMock()
         mock_export_res.status_code = 200
         mock_export_res.text = "export content"
+        mock_export_res.content = b"%PDF-1.4"
 
         # Mock delete responses
         mock_del_res = MagicMock()

@@ -18,8 +18,8 @@ from app.api.deps import CurrentUser
 from app.core.errors import APIError
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
+from app.services.export import FORMATS, to_json, to_markdown, to_pdf, to_txt
 from app.services.export import filename as export_filename
-from app.services.export import to_json, to_markdown, to_txt
 from app.services.meeting_export import build_meeting_export
 
 router = APIRouter()
@@ -35,6 +35,7 @@ router = APIRouter()
                 "text/plain": {"schema": {"type": "string"}},
                 "text/markdown": {"schema": {"type": "string"}},
                 "application/json": {"schema": {"type": "string"}},
+                "application/pdf": {"schema": {"type": "string", "format": "binary"}},
             },
         },
         404: {"model": ErrorResponse, "description": "Không tìm thấy cuộc họp"},
@@ -51,7 +52,7 @@ router = APIRouter()
 )
 def export_meeting(
     meeting_id: str = FastApiPath(..., description="UUID của cuộc họp"),
-    format: Annotated[str, Query(description="Định dạng xuất: txt, json, md")] = "txt",
+    format: Annotated[str, Query(description="Định dạng xuất: txt, json, md, pdf")] = "txt",
     variant: Annotated[
         str, Query(description="Biến thể nội dung: current hoặc ai_original")
     ] = "current",
@@ -60,7 +61,7 @@ def export_meeting(
 ) -> Response:
     """Xuất biên bản cuộc họp dưới định dạng mong muốn."""
     fmt = format.lower()
-    if fmt not in ("txt", "json", "md"):
+    if fmt not in FORMATS:
         raise APIError(
             code="FORMAT_NOT_SUPPORTED",
             message=f"Định dạng xuất '{format}' không được hỗ trợ.",
@@ -81,12 +82,15 @@ def export_meeting(
         "txt": "text/plain; charset=utf-8",
         "md": "text/markdown; charset=utf-8",
         "json": "application/json; charset=utf-8",
+        "pdf": "application/pdf",
     }
 
     if fmt == "txt":
         content_bytes = to_txt(meeting_export, variant=var)
     elif fmt == "md":
         content_bytes = to_markdown(meeting_export, variant=var)
+    elif fmt == "pdf":
+        content_bytes = to_pdf(meeting_export, variant=var)
     else:
         content_bytes = to_json(meeting_export, variant=var)
 

@@ -1,19 +1,21 @@
 """Kiểm thử API xuất biên bản cuộc họp GET /api/v1/meetings/{id}/export (BE-05, FE-15).
 
 Bao gồm:
-- 3 định dạng (txt, json, md) × 2 biến thể (current, ai_original).
+- 4 định dạng (txt, json, md, pdf) × 2 biến thể (current, ai_original).
 - RT-13: Gọi 3 lần cùng tham số ra cùng byte và không ghi gì vào DB.
 - PRIV-12: Người dùng khác truy cập cuộc họp không thuộc sở hữu trả về 404.
 - Transcript chưa sẵn sàng (queued/processing/failed) trả về 409 TRANSCRIPT_NOT_READY.
-- Định dạng không hỗ trợ (docx, pdf) trả về 422 FORMAT_NOT_SUPPORTED.
+- Định dạng không hỗ trợ (docx, xlsx) trả về 422 FORMAT_NOT_SUPPORTED.
 - Chưa xác thực trả về 401.
 """
 
+import io
 import json
 from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -297,10 +299,51 @@ def test_export_meeting_all_formats_and_variants(
             assert "Nhiệm vụ gốc từ AI" in content_str
 
 
+@pytest.mark.parametrize(
+    ("variant", "present", "absent"),
+    [
+        ("current", "Nhiệm vụ đã được cập nhật mô tả", "Nhiệm vụ gốc từ AI"),
+        ("ai_original", "Nhiệm vụ gốc từ AI", "Nhiệm vụ đã được cập nhật mô tả"),
+    ],
+)
+def test_export_pdf_returns_a_readable_file(
+    auth_client: TestClient,
+    ready_meeting: Meeting,
+    variant: str,
+    present: str,
+    absent: str,
+) -> None:
+    """PDF tải về mở được và chứa đúng biến thể."""
+    response = auth_client.get(
+        f"/api/v1/meetings/{ready_meeting.id}/export?format=pdf&variant={variant}"
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].endswith("hop-tong-ket-quy-3-2026-10-15.pdf")
+    pages = PdfReader(io.BytesIO(response.content)).pages
+    content = " ".join(" ".join(page.extract_text().split()) for page in pages)
+    assert present in content
+    assert absent not in content
+
+
+def test_config_lists_every_format_the_export_accepts(
+    auth_client: TestClient,
+    ready_meeting: Meeting,
+) -> None:
+    """`GET /config` và endpoint export cùng một danh sách định dạng."""
+    formats = auth_client.get("/api/v1/config").json()["export_formats"]
+    assert formats == ["txt", "json", "md", "pdf"]
+    for fmt in formats:
+        response = auth_client.get(f"/api/v1/meetings/{ready_meeting.id}/export?format={fmt}")
+        assert response.status_code == 200
+
+
+@pytest.mark.parametrize("fmt", ["json", "pdf"])
 def test_rt13_export_deterministic_and_no_db_write(
     auth_client: TestClient,
     test_db: Session,
     ready_meeting: Meeting,
+    fmt: str,
 ) -> None:
     """RT-13: Gọi export 3 lần cùng tham số ra cùng byte chính xác và không ghi gì vào DB."""
     # Đếm số lượng bản ghi ban đầu của các bảng
@@ -314,13 +357,13 @@ def test_rt13_export_deterministic_and_no_db_write(
     }
 
     resp1 = auth_client.get(
-        f"/api/v1/meetings/{ready_meeting.id}/export?format=json&variant=current"
+        f"/api/v1/meetings/{ready_meeting.id}/export?format={fmt}&variant=current"
     )
     resp2 = auth_client.get(
-        f"/api/v1/meetings/{ready_meeting.id}/export?format=json&variant=current"
+        f"/api/v1/meetings/{ready_meeting.id}/export?format={fmt}&variant=current"
     )
     resp3 = auth_client.get(
-        f"/api/v1/meetings/{ready_meeting.id}/export?format=json&variant=current"
+        f"/api/v1/meetings/{ready_meeting.id}/export?format={fmt}&variant=current"
     )
 
     assert resp1.status_code == 200
@@ -378,8 +421,8 @@ def test_export_unsupported_format_returns_422(
     auth_client: TestClient,
     ready_meeting: Meeting,
 ) -> None:
-    """Định dạng không hỗ trợ (docx, pdf) trả về 422 FORMAT_NOT_SUPPORTED."""
-    for bad_fmt in ["docx", "pdf", "xlsx", "unknown"]:
+    """Định dạng không hỗ trợ (docx, xlsx) trả về 422 FORMAT_NOT_SUPPORTED."""
+    for bad_fmt in ["docx", "xlsx", "unknown"]:
         response = auth_client.get(f"/api/v1/meetings/{ready_meeting.id}/export?format={bad_fmt}")
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "FORMAT_NOT_SUPPORTED"

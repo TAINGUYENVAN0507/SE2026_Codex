@@ -1053,7 +1053,7 @@ def test_export_meeting_unsupported_format() -> None:
     """Kiểm tra GET /api/v1/meetings/{id}/export định dạng không hỗ trợ trả về 422."""
     app = create_app()
     with TestClient(app) as client:
-        response = client.get("/api/v1/meetings/meeting-1/export?format=pdf")
+        response = client.get("/api/v1/meetings/meeting-1/export?format=docx")
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "FORMAT_NOT_SUPPORTED"
 

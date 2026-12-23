@@ -13,7 +13,8 @@
   "export_formats": [
     "txt",
     "json",
-    "md"
+    "md",
+    "pdf"
   ],
   "llm_enabled": true,
   "registration_enabled": true
