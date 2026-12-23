@@ -28,7 +28,7 @@
 ## Log và thông báo lỗi
 
 - Chỉ log ID, kích thước, thời lượng, mã lỗi và thời gian xử lý.
-- **Cấm log:** transcript, nội dung audio, prompt và response của LLM, header `Authorization`, cookie, mật khẩu.
+- **Cấm log:** transcript, nội dung audio, tin nhắn, tên nhóm, email, prompt và response của LLM, header `Authorization`, cookie, mật khẩu.
 - Thông điệp lỗi và stack trace trả về client không chứa transcript, key hay đường dẫn tuyệt đối.
 - Exception không lường trước: chỉ ghi loại lỗi và vị trí, không ghi message, vì message có thể chứa dữ liệu người dùng. Xem cách làm ở `pipeline/meeting_pipeline/cli.py`.
 - Mỗi quy tắc trên có test canary (PRIV-10, PRIV-11).
@@ -50,7 +50,11 @@ Yêu cầu "no secret recording", kiểm chứng bằng PRIV-01…09:
 
 ## Quyền truy cập và xóa dữ liệu
 
-- Mọi truy vấn lọc theo `owner_id`. Tài nguyên của user khác trả 404, không trả 403, để không lộ việc tài nguyên đó tồn tại.
+- Mọi truy vấn cuộc họp đi qua `backend/app/services/meetings/access.py`. Không so `owner_id` ở nơi khác, trừ tải lên, xóa tài khoản và dọn file hết hạn.
+- Người không có quyền nhận 404, không nhận 403, để không lộ việc tài nguyên đó tồn tại. Người được chia sẻ đã biết cuộc họp tồn tại, nên nhận 403 khi làm việc chỉ chủ cuộc họp được làm.
+- Người được chia sẻ chỉ nhận bản hiện tại. API không trả cho họ bản AI gốc và lịch sử sửa, vì chủ có thể đã sửa để bỏ bớt nội dung.
+- Thêm API cuộc họp mới: khai quyền của từng vai trong bảng của test PRIV-18.
+- Nhóm và hội thoại: người không tham gia nhận 404. Email chỉ gửi trong body, không đặt trên URL.
 - File lưu ngoài web root, đặt tên bằng UUID, chỉ phục vụ qua endpoint có auth. Kiểm tra file bằng ffprobe, không tin MIME do client gửi.
 - Xóa meeting là xóa ngay audio, artifact và các row liên quan. Log của thao tác xóa chỉ ghi ID.
 - Audio tự xóa sau `AUDIO_RETENTION_DAYS` (mặc định 14 ngày theo RE-018; `OPERATIONAL_RETENTION_DAYS` mặc định 28 theo AD-018).

@@ -473,8 +473,8 @@ export function NewMeetingPage() {
                 disabled={recording || requesting || uploading || !uploadConfig}
               />
               <span>
-                Tôi xác nhận đã có sự đồng ý cần thiết của người tham gia trước
-                khi tải bản ghi.
+                Tôi xác nhận đã có sự đồng ý cần thiết của người tham gia để tải
+                bản ghi lên, kể cả khi chia sẻ cuộc họp cho người khác.
               </span>
             </label>
             <p className="privacy-description">
