@@ -1,4 +1,4 @@
-"""Kiểm thử API hội thoại và gửi/đọc tin nhắn theo thứ tự, chống gửi trùng (BE-21)."""
+"""Kiểm thử API hội thoại, tin nhắn, thẻ cuộc họp và ngân sách truy vấn (BE-21)."""
 
 import uuid
 from collections.abc import Generator
@@ -6,15 +6,19 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.models.conversation import Conversation, Message
+from app.db.models.meeting import Meeting
+from app.db.models.meeting_share import MeetingShare
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services import conversations_service
 from app.services.storage import LocalStorage, get_storage
 
 
@@ -65,6 +69,20 @@ def _user(db: Session, name: str, email: str | None = None) -> User:
     db.add(u)
     db.commit()
     return u
+
+
+def _meeting(db: Session, owner: User, title: str = "Họp dự án") -> Meeting:
+    m = Meeting(
+        id=str(uuid.uuid4()),
+        owner_id=owner.id,
+        title=title,
+        source="upload",
+        status="ready",
+        meeting_date="2026-12-23",
+    )
+    db.add(m)
+    db.commit()
+    return m
 
 
 def _auth(client: TestClient, user: User) -> None:
@@ -159,3 +177,106 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
         c for c in client.get("/api/v1/conversations").json()["items"] if c["id"] == group_conv_id
     )
     assert hoa_group_conv["unread_count"] == 0
+
+
+def test_meeting_card_rolls_back_atomically_when_share_step_fails(
+    client: TestClient, test_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nếu bước tạo lượt chia sẻ lỗi khi gửi thẻ cuộc họp thì không có tin nào được lưu."""
+    lan = _user(test_db, "Lan")
+    minh = _user(test_db, "Minh")
+    meeting = _meeting(test_db, lan, "Họp bí mật")
+
+    _auth(client, lan)
+    conv_id = client.post("/api/v1/conversations", json={"email": minh.email}).json()["id"]
+
+    def fail_share(*args, **kwargs):
+        raise RuntimeError("Mô phỏng lỗi tạo lượt chia sẻ")
+
+    monkeypatch.setattr(conversations_service, "ensure_share_in_tx", fail_share)
+    client._transport.raise_server_exceptions = False
+    res = client.post(
+        f"/api/v1/conversations/{conv_id}/messages",
+        json={"client_message_id": str(uuid.uuid4()), "meeting_id": meeting.id},
+    )
+    assert res.status_code == 500
+
+    assert client.get(f"/api/v1/conversations/{conv_id}/messages").json()["items"] == []
+    conv = test_db.get(Conversation, conv_id)
+    assert conv is not None and conv.last_seq == 0
+
+
+def test_get_messages_query_count_is_constant_from_1_to_50_meeting_cards(
+    client: TestClient, test_db: Session
+) -> None:
+    """GET /messages có số truy vấn không đổi khi tăng từ 1 lên 50 tin có thẻ cuộc họp."""
+    lan = _user(test_db, "Lan")
+    minh = _user(test_db, "Minh")
+    _auth(client, lan)
+    conv_id = client.post("/api/v1/conversations", json={"email": minh.email}).json()["id"]
+
+    def seed_card(seq: int) -> None:
+        m = Meeting(
+            id=str(uuid.uuid4()),
+            owner_id=lan.id,
+            title=f"Cuộc họp thẻ {seq}",
+            source="upload",
+            status="ready",
+            meeting_date="2026-12-23",
+        )
+        test_db.add(m)
+        test_db.flush()
+        test_db.add(MeetingShare(meeting_id=m.id, user_id=minh.id))
+        test_db.add(
+            Message(
+                id=str(uuid.uuid4()),
+                conversation_id=conv_id,
+                seq=seq,
+                sender_id=lan.id,
+                kind="meeting",
+                body=None,
+                meeting_id=m.id,
+                client_message_id=str(uuid.uuid4()),
+            )
+        )
+
+    seed_card(1)
+    conv = test_db.get(Conversation, conv_id)
+    assert conv is not None
+    conv.last_seq = 1
+    test_db.commit()
+
+    _auth(client, minh)
+    queries: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        queries.append(statement)
+
+    engine = test_db.bind
+    assert engine is not None
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        queries.clear()
+        res_1 = client.get(f"/api/v1/conversations/{conv_id}/messages?limit=50")
+        assert res_1.status_code == 200
+        assert len(res_1.json()["items"]) == 1
+        assert res_1.json()["items"][0]["meeting"]["available"] is True
+        count_1 = len(queries)
+
+        for seq in range(2, 51):
+            seed_card(seq)
+        conv.last_seq = 50
+        test_db.commit()
+
+        queries.clear()
+        res_50 = client.get(f"/api/v1/conversations/{conv_id}/messages?limit=50")
+        assert res_50.status_code == 200
+        assert len(res_50.json()["items"]) == 50
+        assert all(item["meeting"]["available"] is True for item in res_50.json()["items"])
+        count_50 = len(queries)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    assert count_50 == count_1 <= 4, (
+        f"Phát hiện N+1 trên GET /messages: 1 thẻ={count_1}, 50 thẻ={count_50}"
+    )

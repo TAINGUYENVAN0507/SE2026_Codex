@@ -45,6 +45,115 @@ def _to_share_out(
     )
 
 
+def ensure_share_in_tx(
+    db: Session,
+    *,
+    meeting_id: str,
+    group_id: str | None = None,
+    user_id: str | None = None,
+) -> tuple[MeetingShare, bool]:
+    """Đảm bảo lượt chia sẻ tồn tại trong giao dịch hiện tại (không commit).
+
+    Dùng lại cho cả API chia sẻ trực tiếp lẫn bước gửi thẻ cuộc họp trong chat để
+    lượt chia sẻ và tin nhắn commit/rollback nguyên tử cùng nhau.
+    """
+    assert (group_id is None) != (user_id is None)
+
+    if group_id is not None:
+        if db.get_bind().dialect.name == "postgresql":
+            inserted_id = db.scalar(
+                pg_insert(MeetingShare)
+                .values(
+                    id=str(uuid.uuid4()), meeting_id=meeting_id, group_id=group_id, user_id=None
+                )
+                .on_conflict_do_nothing(constraint="uq_meeting_shares_meeting_group")
+                .returning(MeetingShare.id)
+            )
+            if inserted_id is None:
+                existing = db.execute(
+                    select(MeetingShare).where(
+                        MeetingShare.meeting_id == meeting_id,
+                        MeetingShare.group_id == group_id,
+                    )
+                ).scalar_one()
+                return existing, False
+            created_row = db.get(MeetingShare, inserted_id)
+            assert created_row is not None
+            return created_row, True
+
+        existing = db.execute(
+            select(MeetingShare).where(
+                MeetingShare.meeting_id == meeting_id,
+                MeetingShare.group_id == group_id,
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return existing, False
+
+        share = MeetingShare(meeting_id=meeting_id, group_id=group_id, user_id=None)
+        try:
+            with db.begin_nested():
+                db.add(share)
+                db.flush()
+        except IntegrityError:
+            existing = db.execute(
+                select(MeetingShare).where(
+                    MeetingShare.meeting_id == meeting_id,
+                    MeetingShare.group_id == group_id,
+                )
+            ).scalar_one_or_none()
+            if existing is None:
+                raise
+            return existing, False
+        return share, True
+
+    assert user_id is not None
+    if db.get_bind().dialect.name == "postgresql":
+        inserted_id = db.scalar(
+            pg_insert(MeetingShare)
+            .values(id=str(uuid.uuid4()), meeting_id=meeting_id, group_id=None, user_id=user_id)
+            .on_conflict_do_nothing(constraint="uq_meeting_shares_meeting_user")
+            .returning(MeetingShare.id)
+        )
+        if inserted_id is None:
+            existing = db.execute(
+                select(MeetingShare).where(
+                    MeetingShare.meeting_id == meeting_id,
+                    MeetingShare.user_id == user_id,
+                )
+            ).scalar_one()
+            return existing, False
+        created_row = db.get(MeetingShare, inserted_id)
+        assert created_row is not None
+        return created_row, True
+
+    existing = db.execute(
+        select(MeetingShare).where(
+            MeetingShare.meeting_id == meeting_id,
+            MeetingShare.user_id == user_id,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing, False
+
+    share = MeetingShare(meeting_id=meeting_id, group_id=None, user_id=user_id)
+    try:
+        with db.begin_nested():
+            db.add(share)
+            db.flush()
+    except IntegrityError:
+        existing = db.execute(
+            select(MeetingShare).where(
+                MeetingShare.meeting_id == meeting_id,
+                MeetingShare.user_id == user_id,
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            raise
+        return existing, False
+    return share, True
+
+
 def list_meeting_shares(db: Session, meeting_id: str, current_user_id: str) -> ShareListOut:
     """Liệt kê tất cả lượt chia sẻ của cuộc họp, mới nhất trước (chỉ chủ cuộc họp)."""
     meeting, _ = require_meeting(db, meeting_id, current_user_id, need="write")

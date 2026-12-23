@@ -1,4 +1,4 @@
-"""Dịch vụ nghiệp vụ cho hội thoại và gửi/đọc tin nhắn theo thứ tự, chống gửi trùng (BE-21)."""
+"""Dịch vụ nghiệp vụ cho hội thoại, tin nhắn và thẻ cuộc họp kèm chia sẻ nguyên tử (BE-21)."""
 
 import logging
 import uuid
@@ -13,19 +13,31 @@ from sqlalchemy.orm import Session
 from app.core.errors import APIError
 from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.group import Group, GroupMember
+from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.schemas.auth import UserOut
 from app.schemas.conversation import (
     ConversationListOut,
     ConversationOut,
+    MeetingCardOut,
     MessageListOut,
     MessageOut,
     MessageSenderOut,
 )
+from app.services.meetings.access import readable_by, require_meeting
+from app.services.shares_service import ensure_share_in_tx
 
 logger = logging.getLogger("backend.services.conversations")
 
 CONVERSATION_LIST_LIMIT = 100
+
+_UNAVAILABLE_CARD = MeetingCardOut(
+    available=False,
+    id=None,
+    title=None,
+    meeting_date=None,
+    status=None,
+)
 
 
 def utc_now() -> datetime:
@@ -73,14 +85,45 @@ def _require_conversation(
     return conv
 
 
-def _to_message_out(msg: Message, sender: User) -> MessageOut:
+def _load_readable_meetings(
+    db: Session,
+    meeting_ids: set[str],
+    user_id: str,
+) -> dict[str, Meeting]:
+    """Tải hàng loạt mọi cuộc họp mà người dùng hiện còn quyền đọc trong 1 truy vấn."""
+    if not meeting_ids:
+        return {}
+    rows = db.scalars(
+        select(Meeting).where(Meeting.id.in_(meeting_ids), readable_by(user_id))
+    ).all()
+    return {meeting.id: meeting for meeting in rows}
+
+
+def _to_message_out(
+    msg: Message,
+    sender: User,
+    readable_meetings: dict[str, Meeting],
+) -> MessageOut:
+    card: MeetingCardOut | None = None
+    if msg.kind == "meeting":
+        meeting = readable_meetings.get(msg.meeting_id) if msg.meeting_id else None
+        if meeting is not None:
+            card = MeetingCardOut(
+                available=True,
+                id=meeting.id,
+                title=meeting.title,
+                meeting_date=meeting.meeting_date,
+                status=meeting.status,  # type: ignore[arg-type]
+            )
+        else:
+            card = _UNAVAILABLE_CARD
     return MessageOut(
         id=msg.id,
         seq=msg.seq,
         kind=msg.kind,  # type: ignore[arg-type]
         sender=MessageSenderOut(id=sender.id, display_name=sender.display_name),
         body=msg.body,
-        meeting=None,
+        meeting=card,
         created_at=msg.created_at,
     )
 
@@ -192,12 +235,19 @@ def _build_conversation_out_batch(
             u.id: u for u in db.scalars(select(User).where(User.id.in_(user_ids_to_load))).all()
         }
 
+    meeting_ids = {
+        m.meeting_id for m in last_messages if m.kind == "meeting" and m.meeting_id is not None
+    }
+    readable_meetings = _load_readable_meetings(db, meeting_ids, current_user_id)
+
     items: list[ConversationOut] = []
     for conv in conversations:
         last_msg = last_msg_by_conv.get(conv.id)
         last_msg_out: MessageOut | None = None
         if last_msg is not None and last_msg.sender_id in users_by_id:
-            last_msg_out = _to_message_out(last_msg, users_by_id[last_msg.sender_id])
+            last_msg_out = _to_message_out(
+                last_msg, users_by_id[last_msg.sender_id], readable_meetings
+            )
 
         if conv.group_id is not None:
             grp = groups_by_id.get(conv.group_id)
@@ -401,7 +451,12 @@ def list_conversation_messages(
     else:
         rows = list(reversed(db.execute(stmt.order_by(Message.seq.desc()).limit(limit)).all()))
 
-    items = [_to_message_out(msg, sender) for msg, sender in rows]
+    meeting_ids = {
+        msg.meeting_id for msg, _ in rows if msg.kind == "meeting" and msg.meeting_id is not None
+    }
+    readable_meetings = _load_readable_meetings(db, meeting_ids, current_user_id)
+
+    items = [_to_message_out(msg, sender, readable_meetings) for msg, sender in rows]
     return MessageListOut(items=items)
 
 
@@ -414,7 +469,10 @@ def send_conversation_message(
     body: str | None = None,
     meeting_id: str | None = None,
 ) -> tuple[MessageOut, bool]:
-    """Gửi tin nhắn chữ trong một giao dịch khóa hàng conversations, chống gửi trùng."""
+    """Gửi tin chữ hoặc thẻ cuộc họp trong một giao dịch khóa hàng conversations.
+
+    Trả về (MessageOut, created): created=False (200) nếu client_message_id đã tồn tại.
+    """
     conv = _require_conversation(db, conversation_id, current_user_id, lock=True)
 
     existing = db.execute(
@@ -428,16 +486,27 @@ def send_conversation_message(
     ).one_or_none()
     if existing is not None:
         msg, sender = existing
-        db.commit()
-        return _to_message_out(msg, sender), False
-
-    if meeting_id is not None:
-        db.rollback()
-        raise APIError(
-            code="NOT_IMPLEMENTED",
-            message="Thẻ cuộc họp được bổ sung ở bước tiếp theo.",
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        readable_meetings = _load_readable_meetings(
+            db,
+            {msg.meeting_id} if msg.kind == "meeting" and msg.meeting_id else set(),
+            current_user_id,
         )
+        db.commit()
+        return _to_message_out(msg, sender, readable_meetings), False
+
+    target_meeting: Meeting | None = None
+    if meeting_id is not None:
+        try:
+            target_meeting, _ = require_meeting(db, meeting_id, current_user_id, need="write")
+            if conv.group_id is not None:
+                ensure_share_in_tx(db, meeting_id=target_meeting.id, group_id=conv.group_id)
+            else:
+                other_id = conv.user_b_id if conv.user_a_id == current_user_id else conv.user_a_id
+                assert other_id is not None
+                ensure_share_in_tx(db, meeting_id=target_meeting.id, user_id=other_id)
+        except Exception:
+            db.rollback()
+            raise
 
     now = utc_now()
     next_seq = conv.last_seq + 1
@@ -449,9 +518,9 @@ def send_conversation_message(
         conversation_id=conv.id,
         seq=next_seq,
         sender_id=current_user_id,
-        kind="text",
-        body=body,
-        meeting_id=None,
+        kind="meeting" if target_meeting is not None else "text",
+        body=None if target_meeting is not None else body,
+        meeting_id=target_meeting.id if target_meeting is not None else None,
         client_message_id=client_message_id,
         created_at=now,
     )
@@ -461,6 +530,7 @@ def send_conversation_message(
 
     sender = db.get(User, current_user_id)
     assert sender is not None
+    readable_meetings = {target_meeting.id: target_meeting} if target_meeting is not None else {}
 
     db.commit()
     db.refresh(msg)
@@ -472,7 +542,7 @@ def send_conversation_message(
         msg.kind,
         current_user_id,
     )
-    return _to_message_out(msg, sender), True
+    return _to_message_out(msg, sender, readable_meetings), True
 
 
 def mark_conversation_read(
