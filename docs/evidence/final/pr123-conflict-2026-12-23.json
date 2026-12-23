@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-23",
+  "pull_request": 123,
+  "branch": "vantuong",
+  "first_parent": "abfa054e26e39a0cf8ab25c25fb77fc29990d437",
+  "merged_main": "4d53d179d60a698c9be5ebe6a42551dfa5d56c94",
+  "conflict_file": "frontend/src/features/audio/AudioPlayer.tsx",
+  "checks_exit_codes": {
+    "lint": 0,
+    "format": 0,
+    "gen_api": 0,
+    "api_drift": 0,
+    "typecheck": 0,
+    "build": 0,
+    "coverage": 0
+  },
+  "test_results": {
+    "passed": 491,
+    "failed": 0,
+    "skipped": 0,
+    "files": 94,
+    "new_integration_cases": 5
+  },
+  "coverage": {
+    "lines": {
+      "total": 1729,
+      "covered": 1577,
+      "skipped": 0,
+      "pct": 91.2
+    },
+    "statements": {
+      "total": 1909,
+      "covered": 1701,
+      "skipped": 0,
+      "pct": 89.1
+    },
+    "functions": {
+      "total": 563,
+      "covered": 486,
+      "skipped": 0,
+      "pct": 86.32
+    },
+    "branches": {
+      "total": 1896,
+      "covered": 1646,
+      "skipped": 0,
+      "pct": 86.81
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "regression_before_resolution": {
+    "test_file": "AudioPlayer.test.tsx + PlayerPendingSeek.test.tsx",
+    "passed": 3,
+    "failed": 7,
+    "note": "Bản tự merge đã bỏ marker nhưng chưa kết hợp logic; lỗi assertion tại pending seek và probe đổi nguồn."
+  },
+  "limits": [
+    "Không chạy E2E/backend/pipeline cho lần gỡ conflict này.",
+    "Không đánh giá AI thật hoặc phát WebM trên trình duyệt/micro thật trong bước này."
+  ],
+  "private_logs": "D:\\Project\\CNPM\\SE-local\\pr123-conflict-20261223"
+}

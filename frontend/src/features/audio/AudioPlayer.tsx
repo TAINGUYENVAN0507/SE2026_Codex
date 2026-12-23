@@ -65,18 +65,32 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   const [volume, setVolume] = useState(0.8)
   const [muted, setMuted] = useState(false)
   const [error, setError] = useState('')
+  const probing = useRef(false)
   const commitPosition = (seconds: number) => {
     positionRef.current = seconds
     setPosition(seconds)
     onPosition(seconds)
   }
+  const applyDuration = (seconds: number) => {
+    setDuration(seconds)
+    const requested =
+      pendingSeek.current && pendingSeek.current.source === url
+        ? pendingSeek.current.seconds
+        : 0
+    pendingSeek.current = null
+    const next = Math.max(0, Math.min(seconds, requested))
+    if (audio.current) audio.current.currentTime = next
+    commitPosition(next)
+    setError('')
+  }
   const seek = (seconds: number) => {
     const value = Math.max(0, Math.min(duration, seconds))
     if (audio.current && hasSource) {
-      const waiting = audio.current.readyState < 1
+      const waiting = audio.current.readyState < 1 || probing.current
       pendingSeek.current = waiting ? { source: url, seconds } : null
       try {
-        audio.current.currentTime = value
+        // Để phép dò đọc tới cuối WebM; áp mốc tua sau khi biết thời lượng thật.
+        if (!probing.current) audio.current.currentTime = value
       } catch (cause) {
         // Một số trình duyệt chưa cho tua trước khi metadata sẵn sàng.
         if (!waiting) throw cause
@@ -107,6 +121,7 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
     const element = audio.current
     return () => {
       playbackRequest.current += 1
+      probing.current = false
       element?.pause()
       setPlaying(false)
     }
@@ -352,30 +367,57 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
         preload="metadata"
         muted={muted}
         onLoadedMetadata={(e) => {
-          const measured = e.currentTarget.duration
-          // MediaRecorder WebM may omit a duration header; recording flow measures wall time.
-          const value = Number.isFinite(measured) ? measured : fallbackDuration
-          if (!Number.isFinite(value) || value <= 0) {
-            setError(
-              'Không đọc được thời lượng audio. Hãy thử file MP3 hoặc WAV.',
-            )
+          const element = e.currentTarget
+          element.volume = volume
+          element.playbackRate = speed
+          if (Number.isFinite(element.duration) && element.duration > 0) {
+            probing.current = false
+            applyDuration(element.duration)
             return
           }
-          setDuration(value)
-          const requested =
-            pendingSeek.current && pendingSeek.current.source === url
-              ? pendingSeek.current.seconds
-              : 0
-          pendingSeek.current = null
-          const next = Math.max(0, Math.min(value, requested))
-          e.currentTarget.currentTime = next
-          commitPosition(next)
-          e.currentTarget.volume = volume
-          e.currentTarget.playbackRate = speed
-          setError('')
+          // WebM từ MediaRecorder không ghi thời lượng vào header nên `duration` là Infinity.
+          // Tua tới rất xa để trình duyệt đọc tới cuối file và báo thời lượng thật qua
+          // durationchange; trong lúc chờ dùng thời lượng máy chủ trả về nếu có.
+          if (fallbackDuration > 0) {
+            setDuration(fallbackDuration)
+            setError('')
+          }
+          probing.current = true
+          element.currentTime = Number.MAX_SAFE_INTEGER
+        }}
+        onDurationChange={(e) => {
+          const element = e.currentTarget
+          if (
+            !probing.current ||
+            !Number.isFinite(element.duration) ||
+            element.duration <= 0
+          )
+            return
+          probing.current = false
+          applyDuration(element.duration)
+        }}
+        onSeeked={(e) => {
+          if (!probing.current) return
+          const element = e.currentTarget
+          probing.current = false
+          if (Number.isFinite(element.duration) && element.duration > 0) {
+            applyDuration(element.duration)
+            return
+          }
+          if (fallbackDuration > 0) {
+            applyDuration(fallbackDuration)
+            return
+          }
+          // Tua xong vẫn không ra thời lượng và không có fallback thì báo lỗi.
+          element.currentTime = 0
+          commitPosition(0)
+          setError(
+            'Không đọc được thời lượng audio. Hãy thử file MP3 hoặc WAV.',
+          )
         }}
         onTimeUpdate={(e) => {
-          if (hasSource) commitPosition(e.currentTarget.currentTime)
+          if (hasSource && !probing.current)
+            commitPosition(e.currentTarget.currentTime)
         }}
         onPlay={() => setPlaying(true)}
         onPause={() => {

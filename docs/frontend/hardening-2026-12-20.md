@@ -155,3 +155,8 @@ Chưa đánh giá AI thật/GPU, điện thoại vật lý hoặc screen reader;
 - 17: `1b4218b` — fix(frontend): reject known audio durations above the configured limit (FE-05)
 - 18: `b4e4dd4` — fix(frontend): honor configured export formats and recovery states (FE-15)
 - 19: commit chứa phần múi giờ và kết quả tích hợp cuối; tra bằng `git log 7bfb48e..vantuong --oneline --reverse`.
+
+
+## Cập nhật tích hợp — 23/12/2026
+
+PR #123 được đồng bộ với main `4d53d17`, kết hợp bản sửa duration WebM mới với pending seek/playback của 19 commit FE. Thêm 5 test tích hợp; gate local mới đạt **491 test / 94 file**, coverage dòng **91,20%**, nhánh **86,81%**. Các câu “chưa push/mở PR” phía trên mô tả thời điểm hoàn tất đợt 20/12, không phải trạng thái hiện tại của PR. Chi tiết và giới hạn kiểm tra lần tích hợp này nằm ở [báo cáo đồng bộ PR #123](pr123-sync-2026-12-23.md).

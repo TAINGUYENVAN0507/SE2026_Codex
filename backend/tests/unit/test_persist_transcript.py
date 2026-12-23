@@ -455,3 +455,37 @@ def test_speakers_read_back_in_order_of_first_appearance(
         ("SPEAKER_02", "Người nói 3"),
         ("SPEAKER_01", "Người nói 4"),
     ]
+
+
+def test_fills_missing_duration_from_transcript(
+    test_db: Session,
+    sample_meeting_and_job: tuple[Meeting, Job],
+    valid_transcript_file: Path,
+) -> None:
+    """Bản ghi WebM từ trình duyệt không có thời lượng trong header: lấy số pipeline đo."""
+    meeting, job = sample_meeting_and_job
+    assert meeting.duration_sec is None
+
+    persist_transcript(
+        test_db, meeting_id=meeting.id, job_id=job.id, artifact_path=valid_transcript_file
+    )
+
+    test_db.refresh(meeting)
+    assert meeting.duration_sec == 120.5
+
+
+def test_keeps_duration_probed_at_upload(
+    test_db: Session,
+    sample_meeting_and_job: tuple[Meeting, Job],
+    valid_transcript_file: Path,
+) -> None:
+    meeting, job = sample_meeting_and_job
+    meeting.duration_sec = 119.0
+    test_db.commit()
+
+    persist_transcript(
+        test_db, meeting_id=meeting.id, job_id=job.id, artifact_path=valid_transcript_file
+    )
+
+    test_db.refresh(meeting)
+    assert meeting.duration_sec == 119.0

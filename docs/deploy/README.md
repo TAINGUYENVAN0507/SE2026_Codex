@@ -37,7 +37,7 @@ flowchart LR
 | `e2e.yml`, `web-container-e2e.yml` | PR, push main | Playwright chạy luồng người dùng, cả qua image Nginx |
 | `docker-images.yml`, `worker-image.yml` | PR, push main (đổi Dockerfile, lock) | hadolint, build, smoke test container |
 | `codeql.yml` | PR, push main, thứ Hai hằng tuần | quét lỗ hổng bảo mật (SAST), kết quả ở tab Security |
-| `cd.yml` | push main, tag `v*`, PR đổi file deploy | publish → staging → release (mục 2) |
+| `cd.yml` | push main, tag `v*`, PR đổi file deploy | publish + inference-image → staging → release (mục 2) |
 | Dependabot | hằng tháng, cảnh báo bảo mật thì ngay | PR cập nhật GitHub Actions, Docker, npm, uv |
 
 ## 2. CD: `.github/workflows/cd.yml`
@@ -47,6 +47,10 @@ flowchart LR
    - `…-web` (React build + Nginx)
    - `…-worker-cpu`, `…-worker-cuda` (pipeline AI; model không nằm trong image)
    - Tag: `sha-<7 ký tự commit>` mọi lần, `latest` cho main, `v1.2.3` khi gắn tag.
+   - **inference-image** chạy song song: build image suy luận cho GPU thuê
+     (`…-inference`, Whisper có sẵn), smoke test trên CPU bằng `infra/docker/smoke_inference.sh`
+     rồi mới đẩy, cùng quy tắc tag; đẩy thêm lên Docker Hub nếu repo có `DOCKERHUB_USERNAME` và
+     `DOCKERHUB_TOKEN` ([vast.md](vast.md)). Trên PR đổi file deploy: chỉ build và smoke test.
 2. **staging**: dựng cả hệ thống bằng `docker-compose.prod.yml` từ **đúng image vừa đẩy**, chạy
    `scripts/deploy_smoke.sh` qua Nginx: trang web, `/health`, tạo tài khoản, đăng nhập, tải audio,
    chờ xử lý xong, đọc transcript, xuất biên bản, xóa cuộc họp. Runner không có GPU nên worker
@@ -107,7 +111,9 @@ mất khoảng 10 phút trên GTX 1650 Ti (`evaluation/performance/results/`).
 ### Dùng GPU thuê
 
 Máy demo không có GPU mạnh: thuê một máy GPU chỉ để chạy Whisper và pyannote, còn web, database và dữ
-liệu vẫn ở máy demo. Máy thuê tắt thì worker tự chạy model tại chỗ. Hướng dẫn: [vast.md](vast.md).
+liệu vẫn ở máy demo. Máy thuê tắt thì worker tự chạy model tại chỗ. Workflow `cd` đẩy sẵn image
+`ghcr.io/tainguyenvan0507/se2026_codex-inference` sau smoke test; `scripts/vast_template.sh` tạo
+template vast.ai. Hướng dẫn: [vast.md](vast.md).
 
 ### Mở ra Internet
 
