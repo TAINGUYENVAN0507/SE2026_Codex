@@ -20,9 +20,10 @@ try {
   await expect(page.getByText(/Không tải được giới hạn upload/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Chọn file trên máy' })).toBeDisabled()
   await page.getByRole('button', { name: 'Thử tải lại cấu hình' }).click()
-  await expect(page.getByText(/tối đa 7 MB/)).toBeVisible()
 
   async function submit() {
+    // Trang bỏ qua file chọn trước khi có giới hạn từ /config, nên sau reload phải chờ.
+    await expect(page.getByText(/tối đa 7 MB/)).toBeVisible()
     await page.getByLabel('Chọn file audio').setInputFiles(syntheticWav(5))
     await page.getByRole('checkbox', { name: /Tôi xác nhận đã có sự đồng ý/ }).check()
     const result = page.waitForResponse(r =>
