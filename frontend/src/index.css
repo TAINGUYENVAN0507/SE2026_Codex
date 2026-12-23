@@ -3204,3 +3204,225 @@ mark {
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
+
+/* FE-21: danh sách và thao tác nhóm theo cùng hệ màu hiện tại. */
+.collaboration-page {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 32px 28px 56px;
+}
+.page-description {
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.back-link {
+  display: inline-block;
+  margin-bottom: 24px;
+  color: var(--muted);
+}
+.group-create {
+  max-width: 620px;
+  margin: 24px 0 40px;
+}
+.group-create label,
+.field-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.inline-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.collaboration-page input,
+.app-dialog input,
+.app-dialog select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 11px 12px;
+}
+.inline-controls input {
+  flex: 1;
+}
+.group-directory {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.group-directory > h2,
+.section-heading {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.resource-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.resource-list li + li {
+  border-top: 1px solid var(--line);
+}
+.resource-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+}
+a.resource-row:hover {
+  background: var(--bg);
+}
+.resource-row strong {
+  display: block;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.resource-row small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.member-description {
+  min-width: 0;
+}
+.group-exit {
+  margin-top: 28px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  align-items: center;
+}
+.group-exit p,
+.dialog-description {
+  color: var(--muted);
+  line-height: 1.65;
+  margin-top: 8px;
+  max-width: 65ch;
+}
+.app-dialog form {
+  margin-top: 20px;
+}
+.app-dialog form > input {
+  width: 100%;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 24px;
+}
+.collaboration-page .form-error {
+  margin: 12px 0;
+}
+@media (max-width: 640px) {
+  .collaboration-page {
+    padding: 24px 16px 40px;
+  }
+  .collaboration-page .page-heading,
+  .group-exit {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .resource-row,
+  .section-heading {
+    padding: 16px;
+    gap: 12px;
+  }
+  .resource-row {
+    flex-wrap: wrap;
+  }
+  .group-create .inline-controls {
+    flex-wrap: wrap;
+  }
+  .inline-controls input {
+    flex-basis: 180px;
+  }
+  .topbar .top-left {
+    min-width: 0;
+    gap: 12px;
+  }
+}
+
+.scope-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+.scope-tabs button {
+  padding: 10px 16px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.scope-tabs button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.share-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.share-form legend {
+  font-weight: 600;
+}
+.share-form input,
+.share-form select {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.share-form > fieldset > .button {
+  margin-top: 16px;
+}
+.share-recipients {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.share-recipients .resource-row {
+  padding: 16px 0;
+}
+.text-link {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shared-notice {
+  padding: 12px 28px;
+  background: var(--soft);
+  color: var(--accent-text);
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .topbar .top-left {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .topbar .top-right {
+    margin-left: auto;
+  }
+}

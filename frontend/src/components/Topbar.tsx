@@ -37,6 +37,9 @@ export function Topbar() {
           <NavLink to="/meetings" className="nav-item">
             Cuộc họp
           </NavLink>
+          <NavLink to="/groups" className="nav-item">
+            Nhóm
+          </NavLink>
         </nav>
       </div>
       <div className="top-right">
