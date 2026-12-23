@@ -112,7 +112,7 @@ export function ExportMenu({
               <option value="ai_original">Bản AI gốc</option>
             </select>
           </label>
-          {(['txt', 'json', 'md'] as const).map((format) => (
+          {(['txt', 'json', 'md', 'pdf'] as const).map((format) => (
             <button
               key={format}
               disabled={busy}
@@ -123,6 +123,7 @@ export function ExportMenu({
                   txt: 'Văn bản (.txt)',
                   json: 'Dữ liệu (.json)',
                   md: 'Markdown (.md)',
+                  pdf: 'Bản in (.pdf)',
                 }[format]
               }
             </button>

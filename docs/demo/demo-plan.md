@@ -10,7 +10,7 @@ Trong khoảng 10 phút, đi hết một vòng với cuộc họp tiếng Việt
 2. Hệ thống tự chạy 6 bước: tiền xử lý, VAD, nhận dạng giọng nói (Whisper large-v3-turbo), phân biệt người nói (pyannote community-1), ghép transcript, tóm tắt bằng LLM (Gemini).
 3. Kết quả: transcript có người nói và thời gian; biên bản gồm tổng quan, ý chính, quyết định, công việc có người nhận và hạn chót.
 4. Mỗi mục trong biên bản có căn cứ: bấm vào là audio nhảy tới đúng đoạn được nói.
-5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON.
+5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON, PDF.
 6. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
 
 ## 2. Chọn cách chạy
@@ -137,7 +137,7 @@ Biên bản mong đợi (để so khi tập):
 | 4:30 | Người nói | Đổi "Người nói 1" thành "Lan", tương tự hai người còn lại | Hệ thống chỉ biết có ba giọng khác nhau; tên do người dùng đặt. |
 | 5:30 | Tab Tóm tắt | Đọc tổng quan, quyết định; bấm một căn cứ | Mỗi ý có căn cứ là đoạn transcript; bấm là nghe lại đúng chỗ. "Đăng nhập Google" không nằm trong quyết định vì chưa chốt. |
 | 7:00 | Tab Công việc | Chỉ người nhận, hạn; sửa hạn của một việc, lưu | Hạn "thứ Sáu tuần này" được đổi thành ngày cụ thể từ ngày họp. Việc thiếu căn cứ bị đánh dấu cần xem lại. |
-| 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất Markdown, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON. |
+| 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất PDF, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON, PDF. |
 | 9:00 | Cài đặt, nút Xóa cuộc họp | Chỉ, không cần bấm | Xóa cuộc họp xóa audio, transcript, biên bản. Không có key LLM thì tóm tắt tắt hẳn, không gửi gì ra ngoài. |
 | 9:30 | Slide chất lượng | | Khoảng 1.400 test tự động (backend, frontend, pipeline), CI 16 bước cho mỗi PR. WER 6,66 % trên giọng đọc (FLEURS, Common Voice, VIVOS; cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
 | 10:30 | | | Hỏi đáp |

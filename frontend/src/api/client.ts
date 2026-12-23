@@ -23,7 +23,7 @@ export type SummaryData = components['schemas']['SummaryOut']
 export type ActionItemData = components['schemas']['ActionItemOut']
 export type ActionItemCreate = components['schemas']['ActionItemCreate']
 export type ActionItemPatch = components['schemas']['ActionItemPatch']
-export type ExportFormat = 'txt' | 'json' | 'md'
+export type ExportFormat = 'txt' | 'json' | 'md' | 'pdf'
 export type ExportVariant = 'current' | 'ai_original'
 
 const client = createClient<ApiV1Paths>({

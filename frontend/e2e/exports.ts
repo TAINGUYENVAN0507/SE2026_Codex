@@ -5,6 +5,7 @@ const labels = {
   txt: 'Văn bản (.txt)',
   md: 'Markdown (.md)',
   json: 'Dữ liệu (.json)',
+  pdf: 'Bản in (.pdf)',
 } as const
 
 export async function downloadExport(page: Page, format: keyof typeof labels) {
