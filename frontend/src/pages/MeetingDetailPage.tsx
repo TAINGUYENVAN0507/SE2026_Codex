@@ -435,6 +435,7 @@ function Detail({
             key={meeting.access}
             meetingId={meeting.id}
             ready={transcriptReady}
+            readOnly={readOnly}
           />
         </div>
       </header>

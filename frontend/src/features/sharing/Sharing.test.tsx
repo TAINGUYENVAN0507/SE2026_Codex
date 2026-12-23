@@ -1,4 +1,10 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
@@ -14,6 +20,7 @@ import {
 import { handlers, resetMockMeetings } from '../../mocks/handlers'
 import { renderFeature } from '../../test/renderFeature'
 import meeting from '../../../../contracts/fixtures/api/meeting_processing.json'
+import shared from '../../../../contracts/fixtures/api/meeting_list_shared.json'
 import group from '../../../../contracts/fixtures/api/group_detail.json'
 const server = setupServer(...handlers)
 const clients: ReturnType<typeof renderFeature>['client'][] = []
@@ -86,6 +93,50 @@ it('FE-21: no groups provides a link to create one', async () => {
     'href',
     '/groups',
   )
+})
+it('FE-21: viewer has no writes, AI original or history but can search and export current content', async () => {
+  const forbidden = vi.fn()
+  server.use(
+    http.get('*/api/v1/meetings/:id/edits', () => {
+      forbidden()
+      return new HttpResponse(null, { status: 403 })
+    }),
+  )
+  const u = userEvent.setup()
+  mount('/meetings/' + shared.items[0].id)
+  await screen.findByText(/Được chia sẻ bởi Chị Lan/)
+  for (const name of [
+    /Đổi tên/,
+    /Sửa đoạn/,
+    /Xóa cuộc họp/,
+    /^Chia sẻ$/,
+    /Lịch sử/,
+    /Tạo lại/,
+  ])
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('checkbox', { name: 'Bản AI gốc' }),
+  ).not.toBeInTheDocument()
+  const text = screen.getByRole('textbox', { name: 'Tìm trong transcript' })
+  fireEvent.change(text, { target: { value: 'không có kết quả này' } })
+  expect(
+    await screen.findByText('Không tìm thấy đoạn phù hợp'),
+  ).toBeInTheDocument()
+  await u.click(screen.getAllByRole('button', { name: 'Công việc' }).at(-1)!)
+  await screen.findAllByText(/Cần làm/)
+  expect(
+    screen.queryByRole('checkbox', { name: /Hoàn thành:/ }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: /Thêm công việc|Sửa công việc/ }),
+  ).not.toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Xuất biên bản' }))
+  expect(
+    within(
+      screen.getByRole('combobox', { name: 'Phiên bản xuất' }),
+    ).queryByRole('option', { name: 'Bản AI gốc' }),
+  ).not.toBeInTheDocument()
+  expect(forbidden).not.toHaveBeenCalled()
 })
 it('FE-21: scope in the URL opens the shared list without the create button', async () => {
   const u = userEvent.setup()

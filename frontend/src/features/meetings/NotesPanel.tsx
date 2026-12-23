@@ -65,13 +65,15 @@ export function NotesPanel({
           Công việc{' '}
           {!remote && <span className="badge">{meeting.tasks.length}</span>}
         </button>
-        <button
-          className={tab === 'history' ? 'selected' : ''}
-          onClick={() => setTab('history')}
-          aria-pressed={tab === 'history'}
-        >
-          Lịch sử
-        </button>
+        {!readOnly && (
+          <button
+            className={tab === 'history' ? 'selected' : ''}
+            onClick={() => setTab('history')}
+            aria-pressed={tab === 'history'}
+          >
+            Lịch sử
+          </button>
+        )}
       </div>
       <div className="notes-scroll">
         {remote ? (
@@ -94,7 +96,7 @@ export function NotesPanel({
                 />
               </div>
             )}
-            {opened.history && (
+            {!readOnly && opened.history && (
               <div hidden={tab !== 'history'}>
                 <HistoryPanel key={meeting.id} meetingId={meeting.id} />
               </div>
