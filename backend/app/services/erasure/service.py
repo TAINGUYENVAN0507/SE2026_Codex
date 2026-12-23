@@ -14,15 +14,17 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
 from app.db.models.edit_event import EditEvent
 from app.db.models.failed_upload import FailedUploadCleanup
+from app.db.models.group import Group, GroupMember
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.meeting_share import MeetingShare
 from app.db.models.user import User
 from app.services.meetings.access import require_meeting
 from app.services.retention import ACTIVE_JOB_STATUSES, CLEANUP_BATCH_SIZE
@@ -53,7 +55,8 @@ def erase_meeting(
     """Xóa hoàn toàn cuộc họp khỏi toàn bộ các kho dữ liệu (DB, storage, idempotency).
 
     Raises:
-        APIError: 404 MEETING_NOT_FOUND nếu cuộc họp không tồn tại hoặc không thuộc quyền sở hữu.
+        APIError: 404 MEETING_NOT_FOUND nếu cuộc họp không tồn tại hoặc người gọi không phải chủ;
+            403 FORBIDDEN nếu người gọi là người xem.
     """
     meeting, _ = require_meeting(db, meeting_id, current_user_id, need="write")
 
@@ -105,6 +108,8 @@ def erase_meeting(
         db.execute(delete(IdempotencyKey).where(IdempotencyKey.id.in_(keys_to_delete)))
 
     # 4. Xóa cuộc họp và các bảng liên quan khỏi DB
+    if db.get_bind().dialect.name != "postgresql":
+        db.execute(delete(MeetingShare).where(MeetingShare.meeting_id == meeting_id))
     db.delete(meeting)
     db.flush()
     db.execute(delete(EditEvent).where(EditEvent.meeting_id == meeting_id))
@@ -232,12 +237,66 @@ def erase_user(
             ) from exc
         db.delete(pending)
 
-    # 2. Xóa toàn bộ idempotency_keys của người dùng
+    # 2. Chuyển chủ nhóm hoặc xóa nhóm rỗng trong giao dịch cuối sau khi đã khóa users
+    owned_groups = list(
+        db.scalars(
+            select(Group)
+            .where(Group.owner_id == user_id)
+            .order_by(Group.id.asc())
+            .with_for_update()
+        )
+    )
+    if owned_groups:
+        owned_group_ids = [group.id for group in owned_groups]
+        ranked_members = (
+            select(
+                GroupMember.group_id,
+                GroupMember.user_id,
+                func.row_number()
+                .over(
+                    partition_by=GroupMember.group_id,
+                    order_by=(GroupMember.joined_at.asc(), GroupMember.user_id.asc()),
+                )
+                .label("rn"),
+            )
+            .where(
+                GroupMember.group_id.in_(owned_group_ids),
+                GroupMember.user_id != user_id,
+            )
+            .subquery()
+        )
+        successors = dict(
+            db.execute(
+                select(ranked_members.c.group_id, ranked_members.c.user_id).where(
+                    ranked_members.c.rn == 1
+                )
+            ).all()
+        )
+        empty_group_ids: list[str] = []
+        for group in owned_groups:
+            new_owner_id = successors.get(group.id)
+            if new_owner_id is not None:
+                group.owner_id = new_owner_id
+            else:
+                empty_group_ids.append(group.id)
+        if empty_group_ids:
+            if db.get_bind().dialect.name != "postgresql":
+                db.execute(delete(MeetingShare).where(MeetingShare.group_id.in_(empty_group_ids)))
+                db.execute(delete(GroupMember).where(GroupMember.group_id.in_(empty_group_ids)))
+            db.execute(delete(Group).where(Group.id.in_(empty_group_ids)))
+        # Flush trước khi xóa users để ON DELETE CASCADE không xóa nhóm đã chuyển chủ.
+        db.flush()
+
+    if db.get_bind().dialect.name != "postgresql":
+        db.execute(delete(GroupMember).where(GroupMember.user_id == user_id))
+        db.execute(delete(MeetingShare).where(MeetingShare.user_id == user_id))
+
+    # 3. Xóa toàn bộ idempotency_keys của người dùng
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.user_id == user_id))
 
-    # 3. Xóa người dùng
+    # 4. Xóa người dùng
     db.delete(user)
     db.commit()
 
-    # 4. Ghi log bảo mật: chỉ ghi user_id
+    # 5. Ghi log bảo mật: chỉ ghi user_id
     logger.info("Đã xóa tài khoản người dùng: user_id=%s", user_id)
