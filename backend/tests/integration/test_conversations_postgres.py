@@ -1,4 +1,4 @@
-"""Kiểm thử đồng thời và migration 0012 của chat trên PostgreSQL 16 thật (BE-21)."""
+"""Kiểm thử đồng thời, migration 0012 và xóa dữ liệu chat trên PostgreSQL 16 thật (BE-21)."""
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -11,11 +11,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from app.core.security import create_access_token
-from app.db.models.conversation import Conversation, Message
+from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.group import Group, GroupMember
+from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.db.session import get_db
 from app.main import create_app
+from app.services import conversations_service
 from tests.conftest import get_alembic_config
 
 pytestmark = pytest.mark.pg_concurrent
@@ -119,6 +121,7 @@ def test_twenty_concurrent_sends_and_continuous_after_polling_postgres(
     engine = db_session.get_bind()
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+    # Dùng 2 người gửi (10 tin mỗi người) để không vượt giới hạn 20 tin/tài khoản trong 60s.
     senders = [lan_id if i % 2 == 0 else minh_id for i in range(20)]
     start_barrier = Barrier(21)
     sending_done = Event()
@@ -149,6 +152,7 @@ def test_twenty_concurrent_sends_and_continuous_after_polling_postgres(
                 if sending_done.is_set() and len(collected) >= 20:
                     break
                 if sending_done.is_set() and not batch:
+                    # Quét chốt một vòng cuối sau khi tất cả sender đã hoàn tất
                     final_res = c.get(
                         f"/api/v1/conversations/{conv_id}/messages?after={seen_seq}&limit=50"
                     )
@@ -167,6 +171,7 @@ def test_twenty_concurrent_sends_and_continuous_after_polling_postgres(
     sent_seqs = sorted(seq for _, seq in send_results)
     assert sent_seqs == list(range(1, 21))
 
+    # Client hỏi after nhận đủ đúng 20 tin, mỗi tin đúng một lần, theo thứ tự seq tăng dần
     polled_ids = [m["id"] for m in polled_messages]
     polled_seqs = [m["seq"] for m in polled_messages]
     assert len(polled_messages) == 20
@@ -187,6 +192,7 @@ def test_concurrent_duplicate_client_message_id_and_open_conversation_postgres(
     engine = db_session.get_bind()
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+    # 1. Hai người cùng mở hội thoại với nhau một lúc -> đúng 1 hội thoại, 0 lỗi 500
     open_barrier = Barrier(2)
 
     def open_pair(actor_id: str, other_email: str) -> tuple[int, str]:
@@ -206,6 +212,7 @@ def test_concurrent_duplicate_client_message_id_and_open_conversation_postgres(
     assert len(conv_ids) == 1
     conv_id = conv_ids.pop()
 
+    # 2. Hai request gửi cùng client_message_id một lúc -> đúng 1 tin, 0 lỗi 500
     same_client_id = str(uuid.uuid4())
     msg_barrier = Barrier(2)
 
@@ -233,3 +240,103 @@ def test_concurrent_duplicate_client_message_id_and_open_conversation_postgres(
         )
         == 1
     )
+
+
+def test_meeting_card_share_failure_and_account_erasure_postgres(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lỗi chia sẻ khi gửi thẻ không lưu tin; xóa tài khoản mất tin & chat 2 người, giữ nhóm."""
+    departing = _create_user(db_session, "departing")
+    survivor = _create_user(db_session, "survivor")
+    meeting = Meeting(
+        id=str(uuid.uuid4()),
+        owner_id=departing.id,
+        title="Cuộc họp thẻ PG",
+        source="upload",
+        status="ready",
+    )
+    db_session.add(meeting)
+    db_session.commit()
+
+    departing_id, survivor_id, survivor_email = departing.id, survivor.id, survivor.email
+    meeting_id = meeting.id
+    engine = db_session.get_bind()
+    session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    with _make_client(session_factory, departing_id) as c_dep:
+        direct_conv = c_dep.post("/api/v1/conversations", json={"email": survivor_email}).json()[
+            "id"
+        ]
+        group_id = c_dep.post("/api/v1/groups", json={"name": "Nhóm còn sống"}).json()["id"]
+        assert (
+            c_dep.post(
+                f"/api/v1/groups/{group_id}/members", json={"email": survivor_email}
+            ).status_code
+            == 201
+        )
+        group_conv = next(
+            c["id"]
+            for c in c_dep.get("/api/v1/conversations").json()["items"]
+            if c["group_id"] == group_id
+        )
+
+        # 1. Lỗi chia sẻ khi gửi thẻ cuộc họp -> rollback hoàn toàn, 0 tin nhắn được lưu
+        def boom(*args, **kwargs):
+            raise RuntimeError("Lỗi chia sẻ Postgres")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(conversations_service, "ensure_share_in_tx", boom)
+            fail_res = c_dep.post(
+                f"/api/v1/conversations/{direct_conv}/messages",
+                json={"client_message_id": str(uuid.uuid4()), "meeting_id": meeting_id},
+            )
+            assert fail_res.status_code == 500
+        assert c_dep.get(f"/api/v1/conversations/{direct_conv}/messages").json()["items"] == []
+
+        # 2. Gửi tin ở cả hội thoại 2 người lẫn hội thoại nhóm
+        assert (
+            c_dep.post(
+                f"/api/v1/conversations/{direct_conv}/messages",
+                json={"client_message_id": str(uuid.uuid4()), "body": "Tin riêng"},
+            ).status_code
+            == 201
+        )
+        assert (
+            c_dep.post(
+                f"/api/v1/conversations/{group_conv}/messages",
+                json={"client_message_id": str(uuid.uuid4()), "body": "Tin nhóm của người sắp xóa"},
+            ).status_code
+            == 201
+        )
+
+    with _make_client(session_factory, survivor_id) as c_surv:
+        assert (
+            c_surv.post(
+                f"/api/v1/conversations/{group_conv}/messages",
+                json={"client_message_id": str(uuid.uuid4()), "body": "Tin nhóm ở lại"},
+            ).status_code
+            == 201
+        )
+
+    # 3. Xóa tài khoản departing -> mất sạch tin của departing & hội thoại 2 người; nhóm vẫn chạy
+    with _make_client(session_factory, departing_id) as c_dep:
+        assert c_dep.delete("/api/v1/auth/me").status_code == 204
+
+    db_session.expire_all()
+    assert db_session.scalar(select(Message).where(Message.sender_id == departing_id)) is None
+    assert db_session.get(Conversation, direct_conv) is None
+    assert (
+        db_session.scalar(select(ConversationRead).where(ConversationRead.user_id == departing_id))
+        is None
+    )
+    assert db_session.get(Conversation, group_conv) is not None
+
+    with _make_client(session_factory, survivor_id) as c_surv:
+        msgs = c_surv.get(f"/api/v1/conversations/{group_conv}/messages").json()["items"]
+        assert [m["body"] for m in msgs] == ["Tin nhóm ở lại"]
+        # Hội thoại nhóm vẫn gửi tin tiếp được bình thường
+        new_msg = c_surv.post(
+            f"/api/v1/conversations/{group_conv}/messages",
+            json={"client_message_id": str(uuid.uuid4()), "body": "Tiếp tục trò chuyện"},
+        )
+        assert new_msg.status_code == 201
