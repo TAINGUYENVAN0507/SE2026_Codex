@@ -1,0 +1,2 @@
+# Báo nhầm: chuỗi canary tự đặt trong test PRIV-10, không phải khóa thật. Hằng số khi đó tên là SECRET.
+ad5ce1b7da7ff7ac2872c142e82e5643e9438c41:backend/tests/privacy/test_priv10_server_error_log.py:generic-api-key:19

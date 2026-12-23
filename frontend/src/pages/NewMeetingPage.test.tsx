@@ -101,6 +101,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('SH-06 consent', () => {
+  it('says that the recording may be shared with other people', () => {
+    renderPage()
+    expect(
+      screen.getByRole('checkbox', {
+        name: /Tôi xác nhận đã có sự đồng ý.*kể cả khi chia sẻ cuộc họp cho người khác/,
+      }),
+    ).toBeRequired()
+  })
+})
+
 describe('FE-05 upload page', () => {
   it('stays on the upload page after cancellation and reuses the key on retry', async () => {
     const user = userEvent.setup()
