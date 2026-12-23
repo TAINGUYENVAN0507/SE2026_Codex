@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-20",
+  "baseline": "7bfb48edd2f7d5e4177e301fc0aebf98e8583d82",
+  "branch": "vantuong",
+  "scope": "19 mục FE bổ sung theo yêu cầu; chưa push/PR/merge",
+  "unit": {
+    "passed": 483,
+    "failed": 0,
+    "skipped": 0,
+    "files": 93
+  },
+  "baseline_unit": {
+    "passed": 452,
+    "files": 75
+  },
+  "coverage": {
+    "lines": {
+      "total": 1703,
+      "covered": 1550,
+      "skipped": 0,
+      "pct": 91.01
+    },
+    "statements": {
+      "total": 1881,
+      "covered": 1673,
+      "skipped": 0,
+      "pct": 88.94
+    },
+    "functions": {
+      "total": 560,
+      "covered": 483,
+      "skipped": 0,
+      "pct": 86.25
+    },
+    "branches": {
+      "total": 1875,
+      "covered": 1626,
+      "skipped": 0,
+      "pct": 86.72
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "thresholds_unchanged": {
+    "lines": 88,
+    "branches": 84
+  },
+  "utc": {
+    "passed": 14,
+    "files": 3
+  },
+  "e2e": {
+    "appdata_unchanged": true,
+    "temporary_storage_removed": true,
+    "container_removed": true,
+    "stats": {
+      "startTime": "2026-12-20T05:05:17.299Z",
+      "duration": 295031.685,
+      "expected": 14,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  },
+  "e2e_kind": "Chromium, API thật, PostgreSQL riêng, worker/pipeline fake, audio synthetic; retries=0",
+  "visual": {
+    "widths": [1280, 360],
+    "pages": ["list", "upload", "detail", "settings"],
+    "serious_critical_axe": 0,
+    "horizontal_overflow": false,
+    "detector_findings": 0
+  },
+  "checks": {
+    "final-typecheck": {
+      "exit_code": 0,
+      "duration_sec": 9.79,
+      "command": ["npm.cmd", "run", "typecheck"]
+    },
+    "final-lint": {
+      "exit_code": 0,
+      "duration_sec": 11.35,
+      "command": ["npm.cmd", "run", "lint"]
+    },
+    "final-coverage": {
+      "exit_code": 0,
+      "duration_sec": 95.99,
+      "command": ["npm.cmd", "run", "test:coverage"]
+    },
+    "final-build": {
+      "exit_code": 0,
+      "duration_sec": 32.49,
+      "command": ["npm.cmd", "run", "build"]
+    },
+    "final-format-check": {
+      "exit_code": 0,
+      "duration_sec": 8.14,
+      "command": ["npm.cmd", "run", "format:check"]
+    },
+    "final-api": {
+      "exit_code": 0,
+      "duration_sec": 10.0,
+      "command": ["npm.cmd", "run", "gen:api"]
+    },
+    "final-api-drift": {
+      "exit_code": 0,
+      "duration_sec": 0.11,
+      "command": ["git", "diff", "--exit-code", "--", "src/api/schema.d.ts"]
+    },
+    "final-utc": {
+      "exit_code": 0,
+      "duration_sec": 4.63,
+      "command": [
+        "npm.cmd",
+        "test",
+        "--",
+        "src/features/meetings/MeetingTimezone.test.ts",
+        "src/features/jobs/JobTimes.test.tsx",
+        "src/features/audio/RemoteAudioPlayer.test.tsx"
+      ]
+    },
+    "final-e2e": {
+      "exit_code": 0,
+      "duration_sec": 303.68,
+      "command": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "e2e/flows/upload.spec.ts",
+        "e2e/flows/edit.spec.ts",
+        "e2e/flows/summary-edit.spec.ts",
+        "e2e/flows/two-tab-task.spec.ts",
+        "e2e/flows/two-tab-task-assignee.spec.ts",
+        "e2e/flows/two-tab-summary.spec.ts",
+        "e2e/flows/evidence-seek.spec.ts",
+        "e2e/flows/export.spec.ts",
+        "e2e/flows/keyboard.spec.ts",
+        "e2e/flows/accessibility.spec.ts",
+        "--retries=0",
+        "--reporter=list,json,./e2e/storage-reporter.mjs"
+      ]
+    }
+  },
+  "limitations": [
+    "Chưa push nên chưa có GitHub CI của đợt này.",
+    "Không đánh giá AI thật/GPU.",
+    "Chỉ Chromium và viewport mobile giả lập.",
+    "Nháp chỉ ở bộ nhớ phiên; beforeunload không chặn mọi điều hướng SPA.",
+    "Duration phía trình duyệt không thay xác thực máy chủ.",
+    "Năm ứng viên ngoài phạm vi audit chưa triển khai."
+  ],
+  "private_evidence": "D:\\Project\\CNPM\\SE-local\\fe-hardening-20261220"
+}

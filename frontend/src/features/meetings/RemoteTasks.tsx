@@ -268,6 +268,7 @@ export function RemoteTasks({
         due_date: draft.dueDate || null,
         status: 'open',
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
       setDraft(draftFrom())
     } catch (cause) {
@@ -294,6 +295,7 @@ export function RemoteTasks({
         version:
           editingItem?.id === item.id ? editingItem.version : item.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
       closeDraft()
     } catch (cause) {
@@ -316,6 +318,7 @@ export function RemoteTasks({
         status: item.status === 'done' ? 'open' : 'done',
         version: item.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
     } catch (cause) {
       showError(cause)
@@ -334,6 +337,7 @@ export function RemoteTasks({
     setError('')
     try {
       await deleteActionItem(meeting.id, item.id, item.version)
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       await queryClient.invalidateQueries({ queryKey })
     } catch (cause) {
       showError(cause)
@@ -346,6 +350,7 @@ export function RemoteTasks({
     return (
       <>
         <input
+          disabled={busy}
           aria-label={`${prefix} nội dung`}
           maxLength={TASK_DESCRIPTION_MAX_LENGTH}
           placeholder="Mô tả công việc"
@@ -355,6 +360,7 @@ export function RemoteTasks({
           }
         />
         <select
+          disabled={busy}
           aria-label={`${prefix} người nói`}
           value={draft.speakerId}
           onChange={(event) => {
@@ -376,6 +382,7 @@ export function RemoteTasks({
           ))}
         </select>
         <input
+          disabled={busy}
           aria-label={`${prefix} người phụ trách`}
           maxLength={TASK_ASSIGNEE_NAME_MAX_LENGTH}
           placeholder="Chưa giao"
@@ -389,6 +396,7 @@ export function RemoteTasks({
           }
         />
         <input
+          disabled={busy}
           aria-label={`${prefix} hạn`}
           type="date"
           value={draft.dueDate}
@@ -401,7 +409,19 @@ export function RemoteTasks({
   }
 
   if (query.isPending) return <div role="status">Đang tải công việc…</div>
-  if (query.isError) return <div role="alert">Không tải được công việc.</div>
+  if (query.isError)
+    return (
+      <div role="alert">
+        <p>Không tải được công việc.</p>
+        <button
+          type="button"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          Thử lại
+        </button>
+      </div>
+    )
 
   const items = query.data.items ?? []
   return (
@@ -456,7 +476,7 @@ export function RemoteTasks({
                   <button type="submit" disabled={busy}>
                     Lưu công việc
                   </button>
-                  <button type="button" onClick={closeDraft}>
+                  <button type="button" disabled={busy} onClick={closeDraft}>
                     Hủy
                   </button>
                 </form>
@@ -488,8 +508,21 @@ export function RemoteTasks({
                     onSeek={onSeek}
                   />
                   <button
+                    disabled={busy}
                     aria-label={`Sửa công việc ${item.id}`}
                     onClick={() => {
+                      if (
+                        JSON.stringify(draft) !==
+                          JSON.stringify(
+                            draftFrom(
+                              editing ? (editingItem ?? undefined) : undefined,
+                            ),
+                          ) &&
+                        !window.confirm(
+                          'Bỏ bản nháp chưa lưu để sửa công việc khác?',
+                        )
+                      )
+                        return
                       setEditing(item.id)
                       setEditingItem(item)
                       setResumeItem(null)
@@ -502,6 +535,7 @@ export function RemoteTasks({
                     Sửa
                   </button>
                   <button
+                    disabled={busy}
                     aria-label={`Xóa công việc ${item.id}`}
                     onClick={() => void remove(item)}
                   >

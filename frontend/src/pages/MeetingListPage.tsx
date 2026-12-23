@@ -1,3 +1,4 @@
+import { meetingDay, meetingClock } from '../features/meetings/dateTime'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText'
@@ -185,13 +186,8 @@ export function MeetingListPage() {
                   <strong>{m.title}</strong>
                 </span>
                 <span className="meeting-date">
-                  {formatDate(m.meeting_date || m.created_at.slice(0, 10))}
-                  <small>
-                    {new Date(m.created_at).toLocaleTimeString('vi-VN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </small>
+                  {formatDate(m.meeting_date || meetingDay(m.created_at))}
+                  <small>{meetingClock(m.created_at)}</small>
                 </span>
                 <span className="meeting-duration mono">
                   {m.duration_sec == null

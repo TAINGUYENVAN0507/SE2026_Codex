@@ -154,6 +154,7 @@ export function RemoteSummary({
         content,
         version: draftVersion ?? query.data.version,
       })
+      void queryClient.invalidateQueries({ queryKey: ['edits', meeting.id] })
       queryClient.setQueryData(queryKey, saved)
       setDraft(null)
     } catch (cause) {
@@ -278,7 +279,9 @@ export function RemoteSummary({
         <span>Bản tóm tắt · {summary.is_edited ? 'Đã sửa' : 'AI'}</span>
         {draft ? (
           <span>
-            <button onClick={() => setDraft(null)}>Hủy</button>{' '}
+            <button disabled={saving} onClick={() => setDraft(null)}>
+              Hủy
+            </button>{' '}
             <button disabled={saving} onClick={() => void save()}>
               {busyAction === 'save' ? 'Thử lưu tóm tắt lại' : 'Lưu'}
             </button>
@@ -358,6 +361,7 @@ export function RemoteSummary({
         <h2>Tổng quan</h2>
         {draft ? (
           <textarea
+            disabled={saving}
             aria-label="Chỉnh sửa tổng quan"
             maxLength={SUMMARY_OVERVIEW_MAX_LENGTH}
             className="summary-editor"
@@ -378,6 +382,7 @@ export function RemoteSummary({
               {draft ? (
                 <>
                   <input
+                    disabled={saving}
                     aria-label={`${field === 'key_points' ? 'Ý chính' : 'Quyết định'} ${index + 1}`}
                     maxLength={SUMMARY_POINT_TEXT_MAX_LENGTH}
                     value={point.text}
@@ -393,6 +398,7 @@ export function RemoteSummary({
                     }
                   />
                   <button
+                    disabled={saving}
                     aria-label={`Xóa ${field} ${index + 1}`}
                     onClick={() =>
                       setDraft({
@@ -422,6 +428,7 @@ export function RemoteSummary({
             <>
               <button
                 disabled={
+                  saving ||
                   (draft[field] ?? []).length >= SUMMARY_ITEMS_MAX_COUNT
                 }
                 aria-describedby={

@@ -1,3 +1,4 @@
+import { MEETING_TIME_ZONE } from '../meetings/dateTime'
 import {
   forwardRef,
   useEffect,
@@ -71,11 +72,12 @@ export const RemoteAudioPlayer = forwardRef<PlayerHandle, Props>(
           Lưu audio đến{' '}
           <time dateTime={audioInfo.retention_until!}>
             {new Intl.DateTimeFormat('vi-VN', {
+              timeZone: MEETING_TIME_ZONE,
               dateStyle: 'short',
               timeStyle: 'short',
             }).format(retention)}
           </time>{' '}
-          (giờ địa phương)
+          (giờ Việt Nam)
         </p>
       ) : null
     return (

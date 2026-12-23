@@ -1,3 +1,4 @@
+import { meetingDay, meetingClock } from '../features/meetings/dateTime'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
@@ -15,9 +16,13 @@ import { useRecorder } from '../features/audio/useRecorder'
 import { uploadMeeting } from '../features/audio/uploadMeeting'
 import { ApiError } from '../api/errors'
 import { getConfig } from '../api/client'
-import { validateAudio } from '../features/audio/validation'
+import {
+  validateAudio,
+  validateAudioDuration,
+} from '../features/audio/validation'
 import { useMeetings } from '../features/meetings/DemoStore'
 import { formatTime } from '../features/meetings/model'
+import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
 
 export function NewMeetingPage() {
   const { add } = useMeetings()
@@ -32,9 +37,10 @@ export function NewMeetingPage() {
   const uploadConfig = configuration.data
   const [mode, setMode] = useState<'upload' | 'record'>('upload')
   const [file, setFile] = useState<File>()
+  const [fileOrigin, setFileOrigin] = useState<'upload' | 'recording'>('upload')
   const [duration, setDuration] = useState(0)
   const [title, setTitle] = useState('')
-  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const [date, setDate] = useState(() => meetingDay(new Date()))
   const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [dateError, setDateError] = useState<{
@@ -56,12 +62,20 @@ export function NewMeetingPage() {
   const url = useObjectUrl(file)
   const idempotencyKey = useIdempotencyKey(
     file ?? null,
-    JSON.stringify({ title: title.trim(), date, source: mode, keyGeneration }),
+    JSON.stringify({
+      title: title.trim(),
+      date,
+      source: fileOrigin,
+      keyGeneration,
+    }),
   )
   const record = useRecorder((recordedFile, seconds) => {
-    choose(recordedFile)
+    choose(recordedFile, 'recording')
     setDuration(seconds)
   })
+  const durationError = uploadConfig
+    ? validateAudioDuration(duration, uploadConfig.max_duration_sec)
+    : null
   const recording = record.status === 'recording'
   const requesting = record.status === 'requesting'
 
@@ -72,14 +86,9 @@ export function NewMeetingPage() {
       activeUpload.current?.abort()
     }
   }, [])
-  useEffect(() => {
-    if (!recording) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [recording])
+  useUnsavedDraft(recording || uploading)
 
-  function choose(selected: File) {
+  function choose(selected: File, source: 'upload' | 'recording' = 'upload') {
     if (uploading || !uploadConfig) return
     const invalid = validateAudio(selected, uploadConfig)
     if (invalid) {
@@ -88,10 +97,17 @@ export function NewMeetingPage() {
     }
     setRetryUpload(false)
     setFile(selected)
+    setFileOrigin(source)
     setDuration(0)
     setError('')
     if (!title.trim())
-      setTitle(selected.name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' '))
+      setTitle(
+        selected.name
+          .replace(/\.[^.]+$/, '')
+          .replace(/[_-]/g, ' ')
+          .slice(0, 200)
+          .replace(/[\uD800-\uDBFF]$/, ''),
+      )
   }
   async function submit() {
     if (
@@ -104,7 +120,7 @@ export function NewMeetingPage() {
       uploading
     )
       return
-    const invalid = validateAudio(file, uploadConfig)
+    const invalid = validateAudio(file, uploadConfig) || durationError
     if (invalid) {
       setError(invalid)
       return
@@ -115,13 +131,13 @@ export function NewMeetingPage() {
     setProgress(0)
     setUploadStatus('Đang tải bản ghi lên máy chủ…')
     setUploading(true)
-    if (mode === 'record') record.startUpload()
+    if (fileOrigin === 'recording') record.startUpload()
     const upload = uploadMeeting(
       file,
       {
         title: title.trim(),
         meetingDate: date,
-        source: mode === 'record' ? 'recording' : 'upload',
+        source: fileOrigin,
       },
       idempotencyKey,
       (percent) => {
@@ -141,10 +157,7 @@ export function NewMeetingPage() {
           id: result.meeting.id,
           title: result.meeting.title,
           date: result.meeting.meeting_date || date,
-          time: new Date().toLocaleTimeString('vi-VN', {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          time: meetingClock(new Date()),
           duration: result.meeting.duration_sec || duration,
           status: 'pending',
           speakers: [],
@@ -158,7 +171,7 @@ export function NewMeetingPage() {
         file,
       )
       void queryClient.invalidateQueries({ queryKey: ['meetings'] })
-      if (mode === 'record') record.finishUpload()
+      if (fileOrigin === 'recording') record.finishUpload()
       navigate(`/meetings/${result.meeting.id}`)
     } catch (cause) {
       if (!alive.current) return
@@ -206,7 +219,7 @@ export function NewMeetingPage() {
         } else setError(cause.message)
       } else if (!(cause instanceof ApiError))
         setError('Không thể tải file lên. Hãy thử lại.')
-      if (mode === 'record') record.cancelUpload()
+      if (fileOrigin === 'recording') record.cancelUpload()
     } finally {
       activeUpload.current = null
       if (alive.current) setUploading(false)
@@ -481,9 +494,9 @@ export function NewMeetingPage() {
               Khi tạo cuộc họp, file audio sẽ được gửi tới API để xử lý. Trong
               chế độ API mô phỏng, dữ liệu không được lưu lên máy chủ.
             </p>
-            {(error || record.error) && (
+            {(error || durationError || record.error) && (
               <p className="form-error" role="alert">
-                {error || record.error}
+                {error || durationError || record.error}
               </p>
             )}
             <p
@@ -524,6 +537,7 @@ export function NewMeetingPage() {
                 !uploadConfig ||
                 !consent ||
                 !title.trim() ||
+                Boolean(durationError) ||
                 recording ||
                 requesting ||
                 uploading

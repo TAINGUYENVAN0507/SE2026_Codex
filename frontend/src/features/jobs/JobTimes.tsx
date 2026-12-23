@@ -1,3 +1,4 @@
+import { MEETING_TIME_ZONE } from '../meetings/dateTime'
 import { useEffect, useState } from 'react'
 import type { Job } from '../../api/client'
 import { formatTime } from '../meetings/model'
@@ -8,6 +9,7 @@ function timestamp(value: string | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 const localTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: MEETING_TIME_ZONE,
   dateStyle: 'short',
   timeStyle: 'medium',
 })

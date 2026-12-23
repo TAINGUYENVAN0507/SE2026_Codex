@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
 import {
+  getConfig,
   getMeetingExport,
   type ExportFormat,
   type ExportVariant,
@@ -16,6 +18,23 @@ export function ExportMenu({
   meetingId: string
   ready: boolean
 }) {
+  const configuration = useQuery({
+    queryKey: ['config'],
+    queryFn: getConfig,
+    staleTime: 60_000,
+    retry: false,
+    enabled: ready,
+  })
+  const formats = (['txt', 'json', 'md', 'pdf'] as const).filter((format) =>
+    configuration.data?.export_formats.includes(format),
+  )
+  const configMessage = configuration.isError
+    ? 'Không tải được cấu hình xuất file.'
+    : configuration.isPending
+      ? 'Đang tải định dạng xuất…'
+      : formats.length === 0
+        ? 'Chưa có định dạng xuất được hỗ trợ.'
+        : ''
   const [open, setOpen] = useState(false)
   const [variant, setVariant] = useState<ExportVariant>('current')
   const [busy, setBusy] = useState(false)
@@ -49,7 +68,8 @@ export function ExportMenu({
   }, [open])
 
   async function download(format: ExportFormat) {
-    if (!ready || busy) return
+    if (!ready || busy || configuration.isError || !formats.includes(format))
+      return
     setBusy(true)
     setError('')
     try {
@@ -79,11 +99,13 @@ export function ExportMenu({
           className="button primary"
           aria-expanded={open}
           aria-controls="export-menu"
-          disabled={!ready || busy}
+          disabled={
+            !ready || busy || configuration.isError || formats.length === 0
+          }
           title={
             !ready
               ? 'Transcript chưa sẵn sàng để xuất.'
-              : 'Xuất dữ liệu đã lưu trên máy chủ'
+              : configMessage || 'Xuất dữ liệu đã lưu trên máy chủ'
           }
           onClick={() => setOpen((value) => !value)}
         >
@@ -92,7 +114,21 @@ export function ExportMenu({
           <CaretDownIcon size={12} />
         </button>
       </span>
-      {open && (
+      {ready && configMessage && (
+        <p role={configuration.isError ? 'alert' : 'status'}>
+          {configMessage}
+          {configuration.isError && (
+            <button
+              type="button"
+              disabled={configuration.isFetching}
+              onClick={() => void configuration.refetch()}
+            >
+              Tải lại cấu hình xuất
+            </button>
+          )}
+        </p>
+      )}
+      {open && !configMessage && (
         <div
           className="export-menu"
           id="export-menu"
@@ -112,7 +148,7 @@ export function ExportMenu({
               <option value="ai_original">Bản AI gốc</option>
             </select>
           </label>
-          {(['txt', 'json', 'md', 'pdf'] as const).map((format) => (
+          {formats.map((format) => (
             <button
               key={format}
               disabled={busy}

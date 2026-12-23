@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-23",
+  "purpose": "Đồng bộ main để đọc phân công Đợt 25; gỡ conflict PDF ở local, chưa triển khai FE-21/FE-22.",
+  "main": "9bddb44",
+  "previous_head": "c5e3286",
+  "conflict_file": "frontend/src/features/export/ExportMenu.tsx",
+  "resolution": "Giữ export_formats và formats.map của A; hỗ trợ pdf cùng nhãn Bản in (.pdf) của main.",
+  "checks_exit_codes": {
+    "lint": 0,
+    "format": 0,
+    "gen_api": 0,
+    "api_drift": 0,
+    "build": 0,
+    "test_coverage": 0
+  },
+  "export_tests": {
+    "passed": 15,
+    "failed": 0
+  },
+  "frontend_tests": {
+    "passed": 517,
+    "files": 95,
+    "failed": 0,
+    "skipped": 0
+  },
+  "coverage": {
+    "lines": {
+      "total": 1786,
+      "covered": 1633,
+      "skipped": 0,
+      "pct": 91.43
+    },
+    "statements": {
+      "total": 1971,
+      "covered": 1760,
+      "skipped": 0,
+      "pct": 89.29
+    },
+    "functions": {
+      "total": 581,
+      "covered": 502,
+      "skipped": 0,
+      "pct": 86.4
+    },
+    "branches": {
+      "total": 1928,
+      "covered": 1676,
+      "skipped": 0,
+      "pct": 86.92
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "limits": [
+    "Chưa push lần đồng bộ này.",
+    "Chưa chạy CI/E2E cho head local mới.",
+    "Chưa bắt đầu 11 việc mới hoặc 12 mục audit."
+  ],
+  "logs": "D:\\Project\\CNPM\\SE-local\\sharing-task-sync-20261223"
+}

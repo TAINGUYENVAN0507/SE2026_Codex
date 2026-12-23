@@ -39,6 +39,7 @@ it('VT-018: running freezes queue wait and exposes local start time', () => {
   expect(time).toHaveAttribute('datetime', '2026-11-10T00:00:30Z')
   expect(time.textContent).toBe(
     new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
       dateStyle: 'short',
       timeStyle: 'medium',
     }).format(new Date('2026-11-10T00:00:30Z')),

@@ -1,3 +1,4 @@
+import { useUnsavedDraft } from './useUnsavedDraft'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { Dialog } from '../../components/Dialog'
 import { TRANSCRIPT_TEXT_MAX_LENGTH } from './limits'
@@ -25,6 +26,7 @@ interface Props {
   onUpdate: (transform: (m: Meeting) => Meeting) => void
   onReloadTranscript?: () => Promise<void>
   onJobActive?: () => void
+  onSaved?: () => void
 }
 function Highlight({ text, query }: { text: string; query: string }) {
   const needle = query.trim().toLocaleLowerCase('vi')
@@ -52,11 +54,14 @@ export function Transcript({
   onUpdate,
   onReloadTranscript,
   onJobActive,
+  onSaved,
 }: Props) {
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState('all')
   const [editing, setEditing] = useState<string>()
+  const [editingVersion, setEditingVersion] = useState<number>()
   const [draft, setDraft] = useState('')
+  const [originalDraft, setOriginalDraft] = useState('')
   const [error, setError] = useState('')
   const [replacedTranscript, setReplacedTranscript] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -65,7 +70,9 @@ export function Transcript({
   const [showOriginal, setShowOriginal] = useState<string>()
   const [follow, setFollow] = useState(false)
   const [editingSpeaker, setEditingSpeaker] = useState<string>()
+  const [speakerVersion, setSpeakerVersion] = useState<number>()
   const [speakerDraft, setSpeakerDraft] = useState('')
+  const [speakerOriginal, setSpeakerOriginal] = useState('')
   const [speakerError, setSpeakerError] = useState('')
   const [versionConflict, setVersionConflict] = useState(false)
   const [savingSpeaker, setSavingSpeaker] = useState(false)
@@ -74,6 +81,12 @@ export function Transcript({
   const [aiOriginal, setAiOriginal] = useState(false)
   const segmentReturnFocus = useRef<HTMLElement | null>(null)
   const speakerReturnFocus = useRef<HTMLElement | null>(null)
+  useUnsavedDraft(
+    Boolean(
+      (editing && draft !== originalDraft) ||
+      (editingSpeaker && speakerDraft !== speakerOriginal),
+    ),
+  )
   const shownSpeakerId = (s: Segment) =>
     aiOriginal && s.aiSpeakerId !== undefined ? s.aiSpeakerId : s.speakerId
   const visible = meeting.segments.filter(
@@ -137,8 +150,9 @@ export function Transcript({
       if (previous.version != null) {
         const saved = await patchSegment(meeting.id, id, {
           text,
-          version: previous.version,
+          version: editingVersion ?? previous.version,
         })
+        onSaved?.()
         onUpdate((m) => ({
           ...m,
           segments: m.segments.map((s) =>
@@ -199,6 +213,7 @@ export function Transcript({
           speaker_id: speakerId,
           version: previous.version,
         })
+        onSaved?.()
         onUpdate((m) => ({
           ...m,
           segments: m.segments.map((s) =>
@@ -256,7 +271,13 @@ export function Transcript({
       const saved =
         current.version == null
           ? { display_name: name, version: 1 }
-          : await patchSpeaker(meeting.id, current.id, name, current.version)
+          : await patchSpeaker(
+              meeting.id,
+              current.id,
+              name,
+              speakerVersion ?? current.version,
+            )
+      onSaved?.()
       onUpdate((before) => ({
         ...before,
         speakers: before.speakers.map((speaker) =>
@@ -453,7 +474,9 @@ export function Transcript({
                     onClick={() => {
                       setRetrySpeaker(false)
                       setEditingSpeaker(p.id)
+                      setSpeakerVersion(p.version)
                       setSpeakerDraft(p.name)
+                      setSpeakerOriginal(p.name)
                       setSpeakerError('')
                     }}
                   >
@@ -569,7 +592,9 @@ export function Transcript({
                         onClick={() => {
                           setRetrySegment(false)
                           setEditing(s.id)
+                          setEditingVersion(s.version)
                           setDraft(s.text)
+                          setOriginalDraft(s.text)
                           setError('')
                         }}
                         aria-label={`Sửa đoạn ${s.id}`}
