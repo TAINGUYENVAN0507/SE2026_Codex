@@ -13,10 +13,10 @@ from app.schemas.action_item import (
 )
 
 
-def serialize_action_item(item: ActionItem) -> ActionItemOut:
+def serialize_action_item(item: ActionItem, *, hide_ai_original: bool = False) -> ActionItemOut:
     """Chuyển đổi ActionItem model sang ActionItemOut schema."""
     ai_orig = None
-    if item.ai_original and isinstance(item.ai_original, dict):
+    if not hide_ai_original and item.ai_original and isinstance(item.ai_original, dict):
         # Snapshot worker có thêm metadata; chỉ chiếu field thuộc contract phản hồi.
         ai_orig = ActionItemAiOriginal.model_validate(
             {
@@ -26,7 +26,9 @@ def serialize_action_item(item: ActionItem) -> ActionItemOut:
             }
         )
 
-    if item.source == "ai" and item.ai_original:
+    if hide_ai_original:
+        is_edited = False
+    elif item.source == "ai" and item.ai_original:
         is_edited = (
             item.description != item.ai_original.get("description")
             or item.assignee_name != item.ai_original.get("assignee_name")

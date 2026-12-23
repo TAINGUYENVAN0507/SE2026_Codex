@@ -51,7 +51,7 @@ def get_meeting_summary(
     db: Annotated[Session, Depends(get_db)],
 ) -> SummaryOut:
     """Lấy thông tin tóm tắt cuộc họp từ cơ sở dữ liệu."""
-    meeting, _, (summary_status,) = require_meeting_with_columns(
+    meeting, access, (summary_status,) = require_meeting_with_columns(
         db,
         meeting_id,
         current_user.id,
@@ -75,15 +75,22 @@ def get_meeting_summary(
             version=1,
         )
 
+    is_viewer = access == "viewer"
     is_edited = (
-        summary.ai_content is not None
-        and summary.content is not None
-        and summary.content != summary.ai_content
+        False
+        if is_viewer
+        else (
+            summary.ai_content is not None
+            and summary.content is not None
+            and summary.content != summary.ai_content
+        )
     )
 
     content_out = SummaryContentOut.model_validate(summary.content) if summary.content else None
     ai_content_out = (
-        SummaryContentOut.model_validate(summary.ai_content) if summary.ai_content else None
+        None
+        if is_viewer
+        else (SummaryContentOut.model_validate(summary.ai_content) if summary.ai_content else None)
     )
 
     return SummaryOut(

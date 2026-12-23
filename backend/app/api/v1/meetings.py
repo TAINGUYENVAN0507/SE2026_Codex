@@ -240,7 +240,7 @@ def get_meeting(
     storage: Annotated[Storage, Depends(get_storage)],
 ) -> MeetingDetailOut:
     """Trả về chi tiết cuộc họp từ cơ sở dữ liệu."""
-    meeting, _, (summary_status, diarization_status) = require_meeting_with_columns(
+    meeting, access, (summary_status, diarization_status) = require_meeting_with_columns(
         db,
         meeting_id,
         current_user.id,
@@ -249,7 +249,9 @@ def get_meeting(
         need="read",
     )
     artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
-    return serialize_meeting_detail(meeting, db, storage=storage, artifacts=artifacts)
+    return serialize_meeting_detail(
+        meeting, db, storage=storage, artifacts=artifacts, access=access
+    )
 
 
 @router.patch(

@@ -56,7 +56,7 @@ def list_meeting_action_items(
     db: Annotated[Session, Depends(get_db)],
 ) -> ActionItemListOut:
     """Lấy danh sách các action item (công việc cần làm) của cuộc họp."""
-    meeting, _ = require_meeting(
+    meeting, access = require_meeting(
         db, meeting_id, current_user.id, need="read", not_found_code="NOT_FOUND"
     )
 
@@ -69,7 +69,10 @@ def list_meeting_action_items(
         .order_by(ActionItem.created_at.asc())
     )
     items = db.execute(stmt).scalars().all()
-    return ActionItemListOut(items=[serialize_action_item(item) for item in items])
+    hide_ai = access == "viewer"
+    return ActionItemListOut(
+        items=[serialize_action_item(item, hide_ai_original=hide_ai) for item in items]
+    )
 
 
 @router.post(

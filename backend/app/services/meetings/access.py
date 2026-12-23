@@ -3,12 +3,14 @@
 from typing import Any, Literal
 
 from fastapi import status
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
+from app.db.models.group import GroupMember
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.meeting_share import MeetingShare
 from app.services.meetings.locking import acquire_meeting_lock
 
 Access = Literal["owner", "viewer"]
@@ -21,9 +23,54 @@ def owned_by(user_id: str) -> ColumnElement[bool]:
     return Meeting.owner_id == user_id
 
 
+def shared_with(user_id: str) -> ColumnElement[bool]:
+    """Điều kiện SQL: cuộc họp được chia sẻ trực tiếp hoặc qua nhóm người dùng đang tham gia."""
+    direct = exists(
+        select(1).where(
+            MeetingShare.meeting_id == Meeting.id,
+            MeetingShare.user_id == user_id,
+        )
+    )
+    via_group = exists(
+        select(1)
+        .select_from(MeetingShare)
+        .join(GroupMember, GroupMember.group_id == MeetingShare.group_id)
+        .where(
+            MeetingShare.meeting_id == Meeting.id,
+            GroupMember.user_id == user_id,
+        )
+    )
+    return or_(direct, via_group)
+
+
+def shared_only_with(user_id: str) -> ColumnElement[bool]:
+    """Điều kiện SQL cho danh sách cuộc họp người khác chia sẻ với người dùng."""
+    return and_(Meeting.owner_id != user_id, shared_with(user_id))
+
+
 def readable_by(user_id: str) -> ColumnElement[bool]:
-    """Điều kiện SQL cho các cuộc họp người dùng có quyền đọc (tạm giới hạn ở chủ cuộc họp)."""
-    return owned_by(user_id)
+    """Điều kiện SQL cho mọi cuộc họp mà người dùng có quyền đọc (chủ hoặc người xem)."""
+    return or_(owned_by(user_id), shared_with(user_id))
+
+
+def _is_viewer(db: Session, meeting_id: str, user_id: str) -> bool:
+    """Kiểm tra người dùng có phải người xem của cuộc họp không (trực tiếp hoặc qua nhóm)."""
+    direct = exists(
+        select(1).where(
+            MeetingShare.meeting_id == meeting_id,
+            MeetingShare.user_id == user_id,
+        )
+    )
+    via_group = exists(
+        select(1)
+        .select_from(MeetingShare)
+        .join(GroupMember, GroupMember.group_id == MeetingShare.group_id)
+        .where(
+            MeetingShare.meeting_id == meeting_id,
+            GroupMember.user_id == user_id,
+        )
+    )
+    return bool(db.scalar(select(or_(direct, via_group))))
 
 
 def _authorize_meeting(
@@ -36,17 +83,34 @@ def _authorize_meeting(
     not_found_code: str = "MEETING_NOT_FOUND",
     not_found_message: str = _DEFAULT_NOT_FOUND_MESSAGE,
 ) -> tuple[Meeting, Access]:
-    """Xác định quyền với cuộc họp. Bước refactor này chưa mở quyền cho người xem."""
-    _ = need
-    if meeting is None or meeting.owner_id != user_id:
-        if locked and meeting is not None:
-            db.rollback()
+    """Xác định vai trò với cuộc họp. Chủ cuộc họp không phát sinh thêm truy vấn nào."""
+    if meeting is None:
         raise APIError(
             code=not_found_code,
             message=not_found_message,
             status_code=status.HTTP_404_NOT_FOUND,
         )
-    return meeting, "owner"
+    if meeting.owner_id == user_id:
+        return meeting, "owner"
+
+    viewer = _is_viewer(db, meeting.id, user_id)
+    if locked:
+        # Nhả khóa hàng cuộc họp ngay khi người gọi không phải chủ sở hữu.
+        db.rollback()
+    if viewer:
+        if need == "write":
+            raise APIError(
+                code="FORBIDDEN",
+                message="Bạn chỉ có quyền xem cuộc họp này.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return meeting, "viewer"
+
+    raise APIError(
+        code=not_found_code,
+        message=not_found_message,
+        status_code=status.HTTP_404_NOT_FOUND,
+    )
 
 
 def require_meeting(

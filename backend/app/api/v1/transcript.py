@@ -48,13 +48,14 @@ def get_meeting_transcript(
     db: Annotated[Session, Depends(get_db)],
 ) -> TranscriptOut:
     """Trả về dữ liệu transcript của cuộc họp từ cơ sở dữ liệu."""
-    meeting, _, (diarization_status,) = require_meeting_with_columns(
+    meeting, access, (diarization_status,) = require_meeting_with_columns(
         db,
         meeting_id,
         current_user.id,
         meeting_diarization_status(),
         need="read",
     )
+    is_viewer = access == "viewer"
     transcript_status = transcript_read_status(meeting.status, diarization_status)
     if transcript_status == "ready":
         speakers = (
@@ -91,7 +92,7 @@ def get_meeting_transcript(
                 label=spk.label,
                 default_name=spk.default_name,
                 display_name=spk.display_name,
-                is_edited=spk.display_name != spk.default_name,
+                is_edited=False if is_viewer else spk.display_name != spk.default_name,
                 color_index=idx % 10,
                 segment_count=int(speaker_stats[spk.id]["count"]),
                 speaking_time_sec=round(float(speaker_stats[spk.id]["time"]), 2),
@@ -106,10 +107,14 @@ def get_meeting_transcript(
                 start_sec=seg.start_sec,
                 end_sec=seg.end_sec,
                 speaker_id=seg.speaker_id,
-                ai_speaker_id=seg.ai_speaker_id,
+                ai_speaker_id=seg.speaker_id if is_viewer else seg.ai_speaker_id,
                 text=seg.text,
-                ai_text=seg.ai_text,
-                is_edited=seg.text != seg.ai_text or seg.speaker_id != seg.ai_speaker_id,
+                ai_text=seg.text if is_viewer else seg.ai_text,
+                is_edited=(
+                    False
+                    if is_viewer
+                    else (seg.text != seg.ai_text or seg.speaker_id != seg.ai_speaker_id)
+                ),
                 confidence=seg.confidence,
                 flags=read_segment_flags(seg.flags),
                 version=seg.version,
