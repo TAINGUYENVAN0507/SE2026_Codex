@@ -6,6 +6,7 @@ import {
   deleteGroup,
   getGroup,
   removeGroupMember,
+  renameGroup,
 } from '../api/client'
 import { useMe } from '../features/auth/useMe'
 import { groupError } from '../features/groups/feedback'
@@ -23,6 +24,8 @@ export function GroupDetailPage() {
     queryFn: () => getGroup(groupId),
   })
   const [adding, setAdding] = useState(false),
+    [renaming, setRenaming] = useState(false),
+    [name, setName] = useState(''),
     [email, setEmail] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -80,7 +83,67 @@ export function GroupDetailPage() {
           g && (
             <>
               <div className="page-heading">
-                <h1>{g.name}</h1>
+                <div>
+                  {renaming ? (
+                    <form
+                      className="inline-controls"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        if (!name.trim()) {
+                          setError('Tên nhóm không được để trống.')
+                          return
+                        }
+                        void change(
+                          () => renameGroup(groupId, name.trim()),
+                          () => setRenaming(false),
+                        )
+                      }}
+                    >
+                      <label className="sr-only" htmlFor="rename-group">
+                        Tên nhóm
+                      </label>
+                      <input
+                        id="rename-group"
+                        value={name}
+                        maxLength={100}
+                        required
+                        disabled={busy}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                      <button className="button primary" disabled={busy}>
+                        Lưu tên
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setRenaming(false)
+                          setError('')
+                        }}
+                      >
+                        Hủy
+                      </button>
+                    </form>
+                  ) : (
+                    <h1>{g.name}</h1>
+                  )}
+                  <p className="page-description">
+                    {g.member_count} thành viên ·{' '}
+                    {g.is_owner ? 'Bạn là chủ nhóm' : 'Bạn là thành viên'}
+                  </p>
+                </div>
+                {g.is_owner && !renaming && (
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setName(g.name)
+                      setRenaming(true)
+                      setError('')
+                    }}
+                  >
+                    Đổi tên nhóm
+                  </button>
+                )}
               </div>
               {!adding && !confirm && error && (
                 <p role="alert" className="form-error">
@@ -136,6 +199,48 @@ export function GroupDetailPage() {
                   ))}
                 </ul>
               </section>
+              <section
+                className="group-exit"
+                aria-label="Quản lý tư cách thành viên"
+              >
+                <div>
+                  <h2>Rời nhóm</h2>
+                  <p>
+                    {g.is_owner
+                      ? 'Quyền chủ nhóm sẽ chuyển cho người vào sớm nhất. Nhóm rỗng sẽ bị xóa.'
+                      : 'Bạn sẽ mất quyền xem những cuộc họp chỉ được chia sẻ qua nhóm này.'}
+                  </p>
+                </div>
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    setError('')
+                    setConfirm({ kind: 'leave' })
+                  }}
+                >
+                  Rời nhóm
+                </button>
+              </section>
+              {g.is_owner && (
+                <section className="group-exit">
+                  <div>
+                    <h2>Xóa nhóm</h2>
+                    <p>
+                      Xóa nhóm và các lượt chia sẻ cho nhóm. Cuộc họp gốc vẫn
+                      được giữ.
+                    </p>
+                  </div>
+                  <button
+                    className="button danger"
+                    onClick={() => {
+                      setError('')
+                      setConfirm({ kind: 'delete' })
+                    }}
+                  >
+                    Xóa nhóm
+                  </button>
+                </section>
+              )}
               {adding && (
                 <Dialog
                   title="Thêm thành viên"
