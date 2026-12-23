@@ -5,17 +5,17 @@ description = "FastAPI backend cho Vietnamese Meeting Minutes Assistant"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "alembic>=1.13,<2",
+    "alembic>=1.20.1,<2",
     "argon2-cffi>=23.1.0",
-    "fastapi>=0.115,<1",
+    "fastapi>=0.168.3,<1",
     "psycopg[binary]>=3.2,<4",
-    "pydantic-settings>=2.5,<3",
+    "pydantic-settings>=2.16.4,<3",
     "pyjwt>=2.8,<3",
-    "python-multipart>=0.0.12,<1",
-    "sqlalchemy>=2.0,<3",
+    "python-multipart>=0.0.37,<1",
+    "sqlalchemy>=2.1.10,<3",
     "uvicorn[standard]>=0.30,<1",
     "meeting-pipeline",
-    "prometheus-client>=0.26.0",
+    "prometheus-client>=0.27.0",
     "fpdf2>=2.8,<3",
 ]
 
@@ -24,10 +24,10 @@ meeting-pipeline = { path = "../pipeline", editable = true }
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
-    "httpx>=0.27",
-    "httpx2>=2.16",
-    "ruff>=0.6",
+    "pytest>=9.2.0",
+    "httpx>=0.29.0",
+    "httpx2>=2.18.1",
+    "ruff>=0.17.8",
     "jsonschema>=4,<5",
     "allpairspy>=2.5.1",
     "pytest-cov>=7.1.0",
