@@ -27,6 +27,7 @@ export function NotesPanel({
   remote?: boolean
 }) {
   // Chỉ mở panel khi cần, rồi giữ state trong phiên khi chuyển tab.
+  const readOnly = meeting.access === 'viewer'
   const [opened, setOpened] = useState({
     summary: tab === 'summary',
     tasks: tab === 'tasks',
@@ -77,12 +78,20 @@ export function NotesPanel({
           <>
             {opened.summary && (
               <div hidden={tab !== 'summary'}>
-                <RemoteSummary meeting={meeting} onSeek={onSeek} />
+                <RemoteSummary
+                  meeting={meeting}
+                  onSeek={onSeek}
+                  readOnly={readOnly}
+                />
               </div>
             )}
             {opened.tasks && (
               <div hidden={tab !== 'tasks'}>
-                <RemoteTasks meeting={meeting} onSeek={onSeek} />
+                <RemoteTasks
+                  meeting={meeting}
+                  onSeek={onSeek}
+                  readOnly={readOnly}
+                />
               </div>
             )}
             {opened.history && (

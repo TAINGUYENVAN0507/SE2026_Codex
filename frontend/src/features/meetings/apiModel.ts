@@ -8,6 +8,8 @@ export function apiMeetingToView(
 ): Meeting {
   return {
     id: meeting.id,
+    access: meeting.access ?? 'owner',
+    ownerName: meeting.owner_name ?? null,
     version: meeting.version,
     title: meeting.title,
     date: meeting.meeting_date || meetingDay(meeting.created_at),

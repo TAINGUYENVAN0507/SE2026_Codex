@@ -18,6 +18,7 @@ import {
 } from './transcriptUtils'
 
 interface Props {
+  readOnly?: boolean
   meeting: Meeting
   pending?: boolean
   transcriptReady?: boolean
@@ -46,6 +47,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return <>{parts}</>
 }
 export function Transcript({
+  readOnly = false,
   meeting,
   pending = false,
   transcriptReady = false,
@@ -410,14 +412,16 @@ export function Transcript({
           />
           Theo đoạn đang phát
         </label>
-        <label className="follow-control">
-          <input
-            type="checkbox"
-            checked={aiOriginal}
-            onChange={(event) => setAiOriginal(event.target.checked)}
-          />
-          Bản AI gốc
-        </label>
+        {!readOnly && (
+          <label className="follow-control">
+            <input
+              type="checkbox"
+              checked={aiOriginal}
+              onChange={(event) => setAiOriginal(event.target.checked)}
+            />
+            Bản AI gốc
+          </label>
+        )}
       </div>
       <div className="transcript-scroll">
         <div
@@ -469,19 +473,21 @@ export function Transcript({
                   >
                     {p.name}
                   </button>
-                  <button
-                    aria-label={`Đổi tên ${p.name}`}
-                    onClick={() => {
-                      setRetrySpeaker(false)
-                      setEditingSpeaker(p.id)
-                      setSpeakerVersion(p.version)
-                      setSpeakerDraft(p.name)
-                      setSpeakerOriginal(p.name)
-                      setSpeakerError('')
-                    }}
-                  >
-                    <PencilSimpleIcon size={13} />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      aria-label={`Đổi tên ${p.name}`}
+                      onClick={() => {
+                        setRetrySpeaker(false)
+                        setEditingSpeaker(p.id)
+                        setSpeakerVersion(p.version)
+                        setSpeakerDraft(p.name)
+                        setSpeakerOriginal(p.name)
+                        setSpeakerError('')
+                      }}
+                    >
+                      <PencilSimpleIcon size={13} />
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -566,10 +572,10 @@ export function Transcript({
                   {active === s.id && (
                     <span className="playing-label">Đang chọn</span>
                   )}
-                  {s.edited && !aiOriginal && (
+                  {!readOnly && s.edited && !aiOriginal && (
                     <span className="edited-label">Đã sửa</span>
                   )}
-                  {!aiOriginal && !pending && (
+                  {!readOnly && !aiOriginal && !pending && (
                     <div className="segment-actions">
                       <select
                         aria-label={`Người nói đoạn ${s.id}`}
@@ -654,7 +660,7 @@ export function Transcript({
                         query={query}
                       />
                     </p>
-                    {s.edited && !aiOriginal && (
+                    {!readOnly && s.edited && !aiOriginal && (
                       <button
                         className="original-toggle"
                         onClick={() =>
@@ -668,7 +674,7 @@ export function Transcript({
                           : 'Xem bản AI gốc'}
                       </button>
                     )}
-                    {showOriginal === s.id && (
+                    {!readOnly && showOriginal === s.id && (
                       <p className="original-text">{s.originalText}</p>
                     )}
                   </>

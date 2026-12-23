@@ -1,3 +1,4 @@
+import { ReadOnlySummary } from './ReadOnlyNotes'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../../api/errors'
@@ -30,7 +31,7 @@ function editableContent(content: Content): Content {
   }
 }
 
-export function RemoteSummary({
+function EditableRemoteSummary({
   meeting,
   onSeek,
 }: {
@@ -471,5 +472,17 @@ export function RemoteSummary({
         </section>
       ))}
     </>
+  )
+}
+
+export function RemoteSummary(props: {
+  meeting: Meeting
+  onSeek: (seconds: number) => void
+  readOnly?: boolean
+}) {
+  return props.readOnly ? (
+    <ReadOnlySummary meeting={props.meeting} onSeek={props.onSeek} />
+  ) : (
+    <EditableRemoteSummary {...props} />
   )
 }

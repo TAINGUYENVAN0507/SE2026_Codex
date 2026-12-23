@@ -31,6 +31,8 @@ export interface Evidence {
   segmentId: string
 }
 export interface Meeting {
+  access?: 'owner' | 'viewer'
+  ownerName?: string | null
   version?: number
   id: string
   title: string

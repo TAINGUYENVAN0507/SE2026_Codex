@@ -51,13 +51,15 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
     queryKey: ['meeting', meetingId],
     queryFn: () => getMeeting(meetingId),
     refetchInterval: (query) =>
-      query.state.data &&
-      (['queued', 'processing'].includes(query.state.data.status) ||
-        ['queued', 'running', 'retry_scheduled'].includes(
-          query.state.data.latest_job?.status ?? '',
-        ))
-        ? 2_000
-        : false,
+      query.state.data?.access === 'viewer'
+        ? 5000
+        : query.state.data &&
+            (['queued', 'processing'].includes(query.state.data.status) ||
+              ['queued', 'running', 'retry_scheduled'].includes(
+                query.state.data.latest_job?.status ?? '',
+              ))
+          ? 2_000
+          : false,
   })
   const transcriptQuery = useTranscriptQuery(meetingId)
   const observedJob = useRef<{ meetingId: string; id: string } | null>(null)
@@ -256,6 +258,7 @@ function Detail({
   jobId?: string
   audioInfo?: MeetingDetail['audio']
 }) {
+  const readOnly = meeting.access === 'viewer'
   const [localFile, setLocalFile] = useState<File | undefined>(
     remote ? undefined : file,
   )
@@ -376,18 +379,20 @@ function Detail({
             ) : (
               <div className="editable-title">
                 <h1>{meeting.title}</h1>
-                <button
-                  className="icon-button"
-                  aria-label="Đổi tên cuộc họp"
-                  onClick={() => {
-                    setTitle(meeting.title)
-                    titleVersion.current = meeting.version
-                    setRenameError('')
-                    setRename(true)
-                  }}
-                >
-                  <PencilSimpleIcon size={17} />
-                </button>
+                {!readOnly && (
+                  <button
+                    className="icon-button"
+                    aria-label="Đổi tên cuộc họp"
+                    onClick={() => {
+                      setTitle(meeting.title)
+                      titleVersion.current = meeting.version
+                      setRenameError('')
+                      setRename(true)
+                    }}
+                  >
+                    <PencilSimpleIcon size={17} />
+                  </button>
+                )}
               </div>
             )}
             <span className={`status-label ${meeting.status}`}>
@@ -422,13 +427,22 @@ function Detail({
           </div>
         </div>
         <div className="detail-actions">
-          {remote && <ShareMeetingButton meetingId={meeting.id} />}
-          {remote && (
+          {remote && !readOnly && <ShareMeetingButton meetingId={meeting.id} />}
+          {remote && !readOnly && (
             <DeleteMeetingButton meetingId={meeting.id} jobId={jobId} />
           )}
-          <ExportMenu meetingId={meeting.id} ready={transcriptReady} />
+          <ExportMenu
+            key={meeting.access}
+            meetingId={meeting.id}
+            ready={transcriptReady}
+          />
         </div>
       </header>
+      {readOnly && (
+        <p className="shared-notice" role="status">
+          Được chia sẻ bởi {meeting.ownerName || 'chủ cuộc họp'} · Chỉ xem
+        </p>
+      )}
       {jobId && (
         <JobStatusCard
           jobId={jobId}
@@ -437,6 +451,7 @@ function Detail({
       )}
       {remote && audioInfo ? (
         <RemoteAudioPlayer
+          allowFileSelection={!readOnly}
           key={meeting.id}
           audioInfo={audioInfo}
           meetingId={meeting.id}
@@ -494,29 +509,33 @@ function Detail({
         </div>
       )}
       <nav className="mobile-detail-tabs" aria-label="Nội dung cuộc họp">
-        {(['transcript', 'summary', 'tasks', 'history'] as const).map((t) => (
-          <button
-            key={t}
-            className={mobile === t ? 'selected' : ''}
-            aria-pressed={mobile === t}
-            onClick={() => {
-              setMobile(t)
-              if (t !== 'transcript') setSide(t)
-            }}
-          >
-            {
+        {(['transcript', 'summary', 'tasks', 'history'] as const)
+          .filter((t) => !readOnly || t !== 'history')
+          .map((t) => (
+            <button
+              key={t}
+              className={mobile === t ? 'selected' : ''}
+              aria-pressed={mobile === t}
+              onClick={() => {
+                setMobile(t)
+                if (t !== 'transcript') setSide(t)
+              }}
+            >
               {
-                transcript: 'Transcript',
-                summary: 'Tóm tắt',
-                tasks: 'Công việc',
-                history: 'Lịch sử',
-              }[t]
-            }
-          </button>
-        ))}
+                {
+                  transcript: 'Transcript',
+                  summary: 'Tóm tắt',
+                  tasks: 'Công việc',
+                  history: 'Lịch sử',
+                }[t]
+              }
+            </button>
+          ))}
       </nav>
       <div className="meeting-workspace" data-mobile={mobile}>
         <Transcript
+          key={`transcript-${meeting.access}`}
+          readOnly={readOnly}
           onSaved={onEditsSaved}
           meeting={meeting}
           pending={pending}
@@ -528,6 +547,7 @@ function Detail({
           onJobActive={onJobActive}
         />
         <NotesPanel
+          key={`notes-${meeting.access}`}
           meeting={meeting}
           tab={side}
           setTab={setSide}
