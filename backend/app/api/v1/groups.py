@@ -3,9 +3,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response, status
+from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
-from app.api.v1.pending import not_ready
+from app.api.deps import CurrentUser, get_current_user
+from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.group import (
     GroupDetailOut,
@@ -14,6 +15,15 @@ from app.schemas.group import (
     GroupMemberOut,
     GroupOut,
     GroupWrite,
+)
+from app.services.groups_service import (
+    add_member_by_email,
+    create_user_group,
+    delete_user_group,
+    get_group_detail,
+    list_user_groups,
+    remove_member_from_group,
+    rename_user_group,
 )
 
 UNAUTHENTICATED = {"model": ErrorResponse, "description": "Chưa đăng nhập"}
@@ -34,15 +44,22 @@ GroupId = Annotated[str, Path(description="UUID của nhóm")]
 
 
 @router.get("", response_model=GroupListOut, summary="Lấy các nhóm của tôi")
-def list_groups() -> GroupListOut:
+def list_groups(
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupListOut:
     """Chỉ trả nhóm mà người đang đăng nhập là thành viên."""
-    raise not_ready()
+    return list_user_groups(db, current_user.id)
 
 
 @router.post("", response_model=GroupOut, status_code=status.HTTP_201_CREATED, summary="Tạo nhóm")
-def create_group(payload: GroupWrite) -> GroupOut:
+def create_group(
+    payload: GroupWrite,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupOut:
     """Người tạo là chủ nhóm và là thành viên đầu tiên."""
-    raise not_ready()
+    return create_user_group(db, current_user.id, payload.name)
 
 
 @router.get(
@@ -51,9 +68,13 @@ def create_group(payload: GroupWrite) -> GroupOut:
     responses={404: NOT_A_MEMBER},
     summary="Lấy thông tin nhóm và thành viên",
 )
-def get_group(group_id: GroupId) -> GroupDetailOut:
+def get_group(
+    group_id: GroupId,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupDetailOut:
     """Thành viên thấy tên và email của nhau."""
-    raise not_ready()
+    return get_group_detail(db, group_id, current_user.id)
 
 
 @router.patch(
@@ -62,9 +83,14 @@ def get_group(group_id: GroupId) -> GroupDetailOut:
     responses={403: OWNER_ONLY, 404: NOT_A_MEMBER},
     summary="Đổi tên nhóm",
 )
-def rename_group(group_id: GroupId, payload: GroupWrite) -> GroupOut:
+def rename_group(
+    group_id: GroupId,
+    payload: GroupWrite,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupOut:
     """Chỉ chủ nhóm đổi được tên."""
-    raise not_ready()
+    return rename_user_group(db, group_id, current_user.id, payload.name)
 
 
 @router.delete(
@@ -73,9 +99,14 @@ def rename_group(group_id: GroupId, payload: GroupWrite) -> GroupOut:
     responses={403: OWNER_ONLY, 404: NOT_A_MEMBER},
     summary="Xóa nhóm",
 )
-def delete_group(group_id: GroupId) -> Response:
+def delete_group(
+    group_id: GroupId,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
     """Xóa luôn các lượt chia sẻ cho nhóm và tin nhắn của nhóm."""
-    raise not_ready()
+    delete_user_group(db, group_id, current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(
@@ -92,9 +123,14 @@ def delete_group(group_id: GroupId) -> Response:
     },
     summary="Thêm thành viên bằng email",
 )
-def add_group_member(group_id: GroupId, payload: GroupMemberAdd) -> GroupMemberOut:
+def add_group_member(
+    group_id: GroupId,
+    payload: GroupMemberAdd,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> GroupMemberOut:
     """Người mới xem được các cuộc họp và tin nhắn đã có trong nhóm."""
-    raise not_ready()
+    return add_member_by_email(db, group_id, current_user.id, payload.email)
 
 
 @router.delete(
@@ -112,9 +148,12 @@ def add_group_member(group_id: GroupId, payload: GroupMemberAdd) -> GroupMemberO
 def remove_group_member(
     group_id: GroupId,
     user_id: Annotated[str, Path(description="UUID của thành viên; là chính mình để rời nhóm")],
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """Xóa luôn các lượt chia sẻ của người đó cho nhóm.
 
     Chủ nhóm rời đi thì người vào nhóm sớm nhất thành chủ nhóm. Không còn ai thì xóa nhóm.
     """
-    raise not_ready()
+    remove_member_from_group(db, group_id, user_id, current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
