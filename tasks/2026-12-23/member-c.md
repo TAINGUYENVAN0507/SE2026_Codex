@@ -52,17 +52,19 @@ git checkout tainguyen && git fetch origin && git merge origin/main
   - `feat(contracts): define the group, sharing and chat API (SH-06)`
   - `docs(adr): record how sharing and chat work (SH-06)`
 
-### 2. [ ] Quy tắc riêng tư, chính sách dữ liệu, lời đồng ý (SH-06)
+### 2. [x] Quy tắc riêng tư, chính sách dữ liệu, lời đồng ý (SH-06)
+- **Commit:** `cbb5809`, `34cf53d`.
 - **Việc:** sửa `rules/privacy-security.md` và `docs/privacy/data-policy.md` theo mục Riêng tư của thiết kế; thêm PRIV-18, PRIV-19 vào bảng ID trong `rules/testing.md`; thêm ý "có thể được chia sẻ" vào lời xác nhận ở `frontend/src/pages/NewMeetingPage.tsx`.
 - **Xong khi:** phần đầu "Tôi xác nhận đã có sự đồng ý" giữ nguyên chữ, nên các test và script tìm theo câu này không phải sửa; các giới hạn đã biết có trong chính sách dữ liệu.
 - **Message:**
   - `docs(privacy): cover groups, shares and messages in the data policy (SH-06)`
   - `feat(frontend): say that a recording may be shared in the consent text (SH-06)`
 
-### 3. [ ] Test mọi API cuộc họp theo vai (PRIV-18)
+### 3. [x] Test mọi API cuộc họp theo vai (PRIV-18)
+- **Commit:** `d9d6b37`. 113 ca của các vai được chia sẻ là `xfail` cho tới khi có API của B.
 - **Việc:** test chạy bảng quyền trong thiết kế với 7 vai: chủ, được chia sẻ trực tiếp, xem qua nhóm, đã bị thu hồi, đã rời nhóm, người lạ, chưa đăng nhập.
 - **Xong khi:**
-  - Danh sách API lấy từ OpenAPI. Thêm API cuộc họp mới mà quên khai vai thì test đỏ.
+  - Danh sách API lấy từ route của ứng dụng, vì `/meetings/{id}/retry` không có trong OpenAPI. Thêm API cuộc họp mới mà quên khai vai thì test đỏ.
   - Chủ sửa một câu có chuỗi canary; người xem không thấy chuỗi đó ở API nào hay file xuất nào.
   - Bỏ thử từng điều kiện trong `access.py` thì có test đỏ. Ghi kết quả vào PR.
 - **Viết trước được:** bảng quyền và khung test không cần code của B. Chạy xanh sau khi việc 2 và 3 của B xong.
@@ -70,15 +72,16 @@ git checkout tainguyen && git fetch origin && git merge origin/main
 
 ## Đợt 2: chat
 
-### 4. [ ] Test riêng tư cho chat (PRIV-19)
+### 4. [x] Test riêng tư cho chat (PRIV-19)
+- **Commit:** `230803a`, và `ad5ce1b` sửa lỗi log mà việc này tìm ra: lỗi database bất ngờ in cả nội dung người dùng ra log container. 11 ca chờ API của B.
 - **Việc:** người ngoài hội thoại, người đã rời nhóm, người đã xóa tài khoản không đọc, không gửi, không đánh dấu đã đọc được. Người xem không gửi tiếp được thẻ cuộc họp. Thẻ không lộ tiêu đề sau khi thu hồi.
 - **Xong khi:** mọi API `/conversations` đều có trong bảng vai; chuỗi canary trong tin nhắn không có trong log của API.
 - **Message:** `test(privacy): keep outsiders out of conversations (PRIV-19)`
 
 ### 5. [ ] Demo nhiều tài khoản, review và merge (SH-06)
 - **Việc:**
-  - `backend/app/scripts/seed.py` tạo thêm hai tài khoản, một nhóm, một cuộc họp đã chia sẻ, vài tin nhắn. Nội dung tự viết, chạy lại nhiều lần không sinh thêm.
-  - `docs/demo/demo-plan.md` thêm đoạn diễn chia sẻ, thu hồi và chat.
+  - Chờ bảng của B: `backend/app/scripts/seed.py` tạo thêm hai tài khoản, một nhóm, một cuộc họp đã chia sẻ, vài tin nhắn. Nội dung tự viết, chạy lại nhiều lần không sinh thêm.
+  - `docs/demo/demo-plan.md` thêm đoạn diễn chia sẻ, thu hồi và chat. **Đã xong:** `217f997`.
   - Đợt 1: review, merge PR của B rồi của A. Đợt 2: như vậy.
 - **Xong khi:** chạy trọn kịch bản trên bản Compose với hai trình duyệt; `README.md` nêu tính năng mới; mỗi PR merge bằng merge commit sau khi CI xanh.
 - **Message:**
