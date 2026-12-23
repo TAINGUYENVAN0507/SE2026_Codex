@@ -130,7 +130,7 @@ Biên bản mong đợi (để so khi tập):
 | Phút | Màn hình | Thao tác | Nói gì |
 |---|---|---|---|
 | 0:00 | Slide hoặc trang đăng nhập | | Vấn đề: ghi biên bản họp mất thời gian, hay sót việc và hạn. Hệ thống nghe audio cuộc họp tiếng Việt và viết biên bản có căn cứ. |
-| 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Tài khoản do quản trị viên tạo; phiên đăng nhập bằng cookie HttpOnly. |
+| 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Người dùng tự đăng ký bằng link "Tạo tài khoản" rồi vào thẳng, hoặc quản trị viên tạo hộ; phiên đăng nhập bằng cookie HttpOnly. |
 | 1:30 | Danh sách → Tạo cuộc họp mới | Chọn file cuộc họp mẫu, đặt tên, Ngày họp, Số người nói dự kiến 3, tick xác nhận đồng ý | Phải có xác nhận đồng ý mới tải lên được. Audio lưu trên máy chủ của mình, tự xóa sau 14 ngày. |
 | 2:30 | Màn tiến độ 6 bước | Chờ, chỉ vào từng bước khi nó chạy | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu (chỉ nói câu này khi không bật `INFERENCE_URL`). Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
 | 3:30 | Trang chi tiết: transcript | Bấm phát audio; bấm một đoạn transcript | Mỗi đoạn có người nói và thời gian, audio và transcript chạy theo nhau. |

@@ -11,5 +11,6 @@ class ConfigOut(BaseModel):
     allowed_extensions: list[str] = Field(..., description="Danh sách đuôi file được hỗ trợ")
     export_formats: list[str] = Field(..., description="Danh sách các định dạng export hỗ trợ")
     llm_enabled: bool = Field(..., description="Cờ xác định tính năng LLM (tóm tắt) có bật không")
+    registration_enabled: bool = Field(..., description="Cờ cho phép tự đăng ký tài khoản")
 
     model_config = ConfigDict(extra="forbid")

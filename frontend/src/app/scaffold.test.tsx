@@ -30,6 +30,7 @@ function authenticatedClient() {
 describe('FE-01 route scaffold', () => {
   it.each([
     ['/login', 'Chào mừng trở lại'],
+    ['/register', 'Tạo tài khoản'],
     ['/meetings', 'Cuộc họp'],
     ['/meetings/new', 'Tạo cuộc họp mới'],
     ['/meetings/sprint-42', 'Họp kế hoạch sprint 42'],

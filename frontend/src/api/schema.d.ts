@@ -47,6 +47,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/register': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Tự đăng ký tài khoản
+     * @description Tạo tài khoản và vào luôn phiên đăng nhập của tài khoản đó.
+     */
+    post: operations['register_api_v1_auth_register_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/login': {
     parameters: {
       query?: never
@@ -726,6 +746,11 @@ export interface components {
        * @description Cờ xác định tính năng LLM (tóm tắt) có bật không
        */
       llm_enabled: boolean
+      /**
+       * Registration Enabled
+       * @description Cờ cho phép tự đăng ký tài khoản
+       */
+      registration_enabled: boolean
     }
     /**
      * EditActorOut
@@ -1313,6 +1338,27 @@ export interface components {
       version: number
     }
     /**
+     * RegisterRequest
+     * @description Thông tin tự đăng ký tài khoản. Email được chuẩn hóa về chữ thường.
+     */
+    RegisterRequest: {
+      /**
+       * Email
+       * @description Email đăng nhập
+       */
+      email: string
+      /**
+       * Display Name
+       * @description Tên hiển thị
+       */
+      display_name: string
+      /**
+       * Password
+       * @description Mật khẩu, giữ nguyên khoảng trắng
+       */
+      password: string
+    }
+    /**
      * SegmentPatch
      * @description Schema cập nhật nội dung hoặc người nói của đoạn transcript.
      */
@@ -1722,6 +1768,57 @@ export interface operations {
           'application/json': {
             [key: string]: string
           }
+        }
+      }
+    }
+  }
+  register_api_v1_auth_register_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegisterRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['LoginResponse']
+        }
+      }
+      /** @description Máy chủ đang tắt tự đăng ký */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Email đã được dùng */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Dữ liệu đăng ký không hợp lệ */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
         }
       }
     }

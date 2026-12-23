@@ -15,9 +15,13 @@ import {
 } from 'vitest'
 import { authHandlers, resetMockAuth } from '../mocks/auth'
 import { LoginPage } from './LoginPage'
+import configFixture from '../../../contracts/fixtures/api/config.json'
 import userMe from '../../../contracts/fixtures/api/user_me.json'
 
-const server = setupServer(...authHandlers)
+const server = setupServer(
+  ...authHandlers,
+  http.get('*/api/v1/config', () => HttpResponse.json(configFixture)),
+)
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {
   server.resetHandlers()

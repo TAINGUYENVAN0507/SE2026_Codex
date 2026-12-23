@@ -106,7 +106,7 @@ tunnel() {
     if [ "$code" != 200 ]; then
         echo "   Máy này chưa truy cập được URL (mã $code); thường do DNS chậm, thử lại sau vài phút."
     fi
-    echo "   Ai có URL đều mở được trang đăng nhập. Đóng bằng: $0 tunnel-stop"
+    echo "   Ai có URL đều tự đăng ký được (trừ khi ALLOW_REGISTRATION=false). Đóng bằng: $0 tunnel-stop"
 }
 
 case "${1:-}" in

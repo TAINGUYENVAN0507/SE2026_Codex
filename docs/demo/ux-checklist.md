@@ -207,7 +207,8 @@ liệu E2E, kiểm đường dẫn rồi gọi CLI cleanup chính thức.
 Chi tiết tái hiện, mong đợi/thực tế, mức độ và test hồi quy:
 [`bug-bash-2026-11-08.md`](bug-bash-2026-11-08.md).
 
-- API hiện không có tự đăng ký; tài khoản do CLI quản trị cung cấp.
+- Lúc đó API chưa có tự đăng ký; từ 2026-12-23 đã có trang `/register`
+  ([sign-up.spec.ts](../../frontend/e2e/flows/sign-up.spec.ts)).
 - Upload dùng giới hạn/định dạng server, có trạng thái lỗi và thử tải lại config.
   Khi upload đang chạy không đổi nguồn hoặc bật micro; bàn phím vẫn hủy được.
 - 48 mã lỗi công bố có thông báo riêng; không lộ raw message backend.

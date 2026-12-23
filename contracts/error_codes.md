@@ -20,10 +20,12 @@ Mọi mã lỗi tuân thủ quy ước:
 | `UNAUTHENTICATED` | 401 | Người dùng chưa đăng nhập hoặc session đã hết hạn | Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập. |
 | `INVALID_CREDENTIALS` | 401 | Email hoặc mật khẩu đăng nhập không chính xác | Email hoặc mật khẩu không chính xác. |
 | `FORBIDDEN` | 403 | Không có quyền truy cập hoặc thực hiện thao tác trên tài nguyên này | Bạn không có quyền thực hiện hành động này. |
+| `REGISTRATION_DISABLED` | 403 | Máy chủ tắt tự đăng ký (`ALLOW_REGISTRATION=false`) | Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên. |
 | `NOT_FOUND` | 404 | Tài nguyên được yêu cầu không tồn tại | Không tìm thấy tài nguyên được yêu cầu. |
 | `MEETING_NOT_FOUND` | 404 | Không tìm thấy cuộc họp với mã định danh cung cấp | Không tìm thấy cuộc họp được yêu cầu. |
 | `METHOD_NOT_ALLOWED` | 405 | Phương thức HTTP không được hỗ trợ cho endpoint này | Phương thức yêu cầu không được hỗ trợ. |
 | `CONFLICT` | 409 | Xung đột trạng thái tài nguyên | Xung đột dữ liệu hoặc trạng thái tài nguyên. |
+| `EMAIL_ALREADY_REGISTERED` | 409 | Email đăng ký đã có tài khoản (không phân biệt chữ hoa, chữ thường) | Email này đã có tài khoản. Hãy đăng nhập. |
 | `VERSION_CONFLICT` | 409 | Xung đột phiên bản do dữ liệu đã bị cập nhật ở nơi khác (Optimistic Locking) | Dữ liệu đã được cập nhật ở nơi khác. Vui lòng tải lại trang. |
 | `JOB_ALREADY_ACTIVE` | 409 | Cuộc họp đang có tiến trình xử lý chạy hoặc chờ retry; thao tác sửa transcript/người nói bị từ chối để tránh ghi đè | Cuộc họp hiện đang có một tiến trình xử lý đang chạy. |
 | `JOB_ALREADY_SUCCEEDED` | 409 | Tiến trình đã hoàn thành thành công, không thể chạy lại toàn bộ | Cuộc họp đã được xử lý thành công. |
