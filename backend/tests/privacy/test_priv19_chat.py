@@ -23,7 +23,7 @@ from tests.privacy.sharing_world import (
     waits_for_sharing,
 )
 
-SECRET = "CANARY_TIN_NHAN_5e0c"
+USER_TEXT = "CANARY_TIN_NHAN_5e0c"
 GROUP_NAME = "CANARY_TEN_NHOM_9d41"
 C = "/conversations/{conversation_id}"
 ROUTES = {("GET", f"{C}/messages"), ("POST", f"{C}/messages"), ("PUT", f"{C}/read")}
@@ -47,7 +47,7 @@ class Chat:
         self.direct = self.open("owner", "direct")
         self.group = next(c["id"] for c in self.listed("member") if c["group_id"] == world.group)
         for conversation in (self.direct, self.group):
-            self.send("owner", conversation, text(SECRET))
+            self.send("owner", conversation, text(USER_TEXT))
 
     def open(self, who: str, other: str) -> str:
         return self.world.done(
@@ -120,11 +120,11 @@ def test_priv19_nobody_chats_without_a_session(world: World) -> None:
 @waits_for_chat
 def test_priv19_leaving_the_group_closes_its_conversation(world: World) -> None:
     chat = Chat(world)
-    assert SECRET in [m["body"] for m in chat.read("member", chat.group)]
+    assert USER_TEXT in [m["body"] for m in chat.read("member", chat.group)]
     world.done("member", "DELETE", f"/groups/{world.group}/members/{world.users['member']}")
     for method, path, body in _requests(chat.group):
         assert world.call("member", method, path, json=body).status_code == 404
-    assert SECRET not in str(chat.listed("member"))
+    assert USER_TEXT not in str(chat.listed("member"))
 
 
 @waits_for_chat
@@ -190,7 +190,7 @@ def test_priv19_deleted_account_leaves_no_message_behind(world: World) -> None:
         for method, path, body in _requests(chat.group):
             assert world.call(who, method, path, json=body).status_code == 401
 
-    assert [m["body"] for m in chat.read("owner", chat.group)] == [SECRET]
+    assert [m["body"] for m in chat.read("owner", chat.group)] == [USER_TEXT]
     assert chat.direct not in {c["id"] for c in chat.listed("owner")}
 
 
@@ -212,7 +212,7 @@ def log() -> Iterator[io.StringIO]:
 
 
 def _broken_commit(self: Session) -> None:
-    raise RuntimeError(f"{SECRET} {GROUP_NAME} owner@example.com")
+    raise RuntimeError(f"{USER_TEXT} {GROUP_NAME} owner@example.com")
 
 
 @waits_for_sharing
@@ -238,10 +238,10 @@ def test_priv19_message_text_stays_out_of_the_log(
     chat = Chat(world)
     path = f"/conversations/{chat.direct}/messages"
     chat.read("direct", chat.direct)
-    assert world.call("owner", "POST", path, json=text(SECRET * 200)).status_code == 422
-    assert world.call("stranger", "POST", path, json=text(SECRET)).status_code == 404
+    assert world.call("owner", "POST", path, json=text(USER_TEXT * 200)).status_code == 422
+    assert world.call("stranger", "POST", path, json=text(USER_TEXT)).status_code == 404
     monkeypatch.setattr(Session, "commit", _broken_commit)
-    _expect_500(world, "POST", path, text(SECRET))
+    _expect_500(world, "POST", path, text(USER_TEXT))
     _assert_clean(log)
 
 
@@ -250,11 +250,11 @@ def _expect_500(world: World, method: str, path: str, body: dict[str, Any]) -> N
     world.client._transport.raise_server_exceptions = False
     response = world.call("owner", method, path, json=body)
     assert response.status_code == 500
-    assert SECRET not in response.text
+    assert USER_TEXT not in response.text
 
 
 def _assert_clean(log: io.StringIO) -> None:
     written = log.getvalue()
     assert '"path"' in written, "Log truy cập không được ghi nên test không chứng minh được gì"
-    for secret in (SECRET, GROUP_NAME, "@example.com"):
+    for secret in (USER_TEXT, GROUP_NAME, "@example.com"):
         assert secret not in written

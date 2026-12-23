@@ -16,7 +16,7 @@ import pytest
 
 from tests.privacy.test_privacy_access_log import _get_free_port, _wait_for_server
 
-SECRET = "CANARY_LOI_MAY_CHU_c41f"
+USER_TEXT = "CANARY_LOI_MAY_CHU_c41f"
 
 # Chuỗi canary đến từ request, nên nếu có trong log thì đó là dữ liệu người dùng bị in ra.
 FAILING_APP = """
@@ -57,16 +57,16 @@ def test_priv10_unexpected_error_logs_type_and_place_only(
         try:
             _wait_for_server(port)
             url = f"http://127.0.0.1:{port}/fail/{kind}"
-            response = httpx.post(url, json={"text": SECRET}, timeout=5.0)
+            response = httpx.post(url, json={"text": USER_TEXT}, timeout=5.0)
             time.sleep(0.2)
         finally:
             server.terminate()
             server.wait(timeout=10)
 
     assert response.status_code == 500
-    assert SECRET not in response.text
+    assert USER_TEXT not in response.text
     written = log_path.read_text(encoding="utf-8")
-    assert SECRET not in written
+    assert USER_TEXT not in written
     entries = [json.loads(line) for line in written.splitlines() if line.startswith("{")]
     failure = next(entry for entry in entries if entry.get("exception_type"))
     assert failure["exception_type"] == error
