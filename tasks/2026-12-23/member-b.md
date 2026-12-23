@@ -25,14 +25,16 @@ git checkout haquang && git fetch origin && git merge origin/main
 
 ## Đợt 1: nhóm và chia sẻ
 
-### 1. [ ] Bảng nhóm, thành viên, lượt chia sẻ (BE-20)
+### 1. [x] Bảng nhóm, thành viên, lượt chia sẻ (BE-20)
+- **Commit:** `c80c2b4`.
 - **Việc:** model `groups`, `group_members`, `meeting_shares` và migration `0011` có downgrade.
 - **File:** `app/db/models/`, `alembic/versions/`.
 - **Xong khi:** PostgreSQL chặn được lượt chia sẻ có cả nhóm lẫn người, lượt không có bên nào, và lượt trùng; nâng rồi hạ cấp trên database có dữ liệu không lỗi.
 - **Lưu ý:** nhiều file test tạo bảng SQLite theo danh sách viết tay (`tables = [...]`). Test nào gọi API bằng người không phải chủ sẽ cần thêm bảng mới.
 - **Message:** `feat(backend): add groups, members and meeting shares (BE-20)`
 
-### 2. [ ] Một chỗ kiểm quyền cho cuộc họp (BE-20, PRIV-12)
+### 2. [x] Một chỗ kiểm quyền cho cuộc họp (BE-20, PRIV-12)
+- **Commit:** `42bfb10`, `4dd576d`.
 - **Việc:** `app/services/meetings/access.py` với `readable_by` và `require_meeting` như thiết kế, thay 20 phép so `owner_id` ở 11 file:
 
   | File trong `app/` | Số chỗ |
@@ -53,7 +55,8 @@ git checkout haquang && git fetch origin && git merge origin/main
   - `refactor(backend): check meeting access in one place (BE-20, PRIV-12)`
   - `feat(backend): let viewers read a shared meeting without the AI original (BE-20, PRIV-18)`
 
-### 3. [ ] API nhóm và chia sẻ (BE-20)
+### 3. [x] API nhóm và chia sẻ (BE-20)
+- **Commit:** `2ec8ca1`, `8929fb1`, `805ec37`.
 - **Việc:** thay các router 501 của Đợt 1; `GET /meetings?scope=shared`; điền `access` và `owner_name`.
 - **Xong khi:**
   - Mỗi mã lỗi của Đợt 1 có một test.
@@ -66,7 +69,8 @@ git checkout haquang && git fetch origin && git merge origin/main
   - `feat(backend): share a meeting with a group or a person (BE-20)`
   - `feat(backend): list the meetings shared with me (BE-20)`
 
-### 4. [ ] Xóa dữ liệu nhóm và chia sẻ (BE-20, PRIV-13)
+### 4. [x] Xóa dữ liệu nhóm và chia sẻ (BE-20, PRIV-13)
+- **Commit:** `b09d852`, `538e3c3`.
 - **Việc:** `erase_user` chuyển chủ nhóm hoặc xóa nhóm rỗng, trong giao dịch cuối, sau khi đã khóa hàng `users`. Xóa cuộc họp thì lượt chia sẻ mất theo.
 - **File:** `app/services/erasure/service.py`, `tests/integration/test_erasure_postgres.py`.
 - **Xong khi:** trên PostgreSQL, xóa tài khoản rồi đếm lại thì không còn hàng nào trỏ tới người đó ở ba bảng mới; nhóm còn thành viên vẫn sống và có chủ mới; test ngân sách truy vấn khi xóa vẫn xanh.
