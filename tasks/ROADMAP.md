@@ -578,7 +578,7 @@ Bắt đầu từ `main` `13a8c8e`. Lỗi mới C tái hiện hoặc thấy khi 
 
 ### Đợt 25 (giao ngày 2026-12-23: `tasks/2026-12-23/`)
 
-Tính năng mới: nhóm, chia sẻ cuộc họp và chat. Thiết kế: [`docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md`](../docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md). Bắt đầu từ `main` `e37b8b8`, sau khi PR #123 của A được merge. Chat chỉ bắt đầu khi phần nhóm và chia sẻ đã vào `main`.
+Tính năng mới: nhóm, chia sẻ cuộc họp và chat. Thiết kế: [`docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md`](../docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md). Bắt đầu từ `main` `e37b8b8`, sau khi PR #123 của A được merge. Nộp dự án 26/12, tổng duyệt 25/12, nên mọi việc xong trong ngày 24/12; mốc từng PR ở `member-c.md`.
 
 | Member | Đợt 1: nhóm và chia sẻ | Đợt 2: chat |
 |---|---|---|

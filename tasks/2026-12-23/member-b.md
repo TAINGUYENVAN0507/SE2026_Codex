@@ -3,8 +3,12 @@
 - **Người làm:** B (`@minhquangha`), nhánh `haquang`.
 - **Số việc:** 6. Mỗi việc ít nhất một commit.
 - **Thiết kế:** [`docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md`](../../docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md). Bảng quyền, bảng dữ liệu, API và mã lỗi ở đó là chuẩn. Khi file này khác thiết kế thì theo thiết kế.
-- **Điều kiện bắt đầu:** PR hợp đồng API của C (việc 1 của C) đã vào `main`. PR đó có sẵn schema và router trả 501; B thay phần thân.
-- **Mở PR:** một PR cho Đợt 1 (việc 1–4), một PR cho Đợt 2 (việc 5–6). A cần PR của B để chạy test trình duyệt, nên B mở PR trước.
+- **Điều kiện bắt đầu:** PR hợp đồng API của C (việc 1 của C) đã vào `main`. PR đó có sẵn schema và router trả 501 (`raise not_ready()`); B thay phần thân rồi xóa `app/api/v1/pending.py` khi không còn chỗ nào dùng.
+- **Hạn (nộp dự án 26/12, tổng duyệt 25/12):**
+  - 24/12, 12:00: PR Đợt 1 (việc 1–4). A và C đều cần PR này, nên đây là mốc quan trọng nhất.
+  - 24/12, 18:00: PR Đợt 2 (việc 5–6).
+  - Trễ mốc nào thì báo C ngay, không đợi tới hạn.
+- **Mở PR:** một PR cho Đợt 1, một PR cho Đợt 2. A cần PR của B để chạy test trình duyệt, nên B mở PR trước.
 
 ## Bước 0
 
@@ -70,7 +74,7 @@ git checkout haquang && git fetch origin && git merge origin/main
 
 ## Đợt 2: chat
 
-Bắt đầu khi PR Đợt 1 của A và B đã vào `main`.
+Bắt đầu ngay khi PR Đợt 1 của B đã merge, không phải chờ A.
 
 ### 5. [ ] Bảng và API tin nhắn (BE-21)
 - **Việc:** `conversations`, `messages`, `conversation_reads`, migration `0012` (tạo hội thoại cho nhóm đã có), và 5 API của Đợt 2. Xóa dữ liệu tin nhắn nằm trong cùng PR.
@@ -95,6 +99,6 @@ Bắt đầu khi PR Đợt 1 của A và B đã vào `main`.
 
 ## Việc chung (không tính commit)
 
-- Hợp đồng REST do B sở hữu (`structure/contracts.md`). C viết thay lần này để A và B làm song song, nên **B phải xác nhận bằng comment trên PR hợp đồng trước khi C merge**.
+- Hợp đồng REST do B sở hữu (`structure/contracts.md`). C viết thay lần này để A và B làm song song, nên B đọc PR hợp đồng và comment chỗ nào không làm được, kể cả khi PR đã merge.
 - Trả lời khi A báo API khác hợp đồng.
 - Tick `[x]` và ghi hash commit vào file này, trên nhánh `haquang`.
