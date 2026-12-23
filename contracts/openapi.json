@@ -57,6 +57,68 @@
         }
       }
     },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Tự đăng ký tài khoản",
+        "description": "Tạo tài khoản và vào luôn phiên đăng nhập của tài khoản đó.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Máy chủ đang tắt tự đăng ký",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email đã được dùng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu đăng ký không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -2295,6 +2357,11 @@
             "type": "boolean",
             "title": "Llm Enabled",
             "description": "Cờ xác định tính năng LLM (tóm tắt) có bật không"
+          },
+          "registration_enabled": {
+            "type": "boolean",
+            "title": "Registration Enabled",
+            "description": "Cờ cho phép tự đăng ký tài khoản"
           }
         },
         "additionalProperties": false,
@@ -2304,7 +2371,8 @@
           "max_duration_sec",
           "allowed_extensions",
           "export_formats",
-          "llm_enabled"
+          "llm_enabled",
+          "registration_enabled"
         ],
         "title": "ConfigOut",
         "description": "Hợp đồng cấu hình hệ thống trả về cho frontend."
@@ -3357,6 +3425,40 @@
         ],
         "title": "MeetingPatch",
         "description": "Schema cập nhật thông tin cuộc họp (tiêu đề)."
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "description": "Email đăng nhập"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Display Name",
+            "description": "Tên hiển thị"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "Mật khẩu, giữ nguyên khoảng trắng"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "display_name",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "description": "Thông tin tự đăng ký tài khoản. Email được chuẩn hóa về chữ thường."
       },
       "SegmentPatch": {
         "properties": {

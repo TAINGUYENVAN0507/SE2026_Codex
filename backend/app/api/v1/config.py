@@ -25,4 +25,5 @@ def get_config(settings: Annotated[Settings, Depends(get_settings)]) -> ConfigOu
         allowed_extensions=sorted(f".{ext}" for ext in SUPPORTED_EXTENSIONS),
         export_formats=["txt", "json", "md"],
         llm_enabled=settings.WORKER_SUMMARIZATION_ENABLED,
+        registration_enabled=settings.ALLOW_REGISTRATION,
     )
