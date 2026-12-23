@@ -22,6 +22,7 @@ git checkout haquang && git fetch origin && git merge origin/main
 - Test có khóa hoặc `CASCADE` phải chạy trên PostgreSQL thật, đặt trong `backend/tests/integration/`.
 - Hợp đồng chỉ được thêm, không đổi tên hay xóa field. Cần đổi thì báo A và C trên PR.
 - Log chỉ ghi ID.
+- C đã viết sẵn test quyền: `tests/privacy/test_priv18_roles.py` và `test_priv19_chat.py`. Các ca chờ API của B đang là `xfail` và **tự bật** khi file router không còn chữ `not_ready`, nên B không phải sửa test. Đợt 1 xong khi PRIV-18 xanh, Đợt 2 xong khi PRIV-19 xanh. Thấy test sai so với thiết kế thì báo C.
 
 ## Đợt 1: nhóm và chia sẻ
 

@@ -2,12 +2,32 @@
 
 import json
 import logging
+import sysconfig
 from contextvars import ContextVar
 from datetime import UTC, datetime
+from pathlib import Path
+from traceback import walk_tb
+from types import TracebackType
 from typing import Any
 
 # ContextVar lưu trữ request_id của request hiện tại
 current_request_id: ContextVar[str | None] = ContextVar("current_request_id", default=None)
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_LIBRARY_DIRS = tuple(sysconfig.get_paths()[name] for name in ("stdlib", "purelib", "platlib"))
+
+
+def _failing_line(trace: TracebackType | None) -> str | None:
+    """Dòng cuối thuộc mã của dự án, không kèm đường dẫn tuyệt đối."""
+    place = None
+    for frame, line in walk_tb(trace):
+        filename = frame.f_code.co_filename
+        if filename.startswith(_LIBRARY_DIRS):
+            continue
+        path = Path(filename)
+        name = path.relative_to(_BACKEND_DIR) if path.is_relative_to(_BACKEND_DIR) else path.name
+        place = f"{name}:{line}"
+    return place
 
 
 class JSONLogFormatter(logging.Formatter):
@@ -60,9 +80,10 @@ class JSONLogFormatter(logging.Formatter):
                 log_entry[key] = val
 
         if record.exc_info and not record.exc_text:
-            # Chỉ ghi tên loại exception, không ghi message hoặc stack trace chứa PII
-            exc_type = record.exc_info[0]
+            # Chỉ ghi loại và vị trí, không ghi message hoặc stack trace chứa PII
+            exc_type, _, trace = record.exc_info
             log_entry["exception_type"] = exc_type.__name__ if exc_type else "Exception"
+            log_entry["exception_at"] = _failing_line(trace)
 
         return json.dumps(log_entry, ensure_ascii=False)
 
@@ -94,3 +115,10 @@ def setup_logging(log_level: int = logging.INFO) -> None:
         stream_handler = logging.StreamHandler()
         stream_handler.setFormatter(JSONLogFormatter())
         root_logger.addHandler(stream_handler)
+
+    # Uvicorn gắn sẵn handler in cả message của exception, trong đó có thể có dữ liệu người dùng
+    # (SQLAlchemy kèm tham số câu lệnh). Đưa các logger này về handler JSON ở trên.
+    for name in ("uvicorn", "uvicorn.error"):
+        server_logger = logging.getLogger(name)
+        server_logger.handlers.clear()
+        server_logger.propagate = True

@@ -40,7 +40,7 @@ Lấy tin mới: hỏi máy chủ theo chu kỳ, như các trang hiện tại, t
 | `GET /meetings/{id}`, `/transcript`, `/summary`, `/action-items`, `/audio`; `GET /jobs/{id}` | 200 | 200 | 404 |
 | `GET /meetings/{id}/export` bản hiện tại | 200 | 200 | 404 |
 | `GET /meetings/{id}/export?variant=ai_original`, `GET /meetings/{id}/edits` | 200 | 403 | 404 |
-| `PATCH`, `DELETE /meetings/{id}`; `PATCH` segment, speaker; `PUT /summary`; thêm, sửa, xóa công việc; `POST /jobs` | như cũ | 403 | 404 |
+| `PATCH`, `DELETE /meetings/{id}`; `PATCH` segment, speaker; `PUT /summary`; thêm, sửa, xóa công việc; `POST /jobs`, `POST /retry` | như cũ | 403 | 404 |
 | Mọi thao tác trên `/meetings/{id}/shares` | có | 403 | 404 |
 
 - Người khác luôn nhận 404 như hiện nay (PRIV-12). Người xem đã biết cuộc họp tồn tại nên nhận 403 `FORBIDDEN`.
@@ -192,7 +192,7 @@ Biên bản   Cuộc họp   Nhóm   Tin nhắn (3)                    ⚙  Lan 
 
 ## Kiểm thử bắt buộc
 
-- **PRIV-18:** ma trận quyền ở trên, chạy với chủ, người được chia sẻ trực tiếp, người xem qua nhóm, người đã bị thu hồi, người đã rời nhóm, người lạ, người chưa đăng nhập. Danh sách API lấy từ OpenAPI: API cuộc họp mới mà chưa có trong ma trận thì test đỏ.
+- **PRIV-18:** ma trận quyền ở trên, chạy với chủ, người được chia sẻ trực tiếp, người xem qua nhóm, người đã bị thu hồi, người đã rời nhóm, người lạ, người chưa đăng nhập. Danh sách API lấy từ route của ứng dụng (OpenAPI thiếu `POST /meetings/{id}/retry`): API cuộc họp mới mà chưa có trong ma trận thì test đỏ.
 - **PRIV-19:** người ngoài hội thoại không đọc, không gửi, không đánh dấu được; nội dung tin không có trong log.
 - PostgreSQL thật: hai người gửi cùng lúc không trùng `seq` và không sót tin; gửi lại cùng `client_message_id` chỉ có một tin; xóa tài khoản và cuộc họp không để sót hàng nào.
 - Trình duyệt, API thật, hai tài khoản: chia sẻ, xem, thu hồi rồi mất quyền; nhắn tin và mở thẻ cuộc họp.

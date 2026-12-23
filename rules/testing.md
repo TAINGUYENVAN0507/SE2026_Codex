@@ -26,7 +26,7 @@ Các bộ evidence trong kế hoạch triển khai (mục 10.4) có ID cho từn
 |---|---|---|---|
 | Edit audit | AUD-01…12 | `tests/audit/` | B |
 | Timeout và retry | RT-01…15 | `tests/reliability/` (B). Phần cấp stage ở `pipeline/tests/unit/test_runner.py` (C). RT-11 là E2E (A). | B, C, A |
-| No secret recording và privacy | PRIV-01…09 (frontend), PRIV-10…17 (backend) | `frontend/e2e/privacy/`, `tests/privacy/` | A, B |
+| No secret recording và privacy | PRIV-01…09 (frontend), PRIV-10…19 (backend); PRIV-18 là quyền theo vai, PRIV-19 là chat | `frontend/e2e/privacy/`, `tests/privacy/` | A, B, C |
 
 Ví dụ đã có: `test_rt01_stage_timeout_kills_subprocess`, `test_rt02_diarize_failure_falls_back_on_last_attempt`, `test_rt14_summary_failure_then_regenerate_without_asr`, `test_rt15_cancel_between_stages`.
 

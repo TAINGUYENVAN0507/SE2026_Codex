@@ -138,3 +138,10 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
 - Đọc PR hợp đồng của C, thấy thiếu field nào thì comment ngay trên PR đó, kể cả khi đã merge.
 - Thấy API thật khác hợp đồng thì báo B trên PR, không sửa riêng ở giao diện.
 - Tick `[x]` và ghi hash commit vào file này, trên nhánh `vantuong`.
+
+
+## Tiến độ chuẩn bị Bước 0 — 23/12
+
+- Bản gỡ conflict PDF: `3157e4e`; giữ `export_formats` và `formats.map(...)`, bổ sung PDF và giữ nhãn “Bản in (.pdf)” từ main.
+- Đã nhận main `3686a60`, gồm cập nhật consent/privacy của C. 518 test / 95 file, lint, format và build local đạt; coverage dòng 91,43%, nhánh 86,92%. [Bằng chứng](../../docs/evidence/final/pr123-publish-2026-12-23.json).
+- Bước 0 **chưa hoàn thành** cho đến khi PR #123 được C merge vào main. Chưa bắt đầu hay tick việc 1–11, chưa triển khai 12 nhóm audit đang để sau. Commit đồng bộ không tính chỉ tiêu công việc.

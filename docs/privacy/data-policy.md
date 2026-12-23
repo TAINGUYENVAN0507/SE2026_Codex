@@ -6,13 +6,14 @@ Tài liệu này quy định chi tiết về các loại dữ liệu, vị trí 
 
 ## 1. Danh mục và phân loại dữ liệu
 
-Hệ thống phân loại dữ liệu thành 4 nhóm chính:
+Hệ thống phân loại dữ liệu thành 5 nhóm chính:
 
 | Nhóm dữ liệu | Thành phần cụ thể | Mục đích sử dụng | Mức độ nhạy cảm |
 |---|---|---|---|
 | **Dữ liệu âm thanh (Audio)** | Tệp ghi âm cuộc họp gốc (`.wav`, `.mp3`, `.m4a`, `.webm`, `.flac`, `.ogg`, `.aac`) | Làm đầu vào cho quá trình nhận dạng giọng nói (ASR, VAD, Diarization) và phát lại trên giao diện người dùng | Rất cao |
 | **Dữ liệu trung gian (Artifacts)** | Các tệp JSON trung gian sinh ra bởi từng stage của pipeline: `preprocess.json`, `vad.json`, `asr.json`, `diarization.json`, `transcript.json`, `summary.json`, `audio.wav` | Phục vụ checkpoint/resume khi retry tiến trình xử lý mà không phải chạy lại từ đầu | Cao |
 | **Dữ liệu nghiệp vụ (Business Data)** | Siêu dữ liệu cuộc họp, danh sách người nói (`speakers`), văn bản phân đoạn (`segments`), tóm tắt (`summaries`), nhiệm vụ (`action_items`), lịch sử chỉnh sửa (`edit_events`) | Hiển thị, cho phép người dùng chỉnh sửa và xuất biên bản cuộc họp | Cao |
+| **Dữ liệu chia sẻ và trao đổi** | Nhóm (`groups`), thành viên (`group_members`), lượt chia sẻ (`meeting_shares`), hội thoại (`conversations`), tin nhắn (`messages`), mốc đã đọc (`conversation_reads`) | Cho người khác xem cuộc họp và nhắn tin về cuộc họp | Cao |
 | **Dữ liệu vận hành (Operational Data)** | Bản ghi chống gọi trùng (`idempotency_keys`), trạng thái tiến trình xử lý (`jobs`). Nhật ký hệ thống (container logs) xoay vòng độc lập theo dung lượng | Đảm bảo tính nhất quán của hệ thống, chống replay request, kiểm soát lỗi và giám sát vận hành | Trung bình |
 
 ---
@@ -23,7 +24,7 @@ Hệ thống phân loại dữ liệu thành 4 nhóm chính:
    - Tệp âm thanh gốc: `appdata/audio/{meeting_id}/original.<ext>`
    - Thư mục làm việc của job (Artifacts): `appdata/artifacts/{meeting_id}/{job_id}/`
 2. **Cơ sở dữ liệu quan hệ (PostgreSQL 16):**
-   - Toàn bộ thông tin tài khoản người dùng (`users`), cuộc họp (`meetings`), tiến trình (`jobs`), kết quả AI gốc (`ai_outputs`), văn bản transcript (`segments`), người nói (`speakers`), tóm tắt (`summaries`), công việc (`action_items`), sự kiện kiểm toán (`edit_events`), và khóa idempotent (`idempotency_keys`).
+   - Toàn bộ thông tin tài khoản người dùng (`users`), cuộc họp (`meetings`), tiến trình (`jobs`), kết quả AI gốc (`ai_outputs`), văn bản transcript (`segments`), người nói (`speakers`), tóm tắt (`summaries`), công việc (`action_items`), sự kiện kiểm toán (`edit_events`), nhóm, lượt chia sẻ, tin nhắn, và khóa idempotent (`idempotency_keys`).
 3. **Bộ nhớ tạm thời phía Client (Frontend):**
    - Chỉ lưu phiên làm việc (access token) trong cookie HttpOnly hoặc bộ nhớ ram của trình duyệt. Không lưu cache âm thanh hoặc transcript lâu dài trên LocalStorage.
 
@@ -39,13 +40,14 @@ Thời hạn lưu trữ được cấu hình qua biến môi trường để d�
 | **Tệp trung gian (Artifacts)** | 14 ngày (cùng kỳ với audio) | `AUDIO_RETENTION_DAYS=14` | Tự động xóa toàn bộ thư mục `artifacts/{meeting_id}/` trên ổ đĩa khi dọn dẹp audio. |
 | **Dữ liệu vận hành (`idempotency_keys`)** | 28 ngày kể từ khi tạo | `OPERATIONAL_RETENTION_DAYS=28` | Tự động xóa các bản ghi quá 28 ngày khỏi bảng `idempotency_keys`. |
 | **Văn bản cuộc họp trong DB** | Không tự động xóa | — | Lưu trữ trong cơ sở dữ liệu cho tới khi người dùng chủ động thực hiện thao tác xóa cuộc họp hoặc xóa tài khoản. |
+| **Nhóm, lượt chia sẻ, tin nhắn** | Không tự động xóa | — | Lưu cho tới khi thu hồi chia sẻ, xóa nhóm, xóa cuộc họp hoặc xóa tài khoản (Mục 4.3). |
 
 > [!NOTE]
 > Mốc thời gian hết hạn audio được tính toán ngay khi tạo cuộc họp: `retention_until = created_at + timedelta(days=AUDIO_RETENTION_DAYS)`. Tiến trình dọn dẹp chạy định kỳ sẽ chỉ xóa khi thời điểm hiện tại đã vượt qua mốc `retention_until`.
 
 > [!IMPORTANT]
 > Biến môi trường `OPERATIONAL_RETENTION_DAYS=28` **chỉ áp dụng duy nhất cho các bản ghi trong cơ sở dữ liệu (`idempotency_keys`)**.
-> Nhật ký container (Docker logs) **không tự động xóa theo ngày lịch** mà được xoay vòng theo dung lượng file (xem Mục 6.1). Tuyệt đối không được hiểu nhầm rằng log container sẽ tự xóa sau 28 ngày nếu cấu hình hạ tầng không thiết lập retention đó.
+> Nhật ký container (Docker logs) **không tự động xóa theo ngày lịch** mà được xoay vòng theo dung lượng file (xem Mục 7.1). Tuyệt đối không được hiểu nhầm rằng log container sẽ tự xóa sau 28 ngày nếu cấu hình hạ tầng không thiết lập retention đó.
 
 ---
 
@@ -69,9 +71,35 @@ Khi người dùng gọi `DELETE /api/v1/meetings/{id}`:
 5. Xóa cuộc họp và kích hoạt cascade xóa các bản ghi liên quan trong DB (`segments`, `speakers`, `summaries`, `action_items`, `ai_outputs`, `edit_events`).
 6. Dọn dẹp thư mục cha rỗng khi worker hoàn tất việc dừng job bị hủy.
 
+### 4.3. Xóa dữ liệu chia sẻ và tin nhắn
+
+| Thao tác | Dữ liệu bị xóa |
+|---|---|
+| Thu hồi chia sẻ | Lượt chia sẻ đó. Người nhận mất quyền ở request kế tiếp, trừ khi còn được chia sẻ qua nơi khác. |
+| Rời nhóm hoặc bị xóa khỏi nhóm | Tư cách thành viên và các lượt chia sẻ của người đó cho nhóm. Tin đã gửi vẫn còn trong nhóm. |
+| Xóa nhóm | Thành viên, lượt chia sẻ cho nhóm, hội thoại và tin nhắn của nhóm. |
+| Xóa cuộc họp | Mọi lượt chia sẻ của cuộc họp. Thẻ cuộc họp trong tin nhắn còn lại nhưng không có tiêu đề hay liên kết. |
+| Xóa tài khoản | Tin nhắn đã gửi, tư cách thành viên, các lượt chia sẻ cho người đó và các hội thoại hai người có người đó. Nhóm do người đó làm chủ chuyển cho thành viên vào sớm nhất; không còn ai thì xóa nhóm. |
+
 ---
 
-## 5. Gửi dữ liệu ra bên thứ ba (External Services)
+## 5. Chia sẻ cuộc họp và nhắn tin
+
+- **Ai xem được:** chủ cuộc họp, người được chia sẻ trực tiếp, và thành viên hiện tại của nhóm được chia sẻ. Người vào nhóm sau cũng xem được các cuộc họp và tin nhắn đã có trong nhóm.
+- **Xem được gì:** biên bản, tóm tắt và công việc ở bản hiện tại, bản ghi âm, file xuất. Không xem được bản AI gốc và lịch sử sửa. Bản ghi âm là bản gốc, nên phần nội dung chủ đã sửa bỏ trong biên bản vẫn nghe được.
+- **Sự đồng ý:** khi tải lên, người dùng xác nhận đã có sự đồng ý của người tham gia, kể cả cho việc chia sẻ.
+- **Ai thấy email của ai:** thành viên cùng nhóm, hai người trong một hội thoại, và chủ cuộc họp với người mình đã chia sẻ.
+
+**Giới hạn đã biết:**
+
+- Thu hồi không lấy lại được file người nhận đã xuất.
+- Thêm một người vào nhóm không cần người đó đồng ý; người đó tự rời được.
+- Ai biết email của một tài khoản cũng nhắn được cho tài khoản đó; chưa có chức năng chặn.
+- Nhập một email cho biết email đó có tài khoản hay không. Trang đăng ký cũng cho biết điều này.
+
+---
+
+## 6. Gửi dữ liệu ra bên thứ ba (External Services)
 
 - **Nguyên tắc cốt lõi:** Hệ thống **tuyệt đối không gửi tệp âm thanh (audio)** ra bất kỳ dịch vụ bên thứ ba nào. Quá trình xử lý âm thanh (VAD, ASR, Diarization) hoàn toàn diễn ra on-premise (trong container nội bộ).
 - **Dịch vụ LLM tóm tắt (Claude API hoặc Gemini API, chọn bằng `LLM_PROVIDER`):**
@@ -83,18 +111,19 @@ Khi người dùng gọi `DELETE /api/v1/meetings/{id}`:
 
 ---
 
-## 6. Chính sách Nhật ký (Logging Policy)
+## 7. Chính sách Nhật ký (Logging Policy)
 
 Hệ thống tuân thủ nghiêm ngặt các quy tắc an toàn nhật ký (PRIV-10, PRIV-11):
 - **Những trường được phép ghi log:** `event`, `job_id`, `meeting_id`, `request_id`, `worker_id`, `stage`, `attempt`, `error_code`, `duration_sec`, `status`, `http_status`.
 - **Nghiêm cấm ghi log:**
   - Tuyệt đối không ghi nội dung âm thanh, transcript lời thoại, bản tóm tắt hoặc mô tả nhiệm vụ.
   - Tuyệt đối không ghi tiêu đề cuộc họp hoặc tên tệp âm thanh tải lên của người dùng.
+  - Tuyệt đối không ghi nội dung tin nhắn, tên nhóm hoặc email.
   - Tuyệt đối không ghi thông tin nhạy cảm: token JWT, API key, mật khẩu, header `Authorization`, cookie.
   - Tuyệt đối không ghi đường dẫn tuyệt đối của hệ điều hành vào thông báo lỗi trả về cho client.
 - Khi xảy ra lỗi hoặc exception ngoài dự kiến: hệ thống chỉ ghi lại loại lỗi (`error_type`) và vị trí mã nguồn, không in message chi tiết có thể chứa dữ liệu người dùng.
 
-### 6.1. Vòng đời và giới hạn dung lượng nhật ký container (AD-018)
+### 7.1. Vòng đời và giới hạn dung lượng nhật ký container (AD-018)
 
 - **Cơ chế xoay vòng theo dung lượng:**
   Trên Docker Compose (`docker-compose.yml`), các container `api` và `worker` được cấu hình driver ghi log `json-file` có giới hạn kích thước chặt chẽ:
