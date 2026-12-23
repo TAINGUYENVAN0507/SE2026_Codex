@@ -1,0 +1,493 @@
+"""Dịch vụ nghiệp vụ cho hội thoại và gửi/đọc tin nhắn theo thứ tự, chống gửi trùng (BE-21)."""
+
+import logging
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import status
+from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.errors import APIError
+from app.db.models.conversation import Conversation, ConversationRead, Message
+from app.db.models.group import Group, GroupMember
+from app.db.models.user import User
+from app.schemas.auth import UserOut
+from app.schemas.conversation import (
+    ConversationListOut,
+    ConversationOut,
+    MessageListOut,
+    MessageOut,
+    MessageSenderOut,
+)
+
+logger = logging.getLogger("backend.services.conversations")
+
+CONVERSATION_LIST_LIMIT = 100
+
+
+def utc_now() -> datetime:
+    """Trả về thời điểm hiện tại UTC (tách hàm để test dùng đồng hồ giả)."""
+    return datetime.now(UTC)
+
+
+def _conversation_not_found() -> APIError:
+    return APIError(
+        code="CONVERSATION_NOT_FOUND",
+        message="Không tìm thấy hội thoại được yêu cầu.",
+        status_code=status.HTTP_404_NOT_FOUND,
+    )
+
+
+def _is_participant(db: Session, conv: Conversation, user_id: str) -> bool:
+    if conv.group_id is None:
+        return user_id in (conv.user_a_id, conv.user_b_id)
+    return (
+        db.scalar(
+            select(GroupMember.user_id).where(
+                GroupMember.group_id == conv.group_id,
+                GroupMember.user_id == user_id,
+            )
+        )
+        is not None
+    )
+
+
+def _require_conversation(
+    db: Session,
+    conversation_id: str,
+    user_id: str,
+    *,
+    lock: bool = False,
+) -> Conversation:
+    stmt = select(Conversation).where(Conversation.id == conversation_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    conv = db.execute(stmt).scalar_one_or_none()
+    if conv is None or not _is_participant(db, conv, user_id):
+        if lock and conv is not None:
+            db.rollback()
+        raise _conversation_not_found()
+    return conv
+
+
+def _to_message_out(msg: Message, sender: User) -> MessageOut:
+    return MessageOut(
+        id=msg.id,
+        seq=msg.seq,
+        kind=msg.kind,  # type: ignore[arg-type]
+        sender=MessageSenderOut(id=sender.id, display_name=sender.display_name),
+        body=msg.body,
+        meeting=None,
+        created_at=msg.created_at,
+    )
+
+
+def _upsert_read_seq_in_tx(
+    db: Session,
+    conversation_id: str,
+    user_id: str,
+    seq: int,
+) -> None:
+    """Cập nhật mốc đã đọc trong cùng giao dịch, chỉ tăng không lùi."""
+    if db.get_bind().dialect.name == "postgresql":
+        stmt = pg_insert(ConversationRead).values(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            last_read_seq=seq,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[ConversationRead.conversation_id, ConversationRead.user_id],
+            set_={
+                "last_read_seq": func.greatest(
+                    ConversationRead.last_read_seq, stmt.excluded.last_read_seq
+                )
+            },
+        )
+        db.execute(stmt)
+        return
+
+    existing = db.execute(
+        select(ConversationRead).where(
+            ConversationRead.conversation_id == conversation_id,
+            ConversationRead.user_id == user_id,
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        db.add(
+            ConversationRead(
+                conversation_id=conversation_id,
+                user_id=user_id,
+                last_read_seq=seq,
+            )
+        )
+    elif seq > existing.last_read_seq:
+        existing.last_read_seq = seq
+
+
+def _build_conversation_out_batch(
+    db: Session,
+    conversations: list[Conversation],
+    current_user_id: str,
+) -> list[ConversationOut]:
+    """Dựng danh sách ConversationOut theo lô (O(1) truy vấn, không N+1)."""
+    if not conversations:
+        return []
+
+    conv_ids = [c.id for c in conversations]
+    group_ids = {c.group_id for c in conversations if c.group_id is not None}
+    other_user_ids = {
+        (c.user_b_id if c.user_a_id == current_user_id else c.user_a_id)
+        for c in conversations
+        if c.group_id is None
+    }
+    other_user_ids.discard(None)
+
+    groups_by_id: dict[str, Group] = {}
+    if group_ids:
+        groups_by_id = {
+            g.id: g for g in db.scalars(select(Group).where(Group.id.in_(group_ids))).all()
+        }
+
+    ranked_msgs = (
+        select(
+            Message.id.label("msg_id"),
+            func.row_number()
+            .over(partition_by=Message.conversation_id, order_by=Message.seq.desc())
+            .label("rn"),
+        )
+        .where(Message.conversation_id.in_(conv_ids))
+        .subquery()
+    )
+    last_messages = db.scalars(
+        select(Message)
+        .join(ranked_msgs, Message.id == ranked_msgs.c.msg_id)
+        .where(ranked_msgs.c.rn == 1)
+    ).all()
+    last_msg_by_conv = {m.conversation_id: m for m in last_messages}
+
+    unread_rows = db.execute(
+        select(Message.conversation_id, func.count(Message.id))
+        .outerjoin(
+            ConversationRead,
+            and_(
+                ConversationRead.conversation_id == Message.conversation_id,
+                ConversationRead.user_id == current_user_id,
+            ),
+        )
+        .where(
+            Message.conversation_id.in_(conv_ids),
+            Message.seq > func.coalesce(ConversationRead.last_read_seq, 0),
+        )
+        .group_by(Message.conversation_id)
+    ).all()
+    unread_by_conv = {cid: int(cnt) for cid, cnt in unread_rows}
+
+    user_ids_to_load = set(other_user_ids) | {m.sender_id for m in last_messages}
+    users_by_id: dict[str, User] = {}
+    if user_ids_to_load:
+        users_by_id = {
+            u.id: u for u in db.scalars(select(User).where(User.id.in_(user_ids_to_load))).all()
+        }
+
+    items: list[ConversationOut] = []
+    for conv in conversations:
+        last_msg = last_msg_by_conv.get(conv.id)
+        last_msg_out: MessageOut | None = None
+        if last_msg is not None and last_msg.sender_id in users_by_id:
+            last_msg_out = _to_message_out(last_msg, users_by_id[last_msg.sender_id])
+
+        if conv.group_id is not None:
+            grp = groups_by_id.get(conv.group_id)
+            if grp is None:
+                continue
+            items.append(
+                ConversationOut(
+                    id=conv.id,
+                    kind="group",
+                    title=grp.name,
+                    group_id=grp.id,
+                    other_user=None,
+                    last_message=last_msg_out,
+                    last_message_at=last_msg.created_at if last_msg else conv.last_message_at,
+                    unread_count=unread_by_conv.get(conv.id, 0),
+                )
+            )
+        else:
+            other_id = conv.user_b_id if conv.user_a_id == current_user_id else conv.user_a_id
+            other = users_by_id.get(other_id) if other_id else None
+            if other is None:
+                continue
+            items.append(
+                ConversationOut(
+                    id=conv.id,
+                    kind="direct",
+                    title=other.display_name,
+                    group_id=None,
+                    other_user=UserOut(
+                        id=other.id, email=other.email, display_name=other.display_name
+                    ),
+                    last_message=last_msg_out,
+                    last_message_at=last_msg.created_at if last_msg else conv.last_message_at,
+                    unread_count=unread_by_conv.get(conv.id, 0),
+                )
+            )
+    return items
+
+
+def list_user_conversations(db: Session, current_user_id: str) -> ConversationListOut:
+    """Liệt kê tối đa 100 hội thoại của người dùng, mới nhất đứng trước."""
+    in_group = exists(
+        select(1).where(
+            GroupMember.group_id == Conversation.group_id,
+            GroupMember.user_id == current_user_id,
+        )
+    )
+    conversations = list(
+        db.scalars(
+            select(Conversation)
+            .where(
+                or_(
+                    Conversation.user_a_id == current_user_id,
+                    Conversation.user_b_id == current_user_id,
+                    in_group,
+                )
+            )
+            .order_by(
+                func.coalesce(Conversation.last_message_at, Conversation.created_at).desc(),
+                Conversation.id.desc(),
+            )
+            .limit(CONVERSATION_LIST_LIMIT)
+        ).all()
+    )
+    return ConversationListOut(
+        items=_build_conversation_out_batch(db, conversations, current_user_id)
+    )
+
+
+def open_direct_conversation(
+    db: Session,
+    current_user_id: str,
+    email: str,
+) -> tuple[ConversationOut, bool]:
+    """Mở hội thoại hai người theo email. Trả về (ConversationOut, created)."""
+    target = db.scalar(select(User).where(func.lower(User.email) == email.lower()))
+    if target is None:
+        raise APIError(
+            code="USER_NOT_FOUND",
+            message="Không tìm thấy tài khoản với email này.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+    if target.id == current_user_id:
+        raise APIError(
+            code="CANNOT_TARGET_SELF",
+            message="Không thể mở hội thoại với chính mình.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
+    user_a_id, user_b_id = (
+        (current_user_id, target.id)
+        if current_user_id < target.id
+        else (target.id, current_user_id)
+    )
+    created = False
+
+    if db.get_bind().dialect.name == "postgresql":
+        inserted_id = db.scalar(
+            pg_insert(Conversation)
+            .values(
+                id=str(uuid.uuid4()),
+                group_id=None,
+                user_a_id=user_a_id,
+                user_b_id=user_b_id,
+                last_seq=0,
+                created_at=utc_now(),
+            )
+            .on_conflict_do_nothing(constraint="uq_conversations_direct_pair")
+            .returning(Conversation.id)
+        )
+        if inserted_id is not None:
+            conv = db.get(Conversation, inserted_id)
+            assert conv is not None
+            created = True
+        else:
+            conv = db.execute(
+                select(Conversation).where(
+                    Conversation.user_a_id == user_a_id,
+                    Conversation.user_b_id == user_b_id,
+                )
+            ).scalar_one()
+        db.commit()
+    else:
+        conv = db.execute(
+            select(Conversation).where(
+                Conversation.user_a_id == user_a_id,
+                Conversation.user_b_id == user_b_id,
+            )
+        ).scalar_one_or_none()
+        if conv is None:
+            conv = Conversation(
+                id=str(uuid.uuid4()),
+                group_id=None,
+                user_a_id=user_a_id,
+                user_b_id=user_b_id,
+                last_seq=0,
+                created_at=utc_now(),
+            )
+            try:
+                with db.begin_nested():
+                    db.add(conv)
+                    db.flush()
+                created = True
+            except IntegrityError:
+                conv = db.execute(
+                    select(Conversation).where(
+                        Conversation.user_a_id == user_a_id,
+                        Conversation.user_b_id == user_b_id,
+                    )
+                ).scalar_one()
+            db.commit()
+
+    if created:
+        logger.info(
+            "Đã mở hội thoại trực tiếp: conversation_id=%s actor_id=%s",
+            conv.id,
+            current_user_id,
+        )
+    out = _build_conversation_out_batch(db, [conv], current_user_id)[0]
+    return out, created
+
+
+def list_conversation_messages(
+    db: Session,
+    conversation_id: str,
+    current_user_id: str,
+    *,
+    after: int | None = None,
+    before: int | None = None,
+    limit: int = 50,
+) -> MessageListOut:
+    """Đọc tin nhắn theo seq tăng dần với số truy vấn cố định O(1)."""
+    if after is not None and before is not None:
+        raise APIError(
+            code="VALIDATION_ERROR",
+            message="Không thể gửi đồng thời cả tham số after và before.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
+    conv = _require_conversation(db, conversation_id, current_user_id)
+
+    stmt = (
+        select(Message, User)
+        .join(User, User.id == Message.sender_id)
+        .where(Message.conversation_id == conv.id)
+    )
+    if after is not None:
+        rows = list(
+            db.execute(
+                stmt.where(Message.seq > after).order_by(Message.seq.asc()).limit(limit)
+            ).all()
+        )
+    elif before is not None:
+        rows = list(
+            reversed(
+                db.execute(
+                    stmt.where(Message.seq < before).order_by(Message.seq.desc()).limit(limit)
+                ).all()
+            )
+        )
+    else:
+        rows = list(reversed(db.execute(stmt.order_by(Message.seq.desc()).limit(limit)).all()))
+
+    items = [_to_message_out(msg, sender) for msg, sender in rows]
+    return MessageListOut(items=items)
+
+
+def send_conversation_message(
+    db: Session,
+    conversation_id: str,
+    current_user_id: str,
+    *,
+    client_message_id: str,
+    body: str | None = None,
+    meeting_id: str | None = None,
+) -> tuple[MessageOut, bool]:
+    """Gửi tin nhắn chữ trong một giao dịch khóa hàng conversations, chống gửi trùng."""
+    conv = _require_conversation(db, conversation_id, current_user_id, lock=True)
+
+    existing = db.execute(
+        select(Message, User)
+        .join(User, User.id == Message.sender_id)
+        .where(
+            Message.conversation_id == conv.id,
+            Message.sender_id == current_user_id,
+            Message.client_message_id == client_message_id,
+        )
+    ).one_or_none()
+    if existing is not None:
+        msg, sender = existing
+        db.commit()
+        return _to_message_out(msg, sender), False
+
+    if meeting_id is not None:
+        db.rollback()
+        raise APIError(
+            code="NOT_IMPLEMENTED",
+            message="Thẻ cuộc họp được bổ sung ở bước tiếp theo.",
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        )
+
+    now = utc_now()
+    next_seq = conv.last_seq + 1
+    conv.last_seq = next_seq
+    conv.last_message_at = now
+
+    msg = Message(
+        id=str(uuid.uuid4()),
+        conversation_id=conv.id,
+        seq=next_seq,
+        sender_id=current_user_id,
+        kind="text",
+        body=body,
+        meeting_id=None,
+        client_message_id=client_message_id,
+        created_at=now,
+    )
+    db.add(msg)
+    db.flush()
+    _upsert_read_seq_in_tx(db, conv.id, current_user_id, next_seq)
+
+    sender = db.get(User, current_user_id)
+    assert sender is not None
+
+    db.commit()
+    db.refresh(msg)
+    logger.info(
+        "Đã gửi tin nhắn: conversation_id=%s message_id=%s seq=%s kind=%s sender_id=%s",
+        conv.id,
+        msg.id,
+        msg.seq,
+        msg.kind,
+        current_user_id,
+    )
+    return _to_message_out(msg, sender), True
+
+
+def mark_conversation_read(
+    db: Session,
+    conversation_id: str,
+    current_user_id: str,
+    seq: int,
+) -> None:
+    """Đánh dấu đã đọc tới mốc seq (chỉ tăng, không lùi)."""
+    conv = _require_conversation(db, conversation_id, current_user_id)
+    _upsert_read_seq_in_tx(db, conv.id, current_user_id, seq)
+    db.commit()
+    logger.info(
+        "Đã cập nhật mốc đọc: conversation_id=%s user_id=%s seq=%s",
+        conv.id,
+        current_user_id,
+        seq,
+    )

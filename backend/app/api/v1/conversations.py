@@ -3,9 +3,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
+from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
-from app.api.v1.pending import not_ready
+from app.api.deps import CurrentUser, get_current_user
+from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.conversation import (
     ConversationCreate,
@@ -15,6 +16,13 @@ from app.schemas.conversation import (
     MessageListOut,
     MessageOut,
     ReadUpdate,
+)
+from app.services.conversations_service import (
+    list_conversation_messages,
+    list_user_conversations,
+    mark_conversation_read,
+    open_direct_conversation,
+    send_conversation_message,
 )
 
 OUTSIDER = {
@@ -33,9 +41,12 @@ ConversationId = Annotated[str, Path(description="UUID của hội thoại")]
 
 
 @router.get("", response_model=ConversationListOut, summary="Lấy các hội thoại của tôi")
-def list_conversations() -> ConversationListOut:
+def list_conversations(
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> ConversationListOut:
     """Gồm hội thoại hai người và hội thoại của các nhóm đang tham gia."""
-    raise not_ready()
+    return list_user_conversations(db, current_user.id)
 
 
 @router.post(
@@ -52,9 +63,17 @@ def list_conversations() -> ConversationListOut:
     },
     summary="Mở hội thoại hai người",
 )
-def open_conversation(payload: ConversationCreate) -> ConversationOut:
+def open_conversation(
+    payload: ConversationCreate,
+    response: Response,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> ConversationOut:
     """Hội thoại của nhóm có sẵn cùng nhóm nên không cần mở."""
-    raise not_ready()
+    conv_out, created = open_direct_conversation(db, current_user.id, payload.email)
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return conv_out
 
 
 @router.get(
@@ -65,12 +84,21 @@ def open_conversation(payload: ConversationCreate) -> ConversationOut:
 )
 def list_messages(
     conversation_id: ConversationId,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
     after: Annotated[int | None, Query(ge=0, description="Lấy các tin có seq lớn hơn")] = None,
     before: Annotated[int | None, Query(ge=1, description="Lấy các tin có seq nhỏ hơn")] = None,
     limit: Annotated[int, Query(ge=1, le=100, description="Số tin tối đa")] = 50,
 ) -> MessageListOut:
     """Không gửi after và before thì trả các tin mới nhất. Gửi cả hai thì trả 422."""
-    raise not_ready()
+    return list_conversation_messages(
+        db,
+        conversation_id,
+        current_user.id,
+        after=after,
+        before=before,
+        limit=limit,
+    )
 
 
 @router.post(
@@ -100,9 +128,25 @@ def list_messages(
     },
     summary="Gửi tin chữ hoặc thẻ cuộc họp",
 )
-def send_message(conversation_id: ConversationId, payload: MessageCreate) -> MessageOut:
+def send_message(
+    conversation_id: ConversationId,
+    payload: MessageCreate,
+    response: Response,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> MessageOut:
     """Gửi thẻ cuộc họp là chia sẻ cuộc họp cho người kia hoặc cho nhóm."""
-    raise not_ready()
+    msg_out, created = send_conversation_message(
+        db,
+        conversation_id,
+        current_user.id,
+        client_message_id=str(payload.client_message_id),
+        body=payload.body,
+        meeting_id=payload.meeting_id,
+    )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return msg_out
 
 
 @router.put(
@@ -111,6 +155,12 @@ def send_message(conversation_id: ConversationId, payload: MessageCreate) -> Mes
     responses={404: OUTSIDER},
     summary="Đánh dấu đã đọc",
 )
-def mark_read(conversation_id: ConversationId, payload: ReadUpdate) -> Response:
+def mark_read(
+    conversation_id: ConversationId,
+    payload: ReadUpdate,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
     """Mốc đã đọc chỉ tăng, không lùi."""
-    raise not_ready()
+    mark_conversation_read(db, conversation_id, current_user.id, payload.seq)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
