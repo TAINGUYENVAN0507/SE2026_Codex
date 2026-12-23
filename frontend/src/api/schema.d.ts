@@ -2844,7 +2844,7 @@ export interface operations {
   export_meeting_api_v1_meetings__meeting_id__export_get: {
     parameters: {
       query?: {
-        /** @description Định dạng xuất: txt, json, md */
+        /** @description Định dạng xuất: txt, json, md, pdf */
         format?: string
         /** @description Biến thể nội dung: current hoặc ai_original */
         variant?: string
@@ -2867,6 +2867,7 @@ export interface operations {
           'application/json': string
           'text/plain': string
           'text/markdown': string
+          'application/pdf': string
         }
       }
       /** @description Không tìm thấy cuộc họp */

@@ -37,6 +37,7 @@ describe('FE-15 export menu', () => {
     ['Văn bản (.txt)', 'txt'],
     ['Dữ liệu (.json)', 'json'],
     ['Markdown (.md)', 'md'],
+    ['Bản in (.pdf)', 'pdf'],
   ])(
     'requests the selected format %s and AI variant',
     async (label, format) => {
@@ -89,6 +90,18 @@ describe('FE-15 export menu', () => {
       schema_version: '1.1',
       variant: 'current',
     })
+  })
+
+  it('downloads a PDF file through the shared MSW handler', async () => {
+    const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+    render(<ExportMenu meetingId={fixture.id} ready />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Xuất biên bản' }))
+    await user.click(screen.getByRole('button', { name: 'Bản in (.pdf)' }))
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    const [blob, name] = save.mock.calls[0]
+    expect(await blob.text()).toMatch(/^%PDF-/)
+    expect(name).toMatch(/\.pdf$/)
   })
 
   it('shows a toast for 409 and does not download', async () => {

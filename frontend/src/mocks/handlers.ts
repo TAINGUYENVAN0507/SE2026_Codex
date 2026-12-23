@@ -11,6 +11,7 @@ import actionItems from '../../../contracts/fixtures/api/action_items.json'
 import edits from '../../../contracts/fixtures/api/edits.json'
 import type { ActionItemData, SegmentData, SummaryData } from '../api/client'
 import { authHandlers } from './auth'
+import { samplePdf } from './samplePdf'
 import configFixture from '../../../contracts/fixtures/api/config.json'
 
 type CreatedMeeting = Omit<typeof meetingCreated.meeting, 'duration_sec'> & {
@@ -130,7 +131,7 @@ export const handlers = [
     const format = url.searchParams.get('format') || 'txt'
     const variant = url.searchParams.get('variant') || 'current'
     if (
-      !['txt', 'json', 'md'].includes(format) ||
+      !['txt', 'json', 'md', 'pdf'].includes(format) ||
       !['current', 'ai_original'].includes(variant)
     )
       return HttpResponse.json(
@@ -142,6 +143,13 @@ export const handlers = [
         },
         { status: 422 },
       )
+    if (format === 'pdf')
+      return new HttpResponse(samplePdf(), {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename*=UTF-8''hop-sprint-42-2026-10-15.pdf`,
+        },
+      })
     const original = variant === 'ai_original'
     const summary = editedSummary ?? summaryReady
     const data = {

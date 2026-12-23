@@ -1704,11 +1704,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Định dạng xuất: txt, json, md",
+              "description": "Định dạng xuất: txt, json, md, pdf",
               "default": "txt",
               "title": "Format"
             },
-            "description": "Định dạng xuất: txt, json, md"
+            "description": "Định dạng xuất: txt, json, md, pdf"
           },
           {
             "name": "variant",
@@ -1740,6 +1740,12 @@
               "text/markdown": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

@@ -5,7 +5,7 @@ import type { components } from '../../src/api/schema.js'
 type SummaryData = components['schemas']['SummaryOut']
 type TranscriptData = components['schemas']['TranscriptOut']
 
-test('FE-18: tóm tắt thật, evidence tua đúng audio và tải đủ TXT/MD/JSON', async ({
+test('FE-18: tóm tắt thật, evidence tua đúng audio và tải đủ TXT/MD/JSON/PDF', async ({
   page,
 }) => {
   // Pipeline fake tạo transcript 30 giây: audio tổng hợp phải đủ dài để kiểm seek.
@@ -52,9 +52,12 @@ test('FE-18: tóm tắt thật, evidence tua đúng audio và tải đủ TXT/MD
   await expect
     .poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime))
     .toBeCloseTo(segment!.start_sec, 1)
-  for (const format of ['txt', 'md', 'json'] as const) {
+  for (const format of ['txt', 'md', 'json', 'pdf'] as const) {
     const content = await downloadExport(page, format)
-    if (format === 'json') {
+    if (format === 'pdf') {
+      expect(content).toMatch(/^%PDF-/)
+      expect(content.trimEnd().endsWith('%%EOF')).toBe(true)
+    } else if (format === 'json') {
       const data = JSON.parse(content)
       expect(data.schema_version).toBe('1.1')
       expect(data.meeting.id).toBe(meeting.id)
