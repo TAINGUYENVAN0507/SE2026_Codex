@@ -14,6 +14,8 @@ asr = [
     "faster-whisper>=1.2,<2",
     "nvidia-cublas-cu12>=12,<13; sys_platform == 'linux'",
     "nvidia-cudnn-cu12>=9,<10; sys_platform == 'linux'",
+    # Chạy Gipformer, model ASR thứ hai (ADR-0005).
+    "sherpa-onnx>=2,<3",
 ]
 # torch bản CPU từ index của PyTorch: bản trên PyPI kèm CUDA 13 (vài GB), cuDNN của nó ghi
 # đè cuDNN cho CUDA 12 mà CTranslate2 (extra asr) cần.

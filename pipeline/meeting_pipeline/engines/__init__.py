@@ -1,5 +1,7 @@
 """Adapter cho model AI. Stage gọi `asr_engine()`, `vad_engine()`; test thay hai hàm này."""
 
+import os
+
 from meeting_pipeline.engines.base import (
     AsrEngine,
     DiarizeEngine,
@@ -8,11 +10,28 @@ from meeting_pipeline.engines.base import (
     read_wav,
 )
 
+# Bật model ASR thứ hai bằng `ASR_SECOND=gipformer` (ADR-0005).
+SECOND_ASR_DEFAULT = "none"
+
+
+def second_asr() -> str:
+    """Model ASR chạy kèm Whisper theo `ASR_SECOND`: `gipformer` hoặc `none`."""
+    value = (os.environ.get("ASR_SECOND") or SECOND_ASR_DEFAULT).strip().lower()
+    if value not in ("gipformer", "none"):
+        raise ValueError("ASR_SECOND chỉ nhận: gipformer, none")
+    return value
+
 
 def local_asr_engine() -> AsrEngine:
     from meeting_pipeline.engines.whisper import FasterWhisperAsr, WhisperConfig
 
-    return FasterWhisperAsr(WhisperConfig.from_env())
+    whisper = FasterWhisperAsr(WhisperConfig.from_env())
+    if second_asr() == "none":
+        return whisper
+    from meeting_pipeline.engines.dual import DualAsr
+    from meeting_pipeline.engines.gipformer import GipformerConfig, GipformerWords
+
+    return DualAsr(whisper, GipformerWords(GipformerConfig.from_env()))
 
 
 def vad_engine() -> VadEngine:
@@ -44,8 +63,9 @@ def diarize_engine() -> DiarizeEngine:
 
 def clear_model_caches() -> None:
     """Bỏ model đang giữ trong process (test, hoặc khi cần giải phóng VRAM)."""
-    from meeting_pipeline.engines import pyannote, whisper
+    from meeting_pipeline.engines import gipformer, pyannote, whisper
 
+    gipformer.load_recognizer.cache_clear()
     whisper.load_whisper_model.cache_clear()
     pyannote._cached_pipeline.cache_clear()
 
@@ -61,5 +81,6 @@ __all__ = [
     "local_asr_engine",
     "local_diarize_engine",
     "read_wav",
+    "second_asr",
     "vad_engine",
 ]
