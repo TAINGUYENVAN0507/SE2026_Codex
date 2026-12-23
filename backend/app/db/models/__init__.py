@@ -3,6 +3,7 @@
 from app.db.base import Base
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
+from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.edit_event import EditEvent
 from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.group import Group, GroupMember
@@ -21,6 +22,9 @@ __all__ = [
     "Group",
     "GroupMember",
     "MeetingShare",
+    "Conversation",
+    "Message",
+    "ConversationRead",
     "Job",
     "Speaker",
     "Segment",

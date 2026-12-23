@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
+from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.group import Group, GroupMember
 from app.db.models.meeting import Meeting
 from app.db.models.meeting_share import MeetingShare
@@ -118,12 +119,25 @@ def list_user_groups(db: Session, current_user_id: str) -> GroupListOut:
     return GroupListOut(items=items)
 
 
+def _cleanup_group_conversations_sqlite(db: Session, group_id: str) -> None:
+    """Dọn hội thoại nhóm trên SQLite khi không bật PRAGMA foreign_keys=ON."""
+    conv_ids = list(
+        db.scalars(select(Conversation.id).where(Conversation.group_id == group_id)).all()
+    )
+    if not conv_ids:
+        return
+    db.execute(delete(ConversationRead).where(ConversationRead.conversation_id.in_(conv_ids)))
+    db.execute(delete(Message).where(Message.conversation_id.in_(conv_ids)))
+    db.execute(delete(Conversation).where(Conversation.id.in_(conv_ids)))
+
+
 def create_user_group(db: Session, current_user_id: str, name: str) -> GroupOut:
-    """Tạo nhóm mới; người tạo là chủ nhóm và thành viên đầu tiên."""
+    """Tạo nhóm mới; người tạo là chủ nhóm, thành viên đầu tiên và có sẵn hội thoại nhóm."""
     group = Group(name=name, owner_id=current_user_id)
     db.add(group)
     db.flush()
     db.add(GroupMember(group_id=group.id, user_id=current_user_id))
+    db.add(Conversation(group_id=group.id, last_seq=0))
     db.commit()
     db.refresh(group)
     logger.info("Đã tạo nhóm: group_id=%s owner_id=%s", group.id, current_user_id)
@@ -171,9 +185,10 @@ def rename_user_group(db: Session, group_id: str, current_user_id: str, name: st
 
 
 def delete_user_group(db: Session, group_id: str, current_user_id: str) -> None:
-    """Xóa nhóm cùng mọi thành viên và lượt chia sẻ của nhóm (chỉ chủ nhóm)."""
+    """Xóa nhóm cùng mọi thành viên, lượt chia sẻ và hội thoại của nhóm (chỉ chủ nhóm)."""
     group = _require_group_member(db, group_id, current_user_id, lock=True, owner_only=True)
     if db.get_bind().dialect.name != "postgresql":
+        _cleanup_group_conversations_sqlite(db, group.id)
         db.execute(delete(MeetingShare).where(MeetingShare.group_id == group.id))
         db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
     db.delete(group)
@@ -231,6 +246,28 @@ def add_member_by_email(
             message="Người dùng này đã ở trong nhóm.",
             status_code=status.HTTP_409_CONFLICT,
         ) from exc
+
+    # Người mới vào nhóm bắt đầu mốc đọc từ last_seq hiện tại để tin cũ không tính là chưa đọc.
+    group_conv = db.execute(
+        select(Conversation).where(Conversation.group_id == group.id)
+    ).scalar_one_or_none()
+    if group_conv is not None:
+        existing_read = db.execute(
+            select(ConversationRead).where(
+                ConversationRead.conversation_id == group_conv.id,
+                ConversationRead.user_id == target.id,
+            )
+        ).scalar_one_or_none()
+        if existing_read is None:
+            db.add(
+                ConversationRead(
+                    conversation_id=group_conv.id,
+                    user_id=target.id,
+                    last_read_seq=group_conv.last_seq,
+                )
+            )
+        elif group_conv.last_seq > existing_read.last_read_seq:
+            existing_read.last_read_seq = group_conv.last_seq
 
     db.commit()
     db.refresh(member)
@@ -290,6 +327,7 @@ def remove_member_from_group(
             group.owner_id = next_owner_id
         else:
             if db.get_bind().dialect.name != "postgresql":
+                _cleanup_group_conversations_sqlite(db, group.id)
                 db.execute(delete(MeetingShare).where(MeetingShare.group_id == group.id))
                 db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
             db.delete(group)

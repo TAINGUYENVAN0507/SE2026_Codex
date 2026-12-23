@@ -16,6 +16,7 @@ from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
+from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.edit_event import EditEvent
 from app.db.models.group import Group, GroupMember
 from app.db.models.idempotency import IdempotencyKey
@@ -44,6 +45,9 @@ def test_db() -> Generator[Session, None, None]:
         GroupMember.__table__,
         Meeting.__table__,
         MeetingShare.__table__,
+        Conversation.__table__,
+        Message.__table__,
+        ConversationRead.__table__,
         Job.__table__,
         Speaker.__table__,
         Segment.__table__,
