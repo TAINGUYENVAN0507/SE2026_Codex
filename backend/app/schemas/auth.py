@@ -4,7 +4,15 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.schemas.common import NoNul
+
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+Email = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, max_length=255, pattern=EMAIL_PATTERN),
+    NoNul,
+]
 
 
 class UserOut(BaseModel):
@@ -37,12 +45,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     """Thông tin tự đăng ký tài khoản. Email được chuẩn hóa về chữ thường."""
 
-    email: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, to_lower=True, max_length=255, pattern=EMAIL_PATTERN
-        ),
-    ] = Field(..., description="Email đăng nhập")
+    email: Email = Field(..., description="Email đăng nhập")
     display_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ] = Field(..., description="Tên hiển thị")

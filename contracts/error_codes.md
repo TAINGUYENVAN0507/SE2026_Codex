@@ -23,9 +23,15 @@ Mọi mã lỗi tuân thủ quy ước:
 | `REGISTRATION_DISABLED` | 403 | Máy chủ tắt tự đăng ký (`ALLOW_REGISTRATION=false`) | Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên. |
 | `NOT_FOUND` | 404 | Tài nguyên được yêu cầu không tồn tại | Không tìm thấy tài nguyên được yêu cầu. |
 | `MEETING_NOT_FOUND` | 404 | Không tìm thấy cuộc họp với mã định danh cung cấp | Không tìm thấy cuộc họp được yêu cầu. |
+| `GROUP_NOT_FOUND` | 404 | Không có nhóm này, hoặc người gọi không phải thành viên | Không tìm thấy nhóm. |
+| `USER_NOT_FOUND` | 404 | Email chưa có tài khoản, hoặc người đó không ở trong nhóm | Không tìm thấy người dùng này. |
+| `SHARE_NOT_FOUND` | 404 | Lượt chia sẻ không tồn tại hoặc không thuộc cuộc họp này | Lượt chia sẻ này không còn nữa. |
+| `CONVERSATION_NOT_FOUND` | 404 | Không có hội thoại này, hoặc người gọi không tham gia | Không tìm thấy hội thoại. |
 | `METHOD_NOT_ALLOWED` | 405 | Phương thức HTTP không được hỗ trợ cho endpoint này | Phương thức yêu cầu không được hỗ trợ. |
 | `CONFLICT` | 409 | Xung đột trạng thái tài nguyên | Xung đột dữ liệu hoặc trạng thái tài nguyên. |
 | `EMAIL_ALREADY_REGISTERED` | 409 | Email đăng ký đã có tài khoản (không phân biệt chữ hoa, chữ thường) | Email này đã có tài khoản. Hãy đăng nhập. |
+| `ALREADY_GROUP_MEMBER` | 409 | Người được thêm đã ở trong nhóm | Người này đã ở trong nhóm. |
+| `GROUP_FULL` | 409 | Nhóm đã đủ số thành viên tối đa | Nhóm đã đủ 50 người. |
 | `VERSION_CONFLICT` | 409 | Xung đột phiên bản do dữ liệu đã bị cập nhật ở nơi khác (Optimistic Locking) | Dữ liệu đã được cập nhật ở nơi khác. Vui lòng tải lại trang. |
 | `JOB_ALREADY_ACTIVE` | 409 | Cuộc họp đang có tiến trình xử lý chạy hoặc chờ retry; thao tác sửa transcript/người nói bị từ chối để tránh ghi đè | Cuộc họp hiện đang có một tiến trình xử lý đang chạy. |
 | `JOB_ALREADY_SUCCEEDED` | 409 | Tiến trình đã hoàn thành thành công, không thể chạy lại toàn bộ | Cuộc họp đã được xử lý thành công. |
@@ -41,11 +47,13 @@ Mọi mã lỗi tuân thủ quy ước:
 | `VALIDATION_ERROR` | 422 | Dữ liệu đầu vào không vượt qua kiểm tra ràng buộc schema | Dữ liệu nhập vào không hợp lệ. |
 | `CONSENT_REQUIRED` | 422 | Chưa xác nhận sự đồng ý ghi âm/xử lý âm thanh của người tham gia | Cần xác nhận đồng ý xử lý dữ liệu trước khi tải lên. |
 | `FORMAT_NOT_SUPPORTED` | 422 | Định dạng file xuất biên bản (export format) không được hỗ trợ | Định dạng xuất biên bản không được hỗ trợ. |
+| `CANNOT_TARGET_SELF` | 422 | Chia sẻ cuộc họp hoặc mở hội thoại với chính mình | Không thể chọn chính bạn. |
 | `TEXT_EMPTY` | 422 | Nội dung đoạn thoại chỉnh sửa bị để trống | Nội dung đoạn thoại không được để trống. |
 | `TEXT_TOO_LONG` | 422 | Nội dung đoạn văn bản vượt quá độ dài ký tự tối đa quy định | Nội dung vượt quá độ dài tối đa cho phép. |
 | `SPEAKER_NOT_IN_MEETING` | 422 | Người nói được gán không nằm trong danh sách người nói của cuộc họp | Người nói không thuộc cuộc họp này. |
 | `EVIDENCE_SEGMENT_NOT_IN_MEETING` | 422 | Đoạn thoại dẫn chứng trong tóm tắt không tồn tại hoặc thuộc cuộc họp khác | Đoạn thoại dẫn chứng không thuộc cuộc họp này. |
 | `SPEAKER_NAME_DUPLICATE` | 422 | Tên hiển thị người nói bị trùng lặp với người nói khác trong cuộc họp | Tên người nói bị trùng với người nói khác trong cuộc họp. |
+| `RATE_LIMITED` | 429 | Gửi tin nhắn quá nhanh; phản hồi có header `Retry-After` | Bạn gửi quá nhanh. Hãy chờ một lát rồi gửi lại. |
 | `INTERNAL_SERVER_ERROR` | 500 | Lỗi nội bộ không lường trước phía server | Đã xảy ra lỗi nội bộ hệ thống. Vui lòng thử lại sau. |
 | `HTTP_ERROR` | 500 | Lỗi HTTP không xác định | Đã xảy ra lỗi khi xử lý yêu cầu. |
 | `SERVICE_UNAVAILABLE` | 503 | Dịch vụ backend hoặc cơ sở dữ liệu tạm thời không sẵn sàng | Hệ thống tạm thời không sẵn sàng. Vui lòng thử lại sau. |

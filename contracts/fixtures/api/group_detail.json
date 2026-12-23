@@ -1,0 +1,30 @@
+{
+  "id": "6a1f0b20-52c3-4a7d-8b1e-2f3a4b5c6d01",
+  "name": "Nhóm sản phẩm",
+  "member_count": 3,
+  "is_owner": true,
+  "created_at": "2026-12-20T02:00:00Z",
+  "members": [
+    {
+      "user_id": "u-03a1b2c3-d4e5-4f6a-8b9c-0d1e2f3a4b5c",
+      "display_name": "Nguyễn Văn A",
+      "email": "user@example.com",
+      "is_owner": true,
+      "joined_at": "2026-12-20T02:00:00Z"
+    },
+    {
+      "user_id": "3d5a0c11-7e42-4b0e-9a6f-1c2d3e4f5a01",
+      "display_name": "Chị Lan",
+      "email": "lan@example.com",
+      "is_owner": false,
+      "joined_at": "2026-12-20T02:05:00Z"
+    },
+    {
+      "user_id": "3d5a0c11-7e42-4b0e-9a6f-1c2d3e4f5a02",
+      "display_name": "Anh Minh",
+      "email": "minh@example.com",
+      "is_owner": false,
+      "joined_at": "2026-12-21T07:30:00Z"
+    }
+  ]
+}

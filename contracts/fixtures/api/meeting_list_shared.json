@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": "7d3f5e40-2a6c-4d7b-8e8f-4b5c6d7e8f01",
+      "title": "Rà soát nội dung tháng 12",
+      "source": "upload",
+      "status": "ready",
+      "language": "vi",
+      "meeting_date": "2026-12-19",
+      "duration_sec": 2412.0,
+      "num_speakers_hint": null,
+      "speaker_count": 3,
+      "audio": {
+        "available": true,
+        "mime_type": "audio/mpeg",
+        "size_bytes": 9648000,
+        "retention_until": "2027-01-02T03:00:00Z"
+      },
+      "artifacts": {
+        "transcript": "ready",
+        "diarization": "ok",
+        "summary": "ready"
+      },
+      "warnings": [],
+      "latest_job_id": "7d3f5e40-2a6c-4d7b-8e8f-4b5c6d7e8f02",
+      "latest_job_status": "succeeded",
+      "created_at": "2026-12-19T03:00:00Z",
+      "updated_at": "2026-12-19T03:25:00Z",
+      "version": 1,
+      "access": "viewer",
+      "owner_name": "Chị Lan"
+    }
+  ],
+  "page": 1,
+  "page_size": 10,
+  "total": 1
+}
