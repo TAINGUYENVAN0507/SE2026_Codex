@@ -33,7 +33,8 @@ class FakeHub:
         if repo in self.not_accepted:
             raise ModelCheckError(f"tài khoản chưa đồng ý điều kiện của {repo}")
 
-    def download(self, repo, token, local_only):
+    def download(self, spec, token, local_only):
+        repo = spec.repo
         if local_only and repo in self.not_cached:
             raise ModelCheckError(f"chưa có {repo} trong cache")
         self.downloads.append((repo, token, local_only))
@@ -102,6 +103,36 @@ def test_only_asr_needs_no_token():
     out = io.StringIO()
     assert prepare(models.select_specs(SPECS, "asr"), hub, out=out) == EXIT_OK
     assert hub.downloads == [(SPECS[0].repo, None, False)]
+
+
+def test_second_asr_model_is_pinned_and_can_be_left_out(monkeypatch):
+    pytest.importorskip("faster_whisper")
+    monkeypatch.delenv("ASR_SECOND", raising=False)
+    [_, second, _] = models.model_specs()
+    assert second.repo == "g-group-ai-lab/gipformer1.5-68M-rnnt"
+    assert len(second.revision) == 40 and "encoder.int8.onnx" in second.files
+    assert not second.gated and "phi thương mại" in second.name
+    monkeypatch.setenv("ASR_SECOND", "none")
+    assert [s.gated for s in models.model_specs()] == [False, True]
+
+
+def test_real_hub_reports_a_partly_downloaded_model(tmp_path, monkeypatch):
+    hub_module = pytest.importorskip("huggingface_hub")
+    seen = {}
+
+    def snapshot(repo, **kw):
+        seen.update(kw, repo=repo)
+        return str(tmp_path)
+
+    monkeypatch.setattr(hub_module, "snapshot_download", snapshot)
+    spec = ModelSpec("m", "org/m", gated=False, revision="abc", files=("a.onnx", "tokens.txt"))
+    (tmp_path / "a.onnx").touch()
+    with pytest.raises(ModelCheckError, match="thiếu file"):
+        models.HuggingFaceHub().download(spec, None, True)
+    (tmp_path / "tokens.txt").touch()
+    models.HuggingFaceHub().download(spec, None, True)
+    assert seen["revision"] == "abc" and seen["allow_patterns"] == ["a.onnx", "tokens.txt"]
+    assert seen["local_files_only"] is True
 
 
 def test_only_diarize_selects_the_gated_model():

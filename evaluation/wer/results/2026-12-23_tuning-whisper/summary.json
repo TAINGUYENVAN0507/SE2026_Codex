@@ -1,0 +1,25 @@
+{
+  "tag": "tuning-whisper",
+  "selection": {
+    "source": "fleurs",
+    "kind": null,
+    "split": null,
+    "allow_missing": false
+  },
+  "groups": {
+    "read_speech": {
+      "samples": 40,
+      "missing": 0,
+      "ref_tokens": 1322,
+      "hits": 1229,
+      "substitutions": 89,
+      "deletions": 4,
+      "insertions": 5,
+      "wer": 0.07413,
+      "mean_sample_wer": 0.07627,
+      "ref_chars": 5943,
+      "cer": 0.034831,
+      "wer_nodiac": 0.061271
+    }
+  }
+}

@@ -76,6 +76,7 @@ uv run python summary_rubric/agreement.py summary_rubric/ratings.csv --tag summa
 | `normalizer/` | Chuẩn hóa text tiếng Việt trước khi tính WER | AI-11 |
 | `wer/` | Chấm WER, CER, WER không dấu cho một lần chạy ASR, sinh report | AI-11 |
 | `spikes/asr/` | Spike chọn cấu hình ASR: chạy faster-whisper trên manifest, đo RTF và VRAM | AI-01 |
+| `spikes/dual_asr/` | Whisper, Gipformer và bản ghép trên cùng các clip (ADR-0005) | — |
 | `spikes/diarization/` | Spike diarization (chưa có) | AI-02 |
 | `diarization/` | Chấm DER (pyannote.metrics, collar 0.25 s, có và không tính nói chồng) so với RTTM tham chiếu: `run_der.py` | AI-13 |
 | `wer/edge_wer.py` | WER của các case edge trong `pipeline/tests/edge/` (một clip, nhiều cách làm hỏng audio) | AI-15 |

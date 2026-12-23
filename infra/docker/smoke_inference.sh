@@ -8,7 +8,9 @@
 #   2. Không có GPU mà ASR_DEVICE=cuda: container dừng, báo cách sửa.
 #   3. Chạy Whisper trên CPU, không mạng (--network none): model có sẵn trong image.
 #      /health ok, POST /v1/asr có token trả 200, không token trả 401.
-#   4. Chạy bằng user không phải root, không có pyannote (model gated) trong image.
+#      Gipformer không tải được vì không có mạng: vẫn trả kết quả của Whisper.
+#   4. Chạy bằng user không phải root, không có pyannote (model gated) và Gipformer (CC BY-NC)
+#      trong image.
 #   5. Token không xuất hiện trong log.
 set -euo pipefail
 
@@ -92,6 +94,8 @@ def post(headers):
 status, body = post({"Authorization": "Bearer " + os.environ["INFERENCE_TOKEN"]})
 if status != 200 or "segments" not in body or "model" not in body:
     sys.exit(f"ASR có token: {status} {body}")
+if "gipformer" in body["model"]:
+    sys.exit(f"không có mạng mà vẫn báo dùng Gipformer: {body['model']}")
 print("ok   POST /v1/asr 200,", body["model"])
 status, _ = post({})
 if status != 401:
@@ -113,6 +117,10 @@ if docker exec "$name" sh -c 'ls -d /models/huggingface/hub/models--pyannote--* 
     fail "image chứa model pyannote (gated, không được phát hành công khai)"
 fi
 echo "ok   không có pyannote trong image"
+
+found=$(docker run --rm --network none --entrypoint find "$image" /models -iname '*gipformer*')
+[ -z "$found" ] || fail "image chứa model Gipformer (CC BY-NC 4.0, không phát hành kèm image)"
+echo "ok   không có Gipformer trong image"
 
 docker logs "$name" >"$out" 2>&1
 if grep -qF "$token" "$out"; then

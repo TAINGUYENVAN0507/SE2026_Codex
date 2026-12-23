@@ -5,6 +5,7 @@ Dữ liệu dùng để đánh giá ASR, diarization và tóm tắt (AI-10).
 | File | Nội dung |
 |---|---|
 | `manifest.csv` | Mỗi file đánh giá một dòng: nguồn, loại, license, mục đích, điều kiện ghi, consent |
+| `manifest-fleurs-heldout.csv` | 120 câu FLEURS không trùng câu nào trong `manifest.csv`, chỉ để chấm một lần sau khi đã chốt cách làm (ADR-0005) |
 | `sources.json` | Nguồn public tải được tự động, kèm URL và sha256 |
 | `download.py` | Tải nguồn trong `sources.json` vào `raw/`, kiểm tra sha256 |
 | `import_fleurs.py` | Thêm tập con cố định của FLEURS `vi_vn` test (mỗi câu một clip, chọn bằng seed) vào manifest và `refs/` |

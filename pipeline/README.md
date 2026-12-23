@@ -16,7 +16,7 @@ Package này không truy cập database hay HTTP. Worker của backend gọi pip
 |---|---|---|
 | `preprocess` | Đã có: ffprobe + ffmpeg → `audio.wav` 16 kHz mono, chọn file phát lại | AI-05 |
 | `vad` | Đã có: Silero VAD (qua faster-whisper), gộp region, `NO_SPEECH_DETECTED` khi dưới 0.5 s lời nói | AI-06 |
-| `asr` | Đã có: faster-whisper `large-v3-turbo` int8_float16 (ADR-0001), chuẩn hóa timestamp, lọc hallucination; OOM là transient | AI-06 |
+| `asr` | Đã có: faster-whisper `large-v3-turbo` int8_float16 (ADR-0001) ghép với Gipformer (ADR-0005), chuẩn hóa timestamp, lọc hallucination; OOM là transient | AI-06 |
 | `diarize` | Đã có: pyannote `community-1` (torch CPU), gợi ý số người nói, ghi RTTM; lỗi thì runner fallback 1 speaker | AI-07 |
 | `merge` | Đã có: gán speaker cho từng word theo overlap lớn nhất, tách và gộp đoạn, cờ `overlap`/`low_confidence`, đánh số speaker theo thứ tự xuất hiện | AI-08 |
 | `summarize` | Đã có: Claude API (`claude-opus-5-5`) hoặc Gemini API (`gemini-3.5-flash-lite`, free tier) qua `LLMProvider`, prompt `summary-v2`, hậu kiểm evidence, hạn chót, người nhận việc; mặc định tắt (`disabled`) | AI-09 |
@@ -25,9 +25,11 @@ Cả 6 stage đã có bản `real`. Dùng `PIPELINE_BACKEND=fake` để chạy t
 
 Stage dùng model (`vad`, `asr`, `diarize`) gọi model qua adapter trong `meeting_pipeline/engines/`, có bản fake cho test. Cài model thật bằng `uv sync --extra asr` (faster-whisper, cuBLAS, cuDNN; CI không cài). Biến môi trường của ASR, mặc định theo `docs/adr/0001-asr.md`: `ASR_MODEL` (`large-v3-turbo`), `ASR_COMPUTE_TYPE` (`int8_float16`), `ASR_DEVICE` (`cuda`), `ASR_BEAM_SIZE` (`5`).
 
+Sau Whisper, `asr` ghép thêm kết quả của Gipformer (CPU, sherpa-onnx, cùng extra `asr`) để sửa từ tiếng Việt: Whisper giữ mốc thời gian, dấu câu, số và tên nước ngoài ([ADR-0005](../docs/adr/0005-dual-asr.md)). Gipformer lỗi hoặc chưa tải được thì chỉ dùng Whisper. Biến: `ASR_SECOND` (`gipformer`, hoặc `none` để tắt), `GIPFORMER_THREADS` (`4`). Model có giấy phép CC BY-NC 4.0: chỉ dùng phi thương mại.
+
 Diarization cài bằng `uv sync --extra diarize` (bản CPU) hoặc `uv sync --extra diarize-gpu` (bản GPU, dùng torch CUDA 12 chung cuDNN với extra `asr`, AI-16). Model `pyannote/speaker-diarization-community-1` là model gated: tài khoản Hugging Face phải chấp nhận điều kiện, token lấy từ `HF_TOKEN` hoặc `hf auth login`. Biến: `DIARIZATION_MODEL`, `DIARIZATION_DEVICE` (`auto`).
 
-Tải trước model vào cache (`HF_HOME`), kiểm token và quyền vào model gated: `uv run python -m meeting_pipeline download-models` (hoặc `../scripts/download_models.py`). Thêm `--check` để chỉ kiểm cache mà không tải, `--only asr` để chỉ tải Whisper (không cần token). Thiếu token, token sai hoặc chưa đồng ý điều kiện của model thì exit code 2 kèm hướng dẫn; thông điệp không chứa token.
+Tải trước model vào cache (`HF_HOME`), kiểm token và quyền vào model gated: `uv run python -m meeting_pipeline download-models` (hoặc `../scripts/download_models.py`). Thêm `--check` để chỉ kiểm cache mà không tải, `--only asr` để chỉ tải Whisper và Gipformer (không cần token). Thiếu token, token sai hoặc chưa đồng ý điều kiện của model thì exit code 2 kèm hướng dẫn; thông điệp không chứa token.
 
 Biến môi trường của `preprocess`: `PIPELINE_MIN_DURATION_SEC` (mặc định 1), `PIPELINE_MAX_DURATION_SEC` (mặc định 3600), `FFMPEG_BIN`, `FFPROBE_BIN`.
 

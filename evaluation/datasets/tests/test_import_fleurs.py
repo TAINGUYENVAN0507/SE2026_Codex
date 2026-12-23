@@ -69,3 +69,19 @@ def test_import_is_idempotent(tmp_path):
 def test_cli_requires_tsv(tmp_path, capsys):
     assert fl.main(["--tsv", str(tmp_path / "missing.tsv"), "--datasets-dir", str(tmp_path)]) == 1
     assert "download.py" in capsys.readouterr().err
+
+
+def test_heldout_manifest_never_reuses_a_sentence(tmp_path):
+    d = datasets_dir(tmp_path)
+    sample_clips(tmp_path)
+    common = ["--tsv", str(tmp_path / "test.tsv"), "--datasets-dir", str(d)]
+    assert fl.main([*common, "--n", "4"]) == 0
+    heldout = ["--n", "99", "--exclude", "manifest.csv", "--manifest", "heldout.csv"]
+    assert fl.main([*common, *heldout]) == 0
+
+    def sentences(name):
+        return {r["id"].split("-")[1] for r in cm.read_manifest(d / name)[1]}
+
+    assert len(sentences("manifest.csv")) == 4
+    assert len(sentences("heldout.csv")) == 6
+    assert not sentences("manifest.csv") & sentences("heldout.csv")

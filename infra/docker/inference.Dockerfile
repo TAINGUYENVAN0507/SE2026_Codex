@@ -8,9 +8,11 @@
 #
 # - Whisper large-v3-turbo tải sẵn lúc build, thuê máy xong là chạy được ngay.
 # - pyannote là model gated nên KHÔNG nằm trong image: tải lúc khởi động bằng HF_TOKEN.
+# - Gipformer (CC BY-NC 4.0) cũng KHÔNG nằm trong image: tải khoảng 75 MB lúc khởi động, không cần
+#   token. Không tải được thì chỉ dùng Whisper. ASR_SECOND=none để tắt.
 # - Không có secret, database hay dữ liệu cuộc họp trong image.
 # - Biến lúc chạy: INFERENCE_TOKEN (bắt buộc, từ 32 ký tự), HF_TOKEN, INFERENCE_STAGES,
-#   TUNNEL (1: mở Cloudflare quick tunnel và in URL https ra log), ASR_DEVICE, ASR_COMPUTE_TYPE.
+#   ASR_SECOND, TUNNEL (1: mở Cloudflare quick tunnel và in URL https ra log), ASR_DEVICE, ASR_COMPUTE_TYPE.
 
 FROM cloudflare/cloudflared:2026.12.0 AS cloudflared
 
