@@ -104,6 +104,18 @@ export function login(email: string, password: string): Promise<UserSession> {
   return unwrap(client.POST('/auth/login', { body: { email, password } }))
 }
 
+export function register(
+  email: string,
+  displayName: string,
+  password: string,
+): Promise<UserSession> {
+  return unwrap(
+    client.POST('/auth/register', {
+      body: { email, display_name: displayName, password },
+    }),
+  )
+}
+
 export function getConfig(): Promise<components['schemas']['ConfigOut']> {
   return unwrap(client.GET('/config'))
 }

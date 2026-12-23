@@ -79,6 +79,9 @@ const messages: Record<string, string> = {
     'Dữ liệu đã được thay đổi ở nơi khác. Hãy tải lại rồi thử lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
+  EMAIL_ALREADY_REGISTERED: 'Email này đã có tài khoản. Hãy đăng nhập.',
+  REGISTRATION_DISABLED:
+    'Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên.',
   NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
   MEETING_NOT_FOUND: 'Không tìm thấy cuộc họp.',
   TRANSCRIPT_NOT_READY: 'Transcript chưa sẵn sàng để xuất.',

@@ -81,7 +81,8 @@ Proxy `/api` mặc định trỏ tới `http://localhost:8000`; đổi bằng
 `VITE_API_PROXY_TARGET` nếu API chạy cổng khác. Mở frontend qua `localhost` để
 request API và cookie cùng origin. Không đặt token, mật khẩu hoặc secret vào biến `VITE_*`.
 MSW dùng tài khoản giả `user@example.com` / `demo-password`; phiên mock chỉ tồn tại
-trong bộ nhớ service worker. Backend thật dùng tài khoản do quản trị viên tạo.
+trong bộ nhớ service worker. Backend thật dùng tài khoản tự đăng ký ở `/register`
+(`ALLOW_REGISTRATION=false` thì chỉ dùng được tài khoản do quản trị viên tạo).
 
 Với PostgreSQL từ `docker-compose.yml` hiện tại, môi trường backend cần
 `DATABASE_URL=postgresql+psycopg://postgres:postgrespassword@localhost:5432/meeting_assistant`

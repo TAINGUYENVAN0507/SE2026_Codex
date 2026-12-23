@@ -1,14 +1,19 @@
-import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye'
-import { EyeSlashIcon } from '@phosphor-icons/react/dist/csr/EyeSlash'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Brand } from '../components/Brand'
+import { AuthLayout } from '../components/AuthLayout'
+import { PasswordInput } from '../components/PasswordInput'
 import { safeNext } from '../app/safeNext'
 import { login } from '../api/client'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../api/errors'
 import { ME_QUERY_KEY } from '../features/auth/useMe'
+import { useRegistration } from '../features/auth/useRegistration'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -23,6 +28,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const queryClient = useQueryClient()
+  const registration = useRegistration()
 
   async function submit() {
     if (submitting) return
@@ -53,98 +59,77 @@ export function LoginPage() {
     }
   }
   return (
-    <main className="login-page">
-      <section className="login-story">
-        <Brand />
-        <div className="story-copy">
-          <h1>
-            Từ cuộc họp
-            <br />
-            đến việc cần làm.
-          </h1>
-          <p>Nghe lại, chỉnh sửa và lưu những điều quan trọng.</p>
-          <div className="story-wave" aria-hidden="true">
-            {Array.from({ length: 63 }, (_, i) => (
-              <i
-                key={i}
-                className={i > 22 && i < 33 ? 'heard' : ''}
-                style={{
-                  height: `${16 + Math.abs(Math.sin(i * 1.71) * Math.cos(i * 0.23)) * 94}px`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-        <span className="story-caption">
-          Vietnamese Meeting Minutes Assistant
-        </span>
-      </section>
-      <section className="login-form-zone">
-        <form
-          className="login-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void submit()
-          }}
-        >
-          <h2>Chào mừng trở lại</h2>
-          <p>Đăng nhập vào không gian cuộc họp của bạn.</p>
-          {sessionExpired && (
-            <p className="form-error" role="alert">
-              Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.
-            </p>
-          )}
-          <label className="field">
-            <span>Email</span>
-            <input
-              type="email"
-              name="email"
-              placeholder="ban@example.com"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={submitting}
-            />
-          </label>
-          <label className="field">
-            <span>Mật khẩu</span>
-            <span className="password-field">
-              <input
-                type={visible ? 'text' : 'password'}
-                name="password"
-                placeholder="Nhập mật khẩu"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-              />
-              <button
-                className="icon-button"
-                type="button"
-                onClick={() => setVisible((v) => !v)}
-                aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              >
-                {visible ? <EyeSlashIcon /> : <EyeIcon />}
-              </button>
-            </span>
-          </label>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <button
-            className="button primary login-submit"
-            type="submit"
+    <AuthLayout>
+      <form
+        className="login-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <h2>Chào mừng trở lại</h2>
+        <p>Đăng nhập vào không gian cuộc họp của bạn.</p>
+        {sessionExpired && (
+          <p className="form-error" role="alert">
+            Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.
+          </p>
+        )}
+        <label className="field">
+          <span>Email</span>
+          <input
+            type="email"
+            name="email"
+            placeholder="ban@example.com"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             disabled={submitting}
-          >
-            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'} <ArrowRightIcon />
-          </button>
-          <p className="login-help">Tài khoản do quản trị viên cung cấp.</p>
-        </form>
-      </section>
-    </main>
+          />
+        </label>
+        <label className="field">
+          <span>Mật khẩu</span>
+          <PasswordInput
+            visible={visible}
+            onToggle={() => setVisible((v) => !v)}
+            name="password"
+            placeholder="Nhập mật khẩu"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={submitting}
+          />
+        </label>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          className="button primary login-submit"
+          type="submit"
+          disabled={submitting}
+        >
+          {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'} <ArrowRightIcon />
+        </button>
+        <p className="login-help">
+          {registration === 'closed' && 'Tài khoản do quản trị viên cung cấp.'}
+          {registration === 'open' && (
+            <>
+              Chưa có tài khoản?{' '}
+              <Link
+                to={{
+                  pathname: '/register',
+                  search: searchParams.toString(),
+                }}
+              >
+                Tạo tài khoản
+              </Link>
+            </>
+          )}
+        </p>
+      </form>
+    </AuthLayout>
   )
 }

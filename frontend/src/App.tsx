@@ -8,6 +8,7 @@ import { MeetingProcessingPage } from './pages/MeetingProcessingPage'
 import { MeetingListPage } from './pages/MeetingListPage'
 import { NewMeetingPage } from './pages/NewMeetingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RegisterPage } from './pages/RegisterPage'
 import { SessionEvents } from './features/auth/SessionEvents'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -18,6 +19,7 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route index element={<Navigate to="/meetings" replace />} />
             <Route path="/meetings" element={<MeetingListPage />} />

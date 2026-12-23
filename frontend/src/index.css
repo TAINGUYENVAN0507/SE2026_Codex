@@ -1767,7 +1767,7 @@ mark {
   letter-spacing: -1.9px;
 }
 .story-copy > p {
-  color: #8c94a2;
+  color: var(--muted);
   font-size: 14px;
   margin-top: 22px;
 }
@@ -1788,7 +1788,7 @@ mark {
 }
 .story-caption {
   font-size: 10px;
-  color: #a0a7b2;
+  color: var(--muted);
 }
 .login-form-zone {
   display: flex;
@@ -1806,7 +1806,7 @@ mark {
 }
 .login-form > p:first-of-type {
   font-size: 12px;
-  color: #919aa8;
+  color: var(--muted);
   margin-top: 10px;
   margin-bottom: 34px;
 }
@@ -1826,10 +1826,16 @@ mark {
   margin-top: 28px;
 }
 .login-help {
-  color: #969fac;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
   text-align: center;
   margin-top: 22px;
+  min-height: 1.5em;
+}
+.login-help a {
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: underline;
 }
 .inline-notice {
   color: #7c6658;
