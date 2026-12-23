@@ -2,11 +2,18 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
+from sqlalchemy.orm import Session
 
-from app.api.v1.pending import not_ready
+from app.api.deps import CurrentUser
+from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.share import ShareCreate, ShareListOut, ShareOut
+from app.services.shares_service import (
+    create_meeting_share,
+    list_meeting_shares,
+    revoke_meeting_share,
+)
 
 VIEWER = {"model": ErrorResponse, "description": "FORBIDDEN: người được chia sẻ không làm được"}
 
@@ -23,9 +30,13 @@ MeetingId = Annotated[str, Path(description="UUID của cuộc họp")]
     responses={404: {"model": ErrorResponse, "description": "MEETING_NOT_FOUND"}},
     summary="Lấy danh sách nơi đang được chia sẻ",
 )
-def list_shares(meeting_id: MeetingId) -> ShareListOut:
+def list_shares(
+    meeting_id: MeetingId,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> ShareListOut:
     """Mỗi nhóm hoặc người nhận là một dòng."""
-    raise not_ready()
+    return list_meeting_shares(db, meeting_id, current_user.id)
 
 
 @router.post(
@@ -45,9 +56,24 @@ def list_shares(meeting_id: MeetingId) -> ShareListOut:
     },
     summary="Chia sẻ cuộc họp cho nhóm hoặc một người",
 )
-def create_share(meeting_id: MeetingId, payload: ShareCreate) -> ShareOut:
+def create_share(
+    meeting_id: MeetingId,
+    payload: ShareCreate,
+    response: Response,
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> ShareOut:
     """Người nhận chỉ xem, nghe và xuất bản hiện tại."""
-    raise not_ready()
+    share_out, created = create_meeting_share(
+        db,
+        meeting_id,
+        current_user.id,
+        group_id=payload.group_id,
+        email=payload.email,
+    )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return share_out
 
 
 @router.delete(
@@ -61,6 +87,9 @@ def create_share(meeting_id: MeetingId, payload: ShareCreate) -> ShareOut:
 def revoke_share(
     meeting_id: MeetingId,
     share_id: Annotated[str, Path(description="UUID của lượt chia sẻ")],
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """Người nhận mất quyền ngay, trừ khi còn được chia sẻ qua nơi khác."""
-    raise not_ready()
+    revoke_meeting_share(db, meeting_id, share_id, current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

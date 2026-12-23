@@ -26,13 +26,12 @@ from app.core.errors import APIError
 from app.core.validators import validate_idempotency_key
 from app.db.models.edit_event import EditEvent
 from app.db.models.job import Job
-from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.job import JobErrorOut, JobOut, JobRetryCreate
 from app.services.idempotency import IdempotencyService
-from app.services.meetings.locking import acquire_meeting_lock
+from app.services.meetings.access import require_job, require_meeting
 from app.services.meetings.queries import get_latest_job_for_meeting
 from app.services.retention import is_audio_retention_expired
 from app.services.storage import Storage, get_storage
@@ -98,18 +97,7 @@ def get_job(
     và `error.stage=summarize`. Trong trạng thái `retry_scheduled`, `next_run_at`
     cho biết lúc worker có thể thử lưu lại. Khi đã hết số lượt, job chuyển `failed`.
     """
-    job = db.execute(
-        select(Job)
-        .join(Meeting, Meeting.id == Job.meeting_id)
-        .where(Job.id == job_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if not job:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy tiến trình xử lý.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
+    job, _, _ = require_job(db, job_id, current_user.id)
     return serialize_job(job)
 
 
@@ -157,15 +145,7 @@ def retry_meeting_job(
     """Chạy lại tiến trình xử lý từ một stage nhất định (hoặc chạy lại toàn bộ)."""
     cleaned_idem_key = validate_idempotency_key(idempotency_key, required=False)
 
-    meeting = acquire_meeting_lock(
-        db, select(Meeting).where(Meeting.id == meeting_id).with_for_update()
-    )
-    if not meeting or meeting.owner_id != current_user.id:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(db, meeting_id, current_user.id, need="write", lock=True)
 
     # 1. Kiểm tra tính idempotent nếu có Idempotency-Key
     idempotency_service = None

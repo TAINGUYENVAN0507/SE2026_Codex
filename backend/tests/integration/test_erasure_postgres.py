@@ -11,6 +11,7 @@ import logging
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Event
 
@@ -26,9 +27,11 @@ from app.db.models.action_item import ActionItem
 from app.db.models.ai_output import AIOutput
 from app.db.models.edit_event import EditEvent
 from app.db.models.failed_upload import FailedUploadCleanup
+from app.db.models.group import Group, GroupMember
 from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
+from app.db.models.meeting_share import MeetingShare
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
@@ -535,3 +538,142 @@ def test_erase_long_history(db_session: Session, storage: LocalStorage):
     # Một lô 100 cuộc họp cần 14 câu lệnh ở lần đo đầu. Chừa biên cho kiểm tra phụ,
     # nhưng phải phát hiện nếu quay lại truy vấn theo từng cuộc họp.
     assert queries <= 30, queries
+
+
+def test_delete_meeting_cascades_shares_on_postgres(
+    db_session: Session, storage: LocalStorage
+) -> None:
+    """Xóa cuộc họp trên PostgreSQL kéo theo xóa mọi lượt chia sẻ của cuộc họp đó."""
+    owner = _user(db_session, "owner")
+    viewer = _user(db_session, "viewer")
+    meeting_id = _seed_meeting(db_session, storage, owner)
+    other_id = _seed_meeting(db_session, storage, owner, canary=False)
+    group = Group(id=str(uuid.uuid4()), name="Nhóm nhận chia sẻ", owner_id=owner.id)
+    db_session.add(group)
+    db_session.flush()
+    db_session.add_all(
+        [
+            GroupMember(group_id=group.id, user_id=owner.id),
+            GroupMember(group_id=group.id, user_id=viewer.id),
+            MeetingShare(meeting_id=meeting_id, group_id=group.id),
+            MeetingShare(meeting_id=meeting_id, user_id=viewer.id),
+            MeetingShare(meeting_id=other_id, group_id=group.id),
+        ]
+    )
+    db_session.commit()
+
+    res = _client(db_session, storage, owner).delete(f"/api/v1/meetings/{meeting_id}")
+    assert res.status_code == 204, res.text
+
+    db_session.expire_all()
+    assert (
+        db_session.scalar(select(MeetingShare).where(MeetingShare.meeting_id == meeting_id)) is None
+    )
+    # Nhóm và lượt chia sẻ của cuộc họp khác vẫn nguyên vẹn.
+    assert db_session.get(Group, group.id) is not None
+    assert (
+        db_session.scalar(select(MeetingShare).where(MeetingShare.meeting_id == other_id))
+        is not None
+    )
+
+
+def test_delete_account_transfers_or_deletes_groups_and_clears_shares_postgres(
+    db_session: Session, storage: LocalStorage
+) -> None:
+    """Xóa tài khoản chuyển chủ nhóm cho người vào sớm nhất, xóa nhóm rỗng và hết hàng trỏ tới."""
+    departing = _user(db_session, "owner")
+    earliest = _user(db_session, "earliest")
+    later = _user(db_session, "later")
+    other_owner = _user(db_session, "other-owner")
+
+    departing_id = departing.id
+    earliest_id = earliest.id
+    later_id = later.id
+
+    departing_meeting = _seed_meeting(db_session, storage, departing)
+    other_meeting = _seed_meeting(db_session, storage, other_owner, canary=False)
+
+    t0 = datetime(2026, 12, 1, 8, 0, 0, tzinfo=UTC)
+    # 1. Nhóm có thành viên khác -> phải sống và chuyển chủ cho `earliest`
+    shared_group = Group(id=str(uuid.uuid4()), name="Nhóm còn người", owner_id=departing_id)
+    # 2. Nhóm chỉ có một mình `departing` -> phải bị xóa
+    solo_group = Group(id=str(uuid.uuid4()), name=f"Nhóm rỗng {CANARY}", owner_id=departing_id)
+    # 3. Nhóm của người khác mà `departing` là thành viên -> nhóm giữ nguyên chủ
+    other_group = Group(id=str(uuid.uuid4()), name="Nhóm người khác", owner_id=other_owner.id)
+    db_session.add_all([shared_group, solo_group, other_group])
+    db_session.flush()
+
+    shared_group_id = shared_group.id
+    solo_group_id = solo_group.id
+    other_group_id = other_group.id
+
+    db_session.add_all(
+        [
+            GroupMember(group_id=shared_group_id, user_id=departing_id, joined_at=t0),
+            GroupMember(
+                group_id=shared_group_id, user_id=later_id, joined_at=t0 + timedelta(hours=2)
+            ),
+            GroupMember(
+                group_id=shared_group_id, user_id=earliest_id, joined_at=t0 + timedelta(hours=1)
+            ),
+            GroupMember(group_id=solo_group_id, user_id=departing_id, joined_at=t0),
+            GroupMember(group_id=other_group_id, user_id=other_owner.id, joined_at=t0),
+            GroupMember(
+                group_id=other_group_id, user_id=departing_id, joined_at=t0 + timedelta(minutes=5)
+            ),
+            # Lượt chia sẻ của cuộc họp bị xóa -> mất theo meeting
+            MeetingShare(meeting_id=departing_meeting, group_id=shared_group_id),
+            MeetingShare(meeting_id=departing_meeting, user_id=earliest_id),
+            # Lượt chia sẻ trực tiếp cho `departing` -> mất theo user
+            MeetingShare(meeting_id=other_meeting, user_id=departing_id),
+            # Lượt chia sẻ cuộc họp của người khác cho nhóm còn người -> giữ nguyên
+            MeetingShare(meeting_id=other_meeting, group_id=shared_group_id),
+            # Lượt chia sẻ cuộc họp của người khác cho nhóm rỗng -> mất theo solo_group
+            MeetingShare(meeting_id=other_meeting, group_id=solo_group_id),
+        ]
+    )
+    db_session.commit()
+
+    res = _client(db_session, storage, departing).delete("/api/v1/auth/me")
+    assert res.status_code == 204, res.text
+
+    db_session.expire_all()
+    assert db_session.get(User, departing_id) is None
+
+    # Không còn hàng nào trỏ tới `departing` ở cả ba bảng mới
+    assert db_session.scalar(select(Group).where(Group.owner_id == departing_id)) is None
+    assert db_session.scalar(select(GroupMember).where(GroupMember.user_id == departing_id)) is None
+    assert (
+        db_session.scalar(select(MeetingShare).where(MeetingShare.user_id == departing_id)) is None
+    )
+
+    # Nhóm còn thành viên vẫn sống và `earliest` là chủ mới
+    kept_group = db_session.get(Group, shared_group_id)
+    assert kept_group is not None
+    assert kept_group.owner_id == earliest_id
+    remaining_members = set(
+        db_session.scalars(
+            select(GroupMember.user_id).where(GroupMember.group_id == shared_group_id)
+        )
+    )
+    assert remaining_members == {earliest_id, later_id}
+
+    # Nhóm rỗng bị xóa cùng lượt chia sẻ cho nhóm đó
+    assert db_session.get(Group, solo_group_id) is None
+    assert (
+        db_session.scalar(select(MeetingShare).where(MeetingShare.group_id == solo_group_id))
+        is None
+    )
+
+    # Nhóm người khác và lượt chia sẻ cuộc họp của người khác vào nhóm còn người vẫn nguyên vẹn
+    assert db_session.get(Group, other_group_id).owner_id == other_owner.id
+    assert (
+        db_session.scalar(
+            select(MeetingShare).where(
+                MeetingShare.meeting_id == other_meeting,
+                MeetingShare.group_id == shared_group_id,
+            )
+        )
+        is not None
+    )
+    assert _canary_hits(db_session, storage) == []
