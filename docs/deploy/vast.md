@@ -39,7 +39,8 @@ không phải chứa secret.
 **Image.** Workflow `cd` build image, chạy smoke test trên CPU
 ([`infra/docker/smoke_inference.sh`](../../infra/docker/smoke_inference.sh)) rồi đẩy lên registry mỗi
 lần merge vào `main`. Image công khai được vì không có secret và không có pyannote (model gated, tải
-lúc khởi động bằng `HF_TOKEN`).
+lúc khởi động bằng `HF_TOKEN`). Gipformer (CC BY-NC 4.0) cũng được tải lúc khởi động, khoảng 75 MB,
+không cần token.
 
 | Registry | Image | Cần làm một lần |
 |---|---|---|
@@ -98,7 +99,9 @@ thống vẫn chạy: worker không gọi được server sẽ tự dùng model 
 
 ## 3. Biết model chạy ở đâu
 
-- Tên model lưu cùng transcript có tiền tố `remote:` khi chạy trên máy thuê.
+- Tên model lưu cùng transcript có tiền tố `remote:` khi chạy trên máy thuê. Có thêm
+  `+gipformer…` nghĩa là Gipformer đã sửa từ cho Whisper ([ADR-0005](../adr/0005-dual-asr.md));
+  không có nghĩa là lần đó chỉ dùng Whisper.
 - Worker ghi log `inference_fallback` kèm `error_code` mỗi khi phải quay về máy nhà:
 
 | `error_code` | Nguyên nhân thường gặp |

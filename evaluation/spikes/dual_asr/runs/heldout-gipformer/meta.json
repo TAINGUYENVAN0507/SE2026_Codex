@@ -1,0 +1,15 @@
+{
+  "model": "gipformer1.5-68M-rnnt:int8",
+  "gipformer_revision": "c9afce3d7b1920daf60b32685e7aa3dca2c6fe52",
+  "manifest": "manifest-fleurs-heldout.csv",
+  "clips": 120,
+  "audio_sec": 1486.1,
+  "proc_sec": 46.5,
+  "rtf": 0.031,
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "faster-whisper": "1.2.1",
+  "ctranslate2": "4.8.3",
+  "sherpa-onnx": "2.0.4",
+  "onnxruntime": "1.31.0"
+}

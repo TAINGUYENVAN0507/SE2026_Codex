@@ -850,6 +850,7 @@ requires-dist = [
     { name = "pyannote-audio", marker = "extra == 'diarize'", specifier = ">=4.0,<5" },
     { name = "pyannote-audio", marker = "extra == 'diarize-gpu'", specifier = ">=4.0,<5" },
     { name = "pydantic", specifier = ">=2.7,<3" },
+    { name = "sherpa-onnx", marker = "extra == 'asr'", specifier = ">=2,<3" },
     { name = "torch", marker = "extra == 'diarize'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "meeting-pipeline", extra = "diarize" } },
     { name = "torch", marker = "extra == 'diarize-gpu'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "meeting-pipeline", extra = "diarize-gpu" } },
     { name = "torchaudio", marker = "extra == 'diarize'", specifier = ">=2.8", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "meeting-pipeline", extra = "diarize" } },

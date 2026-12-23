@@ -1,0 +1,25 @@
+{
+  "tag": "tuning-gipformer",
+  "selection": {
+    "source": "fleurs",
+    "kind": null,
+    "split": null,
+    "allow_missing": false
+  },
+  "groups": {
+    "read_speech": {
+      "samples": 40,
+      "missing": 0,
+      "ref_tokens": 1322,
+      "hits": 1262,
+      "substitutions": 45,
+      "deletions": 15,
+      "insertions": 8,
+      "wer": 0.051437,
+      "mean_sample_wer": 0.05338,
+      "ref_chars": 5943,
+      "cer": 0.035336,
+      "wer_nodiac": 0.049924
+    }
+  }
+}

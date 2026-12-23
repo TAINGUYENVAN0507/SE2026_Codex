@@ -1,0 +1,25 @@
+{
+  "tag": "heldout-whisper",
+  "selection": {
+    "source": "fleurs",
+    "kind": null,
+    "split": null,
+    "allow_missing": false
+  },
+  "groups": {
+    "read_speech": {
+      "samples": 120,
+      "missing": 0,
+      "ref_tokens": 3671,
+      "hits": 3391,
+      "substitutions": 261,
+      "deletions": 19,
+      "insertions": 45,
+      "wer": 0.088532,
+      "mean_sample_wer": 0.09318,
+      "ref_chars": 16267,
+      "cer": 0.044261,
+      "wer_nodiac": 0.07927
+    }
+  }
+}

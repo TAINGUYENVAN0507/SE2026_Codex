@@ -1,0 +1,25 @@
+{
+  "tag": "heldout-dual",
+  "selection": {
+    "source": "fleurs",
+    "kind": null,
+    "split": null,
+    "allow_missing": false
+  },
+  "groups": {
+    "read_speech": {
+      "samples": 120,
+      "missing": 0,
+      "ref_tokens": 3671,
+      "hits": 3513,
+      "substitutions": 138,
+      "deletions": 20,
+      "insertions": 40,
+      "wer": 0.053936,
+      "mean_sample_wer": 0.056895,
+      "ref_chars": 16267,
+      "cer": 0.032335,
+      "wer_nodiac": 0.052029
+    }
+  }
+}
