@@ -15,13 +15,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
-from app.core.errors import APIError
 from app.db.models.edit_event import EditEvent
-from app.db.models.meeting import Meeting
 from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.edit import EditActorOut, EditEventOut, EditListOut
+from app.services.meetings.access import require_meeting
 
 router = APIRouter()
 
@@ -48,15 +47,9 @@ def list_meeting_edits(
     offset: Annotated[int | None, Query(ge=0, description="Vị trí bắt đầu")] = None,
 ) -> EditListOut:
     """Lấy danh sách các sự kiện chỉnh sửa audit của cuộc họp."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", not_found_code="NOT_FOUND"
+    )
 
     stmt = select(EditEvent).where(EditEvent.meeting_id == meeting.id)
 

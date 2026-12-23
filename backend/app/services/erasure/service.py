@@ -24,6 +24,7 @@ from app.db.models.idempotency import IdempotencyKey
 from app.db.models.job import Job
 from app.db.models.meeting import Meeting
 from app.db.models.user import User
+from app.services.meetings.access import require_meeting
 from app.services.retention import ACTIVE_JOB_STATUSES, CLEANUP_BATCH_SIZE
 from app.services.storage import Storage, StorageError
 
@@ -54,14 +55,7 @@ def erase_meeting(
     Raises:
         APIError: 404 MEETING_NOT_FOUND nếu cuộc họp không tồn tại hoặc không thuộc quyền sở hữu.
     """
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-
-    if not meeting or meeting.owner_id != current_user_id:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(db, meeting_id, current_user_id, need="write")
 
     # 1. Chuyển trạng thái các job đang active sang cancelled
     active_jobs = (

@@ -17,15 +17,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
-from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.meeting import SpeakerOut
 from app.schemas.transcript import SpeakerPatch
 from app.services.audit import record_edit
+from app.services.meetings.access import require_meeting
 from app.services.meetings.edit_guard import ensure_transcript_edit_is_safe
-from app.services.meetings.locking import acquire_meeting_lock
 from app.services.meetings.queries import SPEAKER_READ_ORDER_BY
 
 router = APIRouter()
@@ -104,18 +103,9 @@ def patch_meeting_speaker(
     request: Request,
 ) -> SpeakerOut:
     """Cập nhật tên hiển thị người nói với kiểm tra optimistic concurrency control."""
-    meeting_query = (
-        select(Meeting)
-        .where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-        .with_for_update()
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", lock=True, not_found_code="NOT_FOUND"
     )
-    meeting = acquire_meeting_lock(db, meeting_query)
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
 
     ensure_transcript_edit_is_safe(db, meeting.id)
 

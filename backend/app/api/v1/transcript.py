@@ -14,8 +14,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser
-from app.core.errors import APIError
-from app.db.models.meeting import Meeting
 from app.db.models.transcript import Segment, Speaker
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
@@ -24,6 +22,7 @@ from app.schemas.transcript import (
     TranscriptOut,
     TranscriptSegmentOut,
 )
+from app.services.meetings.access import require_meeting_with_columns
 from app.services.meetings.artifact_reads import (
     meeting_diarization_status,
     read_segment_flags,
@@ -49,19 +48,13 @@ def get_meeting_transcript(
     db: Annotated[Session, Depends(get_db)],
 ) -> TranscriptOut:
     """Trả về dữ liệu transcript của cuộc họp từ cơ sở dữ liệu."""
-    row = db.execute(
-        select(Meeting, meeting_diarization_status()).where(
-            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
-        )
-    ).one_or_none()
-    if row is None:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    meeting, diarization_status = row
+    meeting, _, (diarization_status,) = require_meeting_with_columns(
+        db,
+        meeting_id,
+        current_user.id,
+        meeting_diarization_status(),
+        need="read",
+    )
     transcript_status = transcript_read_status(meeting.status, diarization_status)
     if transcript_status == "ready":
         speakers = (

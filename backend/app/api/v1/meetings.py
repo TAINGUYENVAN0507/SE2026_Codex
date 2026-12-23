@@ -52,6 +52,11 @@ from app.schemas.meeting import (
 from app.services.audio_validator import probe_audio
 from app.services.audit import record_edit
 from app.services.erasure import erase_meeting
+from app.services.meetings.access import (
+    owned_by,
+    require_meeting,
+    require_meeting_with_columns,
+)
 from app.services.meetings.artifact_reads import (
     meeting_artifact_states,
     meeting_diarization_status,
@@ -105,7 +110,7 @@ def list_meetings(
     """Lấy danh sách cuộc họp có phân trang và lọc theo trạng thái."""
     if scope == "shared":
         raise not_ready()
-    base_query = select(Meeting).where(Meeting.owner_id == current_user.id)
+    base_query = select(Meeting).where(owned_by(current_user.id))
     if status_filter is not None:
         base_query = base_query.where(Meeting.status == status_filter)
     if q and q.strip():
@@ -235,18 +240,14 @@ def get_meeting(
     storage: Annotated[Storage, Depends(get_storage)],
 ) -> MeetingDetailOut:
     """Trả về chi tiết cuộc họp từ cơ sở dữ liệu."""
-    row = db.execute(
-        select(Meeting, meeting_summary_status(), meeting_diarization_status()).where(
-            Meeting.id == meeting_id, Meeting.owner_id == current_user.id
-        )
-    ).one_or_none()
-    if row is None:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-    meeting, summary_status, diarization_status = row
+    meeting, _, (summary_status, diarization_status) = require_meeting_with_columns(
+        db,
+        meeting_id,
+        current_user.id,
+        meeting_summary_status(),
+        meeting_diarization_status(),
+        need="read",
+    )
     artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
     return serialize_meeting_detail(meeting, db, storage=storage, artifacts=artifacts)
 
@@ -274,15 +275,7 @@ def patch_meeting(
     request: Request,
 ) -> MeetingDetailOut:
     """Chỉnh sửa tiêu đề cuộc họp có kiểm tra optimistic locking nguyên tử."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(db, meeting_id, current_user.id, need="write")
 
     if payload.version != meeting.version:
         raise APIError(
@@ -312,7 +305,7 @@ def patch_meeting(
         update(Meeting)
         .where(
             Meeting.id == meeting.id,
-            Meeting.owner_id == current_user.id,
+            owned_by(current_user.id),
             Meeting.version == payload.version,
         )
         .values(
@@ -325,7 +318,7 @@ def patch_meeting(
     if res.rowcount == 0:
         db.rollback()
         curr_meeting = db.execute(
-            select(Meeting).where(Meeting.id == meeting.id, Meeting.owner_id == current_user.id)
+            select(Meeting).where(Meeting.id == meeting.id, owned_by(current_user.id))
         ).scalar_one_or_none()
         curr_ver = curr_meeting.version if curr_meeting else payload.version
         raise APIError(

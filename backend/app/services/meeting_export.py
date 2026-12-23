@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
 from app.db.models.action_item import ActionItem
-from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.services.export.models import (
@@ -33,6 +32,7 @@ from app.services.export.models import (
 from app.services.export.models import (
     Summary as ExportSummary,
 )
+from app.services.meetings.access import require_meeting
 
 
 def _parse_iso_date(value: str | None) -> date | None:
@@ -85,14 +85,7 @@ def build_meeting_export(
     Kiểm tra quyền sở hữu của người dùng (nếu không khớp trả về 404 để tránh dò quét).
     Kiểm tra trạng thái transcript sẵn sàng (nếu chưa ready/partial trả về 409).
     """
-    meeting = db.execute(select(Meeting).where(Meeting.id == meeting_id)).scalar_one_or_none()
-
-    if meeting is None or meeting.owner_id != current_user_id:
-        raise APIError(
-            code="MEETING_NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(db, meeting_id, current_user_id, need="read")
 
     if meeting.status not in ("ready", "partial"):
         raise APIError(

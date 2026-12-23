@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser
 from app.core.errors import APIError
 from app.db.models.action_item import ActionItem
-from app.db.models.meeting import Meeting
 from app.db.session import get_db
 from app.schemas.action_item import (
     ActionItemCreate,
@@ -37,6 +36,7 @@ from app.services.action_items import (
     validate_status,
 )
 from app.services.audit import record_edit
+from app.services.meetings.access import require_meeting
 
 router = APIRouter()
 
@@ -56,15 +56,9 @@ def list_meeting_action_items(
     db: Annotated[Session, Depends(get_db)],
 ) -> ActionItemListOut:
     """Lấy danh sách các action item (công việc cần làm) của cuộc họp."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="read", not_found_code="NOT_FOUND"
+    )
 
     stmt = (
         select(ActionItem)
@@ -96,15 +90,9 @@ def create_meeting_action_item(
     request: Request,
 ) -> ActionItemOut:
     """Tạo mới một action item với nguồn gốc source='user'."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", not_found_code="NOT_FOUND"
+    )
 
     cleaned_desc = validate_description(payload.description)
     item_status = validate_status(payload.status)
@@ -191,15 +179,9 @@ def patch_meeting_action_item(
     request: Request,
 ) -> ActionItemOut:
     """Chỉnh sửa thông tin action item có kiểm tra optimistic locking."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", not_found_code="NOT_FOUND"
+    )
 
     item = db.execute(
         select(ActionItem).where(
@@ -361,15 +343,9 @@ def delete_meeting_action_item(
     version: Annotated[int | None, Query(description="Phiên bản của action item")] = None,
 ) -> Response:
     """Xóa action item (xóa mềm) có kiểm tra version nếu được cung cấp."""
-    meeting = db.execute(
-        select(Meeting).where(Meeting.id == meeting_id, Meeting.owner_id == current_user.id)
-    ).scalar_one_or_none()
-    if meeting is None:
-        raise APIError(
-            code="NOT_FOUND",
-            message="Không tìm thấy cuộc họp được yêu cầu.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
+    meeting, _ = require_meeting(
+        db, meeting_id, current_user.id, need="write", not_found_code="NOT_FOUND"
+    )
 
     item = db.execute(
         select(ActionItem).where(
