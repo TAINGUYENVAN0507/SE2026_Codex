@@ -1,12 +1,14 @@
-"""Kiểm thử API hội thoại, tin nhắn, thẻ cuộc họp và ngân sách truy vấn (BE-21)."""
+"""Kiểm thử API hội thoại, tin nhắn, thẻ cuộc họp, ngân sách truy vấn và rate limit (BE-21)."""
 
+import logging
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -98,6 +100,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
     hoa = _user(test_db, "Hoa")
 
     _auth(client, lan)
+    # Lỗi mở hội thoại với chính mình / email chưa đăng ký
     self_open = client.post("/api/v1/conversations", json={"email": lan.email})
     assert self_open.status_code == 422
     assert self_open.json()["error"]["code"] == "CANNOT_TARGET_SELF"
@@ -106,6 +109,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "USER_NOT_FOUND"
 
+    # Mở hội thoại 2 người: lần đầu 201, lần sau 200 cùng ID
     opened = client.post("/api/v1/conversations", json={"email": minh.email.upper()})
     assert opened.status_code == 201
     conv_id = opened.json()["id"]
@@ -116,6 +120,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
     assert reopened.status_code == 200
     assert reopened.json()["id"] == conv_id
 
+    # Gửi 3 tin và thử gửi lại client_message_id của tin 2 -> 200 không sinh tin mới
     cid2 = str(uuid.uuid4())
     for idx, cid in enumerate((str(uuid.uuid4()), cid2, str(uuid.uuid4())), start=1):
         res = client.post(
@@ -133,6 +138,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
     assert dup.json()["seq"] == 2
     assert dup.json()["body"] == "Tin 2"
 
+    # Phân trang after / before / gửi cả hai bị 422
     both = client.get(f"/api/v1/conversations/{conv_id}/messages?after=1&before=3")
     assert both.status_code == 422
     assert [
@@ -146,6 +152,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
         ]
     ] == [2]
 
+    # Minh có 3 tin chưa đọc; đánh dấu seq=2 -> còn 1; đánh dấu lùi seq=1 -> vẫn còn 1
     _auth(client, minh)
     convs = client.get("/api/v1/conversations").json()["items"]
     assert convs[0]["unread_count"] == 3
@@ -154,6 +161,7 @@ def test_direct_and_group_chat_pagination_read_watermark_and_new_member_unread(
     assert client.put(f"/api/v1/conversations/{conv_id}/read", json={"seq": 1}).status_code == 204
     assert client.get("/api/v1/conversations").json()["items"][0]["unread_count"] == 1
 
+    # Nhóm: gửi tin trước khi Hoa vào -> Hoa vào sau có unread_count = 0
     _auth(client, lan)
     group_id = client.post("/api/v1/groups", json={"name": "Nhóm chat"}).json()["id"]
     group_conv_id = next(
@@ -201,6 +209,7 @@ def test_meeting_card_rolls_back_atomically_when_share_step_fails(
     )
     assert res.status_code == 500
 
+    # Không có tin nhắn nào được lưu và last_seq vẫn là 0
     assert client.get(f"/api/v1/conversations/{conv_id}/messages").json()["items"] == []
     conv = test_db.get(Conversation, conv_id)
     assert conv is not None and conv.last_seq == 0
@@ -279,4 +288,65 @@ def test_get_messages_query_count_is_constant_from_1_to_50_meeting_cards(
 
     assert count_50 == count_1 <= 4, (
         f"Phát hiện N+1 trên GET /messages: 1 thẻ={count_1}, 50 thẻ={count_50}"
+    )
+
+
+def test_rate_limit_with_fake_clock_ignores_duplicate_client_message_id(
+    client: TestClient,
+    test_db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Quá 20 tin trong 60s trả 429 RATE_LIMITED kèm Retry-After; gửi lại tin cũ không bị tính."""
+    lan = _user(test_db, "Lan")
+    minh = _user(test_db, "Minh")
+    _auth(client, lan)
+    conv_id = client.post("/api/v1/conversations", json={"email": minh.email}).json()["id"]
+
+    clock = [datetime(2026, 12, 23, 10, 0, 0, tzinfo=UTC)]
+    monkeypatch.setattr(conversations_service, "utc_now", lambda: clock[0])
+
+    canary_msg = "CANARY_RATE_MSG_8b2d"
+    sent_ids: list[str] = []
+
+    with caplog.at_level(logging.INFO):
+        for idx in range(conversations_service.MESSAGE_RATE_LIMIT_MAX):
+            cid = str(uuid.uuid4())
+            sent_ids.append(cid)
+            res = client.post(
+                f"/api/v1/conversations/{conv_id}/messages",
+                json={"client_message_id": cid, "body": f"{canary_msg} #{idx}"},
+            )
+            assert res.status_code == 201, res.text
+
+        # Tiến 10 giây -> tin thứ 21 phải nhận 429 RATE_LIMITED với Retry-After: 50
+        clock[0] = clock[0] + timedelta(seconds=10)
+        blocked = client.post(
+            f"/api/v1/conversations/{conv_id}/messages",
+            json={"client_message_id": str(uuid.uuid4()), "body": f"{canary_msg} blocked"},
+        )
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "RATE_LIMITED"
+        assert blocked.headers.get("Retry-After") == "50"
+
+        # Gửi lại đúng client_message_id của tin đầu tiên -> 200 OK, không bị tính rate limit
+        replayed = client.post(
+            f"/api/v1/conversations/{conv_id}/messages",
+            json={"client_message_id": sent_ids[0], "body": f"{canary_msg} #0"},
+        )
+        assert replayed.status_code == 200
+        assert replayed.json()["seq"] == 1
+
+        # Tiến tới đúng mốc +60 giây từ tin đầu -> gửi mới lại thành công
+        clock[0] = datetime(2026, 12, 23, 10, 1, 0, tzinfo=UTC)
+        unblocked = client.post(
+            f"/api/v1/conversations/{conv_id}/messages",
+            json={"client_message_id": str(uuid.uuid4()), "body": f"{canary_msg} ok"},
+        )
+        assert unblocked.status_code == 201
+        assert unblocked.json()["seq"] == 21
+
+    assert canary_msg not in caplog.text
+    assert (
+        len(list(test_db.scalars(select(Message).where(Message.conversation_id == conv_id)))) == 21
     )

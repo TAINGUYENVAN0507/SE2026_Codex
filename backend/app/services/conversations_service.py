@@ -1,8 +1,9 @@
-"""Dịch vụ nghiệp vụ cho hội thoại, tin nhắn và thẻ cuộc họp kèm chia sẻ nguyên tử (BE-21)."""
+"""Dịch vụ nghiệp vụ cho hội thoại, tin nhắn, thẻ cuộc họp và giới hạn tốc độ gửi (BE-21)."""
 
 import logging
+import math
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import status
 from sqlalchemy import and_, exists, func, or_, select
@@ -29,6 +30,9 @@ from app.services.shares_service import ensure_share_in_tx
 
 logger = logging.getLogger("backend.services.conversations")
 
+# Giá trị khởi tạo theo thiết kế 2026-12-23; hiệu chỉnh sau khi đo thực tế (BE-21).
+MESSAGE_RATE_LIMIT_MAX = 20
+MESSAGE_RATE_LIMIT_WINDOW_SECONDS = 60
 CONVERSATION_LIST_LIMIT = 100
 
 _UNAVAILABLE_CARD = MeetingCardOut(
@@ -194,6 +198,7 @@ def _build_conversation_out_batch(
             g.id: g for g in db.scalars(select(Group).where(Group.id.in_(group_ids))).all()
         }
 
+    # Tin cuối cùng còn tồn tại trong mỗi hội thoại
     ranked_msgs = (
         select(
             Message.id.label("msg_id"),
@@ -211,6 +216,7 @@ def _build_conversation_out_batch(
     ).all()
     last_msg_by_conv = {m.conversation_id: m for m in last_messages}
 
+    # Số tin chưa đọc thực tế (đếm tin có seq > last_read_seq)
     unread_rows = db.execute(
         select(Message.conversation_id, func.count(Message.id))
         .outerjoin(
@@ -460,6 +466,36 @@ def list_conversation_messages(
     return MessageListOut(items=items)
 
 
+def _enforce_rate_limit(db: Session, sender_id: str, now: datetime) -> None:
+    """Đếm số tin nhắn của tài khoản trong 60 giây gần nhất tại DB; quá 20 trả 429."""
+    cutoff = now - timedelta(seconds=MESSAGE_RATE_LIMIT_WINDOW_SECONDS)
+    recent_times = list(
+        db.scalars(
+            select(Message.created_at)
+            .where(
+                Message.sender_id == sender_id,
+                Message.created_at > cutoff,
+            )
+            .order_by(Message.created_at.asc())
+        ).all()
+    )
+    if len(recent_times) < MESSAGE_RATE_LIMIT_MAX:
+        return
+
+    oldest = recent_times[len(recent_times) - MESSAGE_RATE_LIMIT_MAX]
+    if oldest.tzinfo is None:
+        oldest = oldest.replace(tzinfo=UTC)
+    unlock_at = oldest + timedelta(seconds=MESSAGE_RATE_LIMIT_WINDOW_SECONDS)
+    retry_after = max(1, math.ceil((unlock_at - now).total_seconds()))
+    db.rollback()
+    raise APIError(
+        code="RATE_LIMITED",
+        message=f"Bạn gửi tin quá nhanh. Vui lòng thử lại sau {retry_after} giây.",
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 def send_conversation_message(
     db: Session,
     conversation_id: str,
@@ -475,6 +511,7 @@ def send_conversation_message(
     """
     conv = _require_conversation(db, conversation_id, current_user_id, lock=True)
 
+    # 1. Chống gửi trùng theo client_message_id trước khi tính rate limit.
     existing = db.execute(
         select(Message, User)
         .join(User, User.id == Message.sender_id)
@@ -494,6 +531,11 @@ def send_conversation_message(
         db.commit()
         return _to_message_out(msg, sender, readable_meetings), False
 
+    # 2. Giới hạn tốc độ gửi theo cơ sở dữ liệu (an toàn khi API chạy nhiều process).
+    now = utc_now()
+    _enforce_rate_limit(db, current_user_id, now)
+
+    # 3. Nếu là thẻ cuộc họp: kiểm quyền chủ và tạo lượt chia sẻ trong cùng giao dịch.
     target_meeting: Meeting | None = None
     if meeting_id is not None:
         try:
@@ -508,7 +550,7 @@ def send_conversation_message(
             db.rollback()
             raise
 
-    now = utc_now()
+    # 4. Cấp seq tăng liên tục dưới khóa hàng conversations, ghi tin và cập nhật mốc đọc.
     next_seq = conv.last_seq + 1
     conv.last_seq = next_seq
     conv.last_message_at = now
