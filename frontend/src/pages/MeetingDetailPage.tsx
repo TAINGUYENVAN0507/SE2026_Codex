@@ -1,3 +1,4 @@
+import { useMeetingAccessLoss } from '../features/sharing/useMeetingAccessLoss'
 import { ShareMeetingButton } from '../features/sharing/ShareMeetingButton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
@@ -46,9 +47,11 @@ export function MeetingDetailPage() {
 }
 
 function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
+  const accessLost = useMeetingAccessLoss(meetingId)
   const queryClient = useQueryClient()
   const meetingQuery = useQuery({
     queryKey: ['meeting', meetingId],
+    enabled: !accessLost,
     queryFn: () => getMeeting(meetingId),
     refetchInterval: (query) =>
       query.state.data?.access === 'viewer'
@@ -61,7 +64,7 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
           ? 2_000
           : false,
   })
-  const transcriptQuery = useTranscriptQuery(meetingId)
+  const transcriptQuery = useTranscriptQuery(meetingId, !accessLost)
   const observedJob = useRef<{ meetingId: string; id: string } | null>(null)
   const job = meetingQuery.data?.latest_job
   useEffect(() => {
@@ -76,6 +79,7 @@ function RemoteMeetingDetail({ meetingId }: { meetingId: string }) {
       void refreshJobResults(queryClient, meetingId, job.id)
     }
   }, [job, meetingId, queryClient])
+  if (accessLost) return <NotFoundPage meeting />
   if (meetingQuery.isPending || transcriptQuery.isPending)
     return (
       <main className="loading-detail">

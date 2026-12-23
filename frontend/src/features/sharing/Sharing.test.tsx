@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -138,6 +139,34 @@ it('FE-21: viewer has no writes, AI original or history but can search and expor
   ).not.toBeInTheDocument()
   expect(forbidden).not.toHaveBeenCalled()
 })
+it('FE-21: revoking a share clears the visible meeting and cached transcript after the next read', async () => {
+  const view = mount('/meetings/' + shared.items[0].id)
+  await screen.findByText(/Được chia sẻ bởi Chị Lan/)
+  server.use(
+    http.get('*/api/v1/meetings/:id', () =>
+      HttpResponse.json(
+        {
+          error: { code: 'MEETING_NOT_FOUND', message: 'PRIVATE_SERVER_TEXT' },
+        },
+        { status: 404 },
+      ),
+    ),
+  )
+  await act(async () => {
+    await view.client.refetchQueries({
+      queryKey: ['meeting', shared.items[0].id],
+    })
+  })
+  expect(
+    await screen.findByRole('heading', { name: /Không tìm thấy cuộc họp/ }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('textbox', { name: 'Tìm trong transcript' }),
+  ).not.toBeInTheDocument()
+  expect(
+    view.client.getQueryData(['transcript', shared.items[0].id]),
+  ).toBeUndefined()
+})
 it('FE-21: scope in the URL opens the shared list without the create button', async () => {
   const u = userEvent.setup()
   mount('/meetings?scope=shared')
@@ -149,6 +178,112 @@ it('FE-21: scope in the URL opens the shared list without the create button', as
   ).not.toBeInTheDocument()
   expect(screen.getByText('Chia sẻ bởi Chị Lan')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Của tôi' }))
+  expect(
+    await screen.findByRole('link', { name: 'Cuộc họp mới' }),
+  ).toBeInTheDocument()
+})
+
+it('FE-21: a failed share list can retry and closing restores focus', async () => {
+  server.use(
+    http.get('*/api/v1/meetings/:id/shares', () =>
+      HttpResponse.json(
+        { error: { code: 'INTERNAL_ERROR', message: 'PRIVATE_SERVER_TEXT' } },
+        { status: 500 },
+      ),
+    ),
+  )
+  const u = userEvent.setup()
+  mount()
+  await u.click(await screen.findByRole('button', { name: 'Chia sẻ' }))
+  await screen.findByRole('button', { name: 'Tải lại lượt chia sẻ' })
+  expect(screen.queryByText('PRIVATE_SERVER_TEXT')).not.toBeInTheDocument()
+  server.use(
+    http.get('*/api/v1/meetings/:id/shares', () =>
+      HttpResponse.json({ items: [] }),
+    ),
+  )
+  await u.click(screen.getByRole('button', { name: 'Tải lại lượt chia sẻ' }))
+  await screen.findByText(/Chưa chia sẻ cho ai/)
+  await u.click(screen.getByRole('button', { name: 'Đóng' }))
+  expect(screen.getByRole('button', { name: 'Chia sẻ' })).toHaveFocus()
+})
+it('FE-21: a revoked summary also clears the whole viewer screen', async () => {
+  const view = mount('/meetings/' + shared.items[0].id)
+  await screen.findByText(/Được chia sẻ bởi Chị Lan/)
+  await screen.findByRole('heading', { name: 'Tổng quan' })
+  server.use(
+    http.get('*/api/v1/meetings/:id/summary', () =>
+      HttpResponse.json(
+        {
+          error: { code: 'MEETING_NOT_FOUND', message: 'PRIVATE_SERVER_TEXT' },
+        },
+        { status: 404 },
+      ),
+    ),
+  )
+  await act(async () => {
+    await view.client.refetchQueries({
+      queryKey: ['summary', shared.items[0].id],
+    })
+  })
+  await screen.findByRole('heading', { name: /Không tìm thấy cuộc họp/ })
+  expect(
+    screen.queryByRole('textbox', { name: 'Tìm trong transcript' }),
+  ).not.toBeInTheDocument()
+  expect(screen.queryByText('PRIVATE_SERVER_TEXT')).not.toBeInTheDocument()
+})
+
+it('FE-21: shared search and pagination keep their scope and switching scope resets page one', async () => {
+  const requests: { scope: string | null; page: number; q: string | null }[] =
+    []
+  server.use(
+    http.get('*/api/v1/meetings', ({ request }) => {
+      const url = new URL(request.url)
+      const scope = url.searchParams.get('scope'),
+        page = Number(url.searchParams.get('page') || 1),
+        q = url.searchParams.get('q')
+      requests.push({ scope, page, q })
+      const count = page === 1 ? 10 : 1
+      return HttpResponse.json({
+        items: Array.from({ length: count }, (_, index) => ({
+          ...shared.items[0],
+          id: shared.items[0].id + '-' + page + '-' + index,
+          title: `Kết quả ${page}-${index}`,
+        })),
+        total: 11,
+        page,
+        page_size: 10,
+      })
+    }),
+  )
+  const user = userEvent.setup()
+  mount('/meetings?scope=shared')
+  await screen.findByRole('link', { name: /Kết quả 1-0/ })
+  await user.click(screen.getByRole('button', { name: 'Trang sau' }))
+  await screen.findByRole('link', { name: /Kết quả 2-0/ })
+  expect(requests.at(-1)).toMatchObject({ scope: 'shared', page: 2 })
+  await user.type(
+    screen.getByRole('textbox', { name: 'Tìm cuộc họp' }),
+    'kiểm tra',
+  )
+  await waitFor(() =>
+    expect(requests.at(-1)).toMatchObject({
+      scope: 'shared',
+      page: 1,
+      q: 'kiểm tra',
+    }),
+  )
+  await screen.findByRole('link', { name: /Kết quả 1-0/ })
+  await user.click(screen.getByRole('button', { name: 'Trang sau' }))
+  await screen.findByRole('link', { name: /Kết quả 2-0/ })
+  await user.click(screen.getByRole('button', { name: 'Của tôi' }))
+  await waitFor(() =>
+    expect(requests.at(-1)).toMatchObject({
+      scope: 'owned',
+      page: 1,
+      q: 'kiểm tra',
+    }),
+  )
   expect(
     await screen.findByRole('link', { name: 'Cuộc họp mới' }),
   ).toBeInTheDocument()
