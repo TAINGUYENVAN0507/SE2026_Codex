@@ -347,7 +347,7 @@ khi đang gửi. Export theo config của API; thời điểm hiển thị theo 
 
 [Danh sách 19 mục và bằng chứng kiểm tra](../docs/frontend/hardening-2026-12-20.md).
 Nháp vẫn chỉ nằm trong bộ nhớ phiên; guard beforeunload áp dụng khi đóng/tải lại
-tài liệu. Đợt bổ sung này đang ở local trên nhánh vantuong, chưa push/mở PR.
+tài liệu. Đợt bổ sung này đã vào main qua PR #123; nhóm/chia sẻ FE-21 được triển khai ở đợt riêng bên dưới.
 
 ## Nhóm và chia sẻ cuộc họp (FE-21)
 

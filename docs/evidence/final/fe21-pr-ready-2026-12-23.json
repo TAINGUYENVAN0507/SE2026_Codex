@@ -1,0 +1,89 @@
+{
+  "task": "FE-21",
+  "purpose": "Kiểm tra trước push/mở PR riêng sau khi PR #123 merge",
+  "created_at_utc": "2026-12-23T16:44:29.620614+00:00",
+  "main_base": "4c3dfd34eab2c8426848bcc8bbf138030c91ced0",
+  "source_head_before_sync": "25a66df43cf4dc1d5ad50365d6e316324ead31df",
+  "runtime_source_unchanged_after_sync": true,
+  "checks": [
+    {
+      "check": "lint",
+      "command": ["npm.cmd", "run", "lint"],
+      "exit_code": 0,
+      "seconds": 8.88
+    },
+    {
+      "check": "format",
+      "command": ["npm.cmd", "run", "format:check"],
+      "exit_code": 0,
+      "seconds": 3.59
+    },
+    {
+      "check": "typecheck",
+      "command": ["npm.cmd", "run", "typecheck"],
+      "exit_code": 0,
+      "seconds": 5.81
+    },
+    {
+      "check": "coverage",
+      "command": ["npm.cmd", "run", "test:coverage"],
+      "exit_code": 0,
+      "seconds": 72.12
+    },
+    {
+      "check": "build",
+      "command": ["npm.cmd", "run", "build"],
+      "exit_code": 0,
+      "seconds": 5.84
+    },
+    {
+      "check": "api",
+      "command": ["npm.cmd", "run", "gen:api"],
+      "exit_code": 0,
+      "seconds": 1.34
+    }
+  ],
+  "tests_passed": 549,
+  "coverage": {
+    "lines": {
+      "total": 2028,
+      "covered": 1850,
+      "skipped": 0,
+      "pct": 91.22
+    },
+    "statements": {
+      "total": 2223,
+      "covered": 1980,
+      "skipped": 0,
+      "pct": 89.06
+    },
+    "functions": {
+      "total": 667,
+      "covered": 581,
+      "skipped": 0,
+      "pct": 87.1
+    },
+    "branches": {
+      "total": 2178,
+      "covered": 1892,
+      "skipped": 0,
+      "pct": 86.86
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "e2e": {
+    "consecutive_passes": 5,
+    "retries": 0,
+    "evidence": "fe21-local-2026-12-23.json",
+    "rerun_in_this_check": false,
+    "reason": "Source frontend, spec E2E, contract, backend/pipeline và cấu hình build không đổi so với fbf45c6 đã chạy 5/5 trên Linux containers.",
+    "pipeline": "fake; API/PostgreSQL thật; tài khoản và audio tổng hợp"
+  },
+  "scope": "Đợt 1 việc 1–6; không có FE-22; không đổi backend/contract/dependency/README chung",
+  "publication": "Người phụ trách đã yêu cầu push vantuong và mở PR vào main; không tự merge PR này"
+}

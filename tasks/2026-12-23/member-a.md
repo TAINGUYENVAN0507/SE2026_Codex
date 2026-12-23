@@ -13,7 +13,9 @@
 
 ## Bước 0: đưa PR #123 vào `main`
 
-PR #123 đang xung đột với `main` ở đúng một file, `frontend/src/features/export/ExportMenu.tsx`, do PR #129 thêm xuất PDF.
+**Đã hoàn thành:** PR #123 được merge bằng merge commit `4c3dfd3` ngày 23/12 sau khi người phụ trách được cấp quyền.
+
+Ban đầu PR #123 xung đột với `main` ở đúng một file, `frontend/src/features/export/ExportMenu.tsx`, do PR #129 thêm xuất PDF.
 
 ```bash
 git checkout vantuong && git fetch origin && git merge origin/main
@@ -154,11 +156,11 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
 
 - Bản gỡ conflict PDF: `3157e4e`; giữ `export_formats` và `formats.map(...)`, bổ sung PDF và giữ nhãn “Bản in (.pdf)” từ main.
 - Đã nhận main `3686a60`, gồm cập nhật consent/privacy của C. 518 test / 95 file, lint, format và build local đạt; coverage dòng 91,43%, nhánh 86,92%. [Bằng chứng](../../docs/evidence/final/pr123-publish-2026-12-23.json).
-- Bước 0 **chưa hoàn thành** cho đến khi PR #123 được C merge vào main. Tại thời điểm chuẩn bị chưa bắt đầu việc 1–11; tiến độ tiếp theo ghi ở mục bên dưới. Chưa triển khai 12 nhóm audit đang để sau. Commit đồng bộ không tính chỉ tiêu công việc.
+- Tại thời điểm chuẩn bị, Bước 0 **chưa hoàn thành**; hiện PR #123 đã merge ở `4c3dfd3`. Tại thời điểm chuẩn bị chưa bắt đầu việc 1–11; tiến độ tiếp theo ghi ở mục bên dưới. Chưa triển khai 12 nhóm audit đang để sau. Commit đồng bộ không tính chỉ tiêu công việc.
 
 ## Tiến độ Đợt 1 local — 23/12
 
-Người phụ trách đã cho phép tiếp tục FE-21 ở local trước khi PR #123 merge. Các dấu hoàn thành 1–6 là kết quả local; chưa có PR mới và chưa push vào PR cũ. Bước 0 vẫn chờ C merge #123.
+Người phụ trách đã cho phép tiếp tục FE-21 ở local trước khi PR #123 merge. Các dấu hoàn thành 1–6 ghi kết quả đã kiểm chứng. PR #123 đã merge, không đưa FE-21 vào PR cũ; ngày 23/12 người phụ trách đã yêu cầu kiểm tra lại rồi push/mở PR riêng cho Đợt 1.
 
 - Việc 1 — Nhóm: `4e5a32e`, `4f57ddf`, `4539155`.
 - Việc 2 — Chia sẻ: `6ed2502`, `f38ab5b`.
@@ -169,4 +171,8 @@ Người phụ trách đã cho phép tiếp tục FE-21 ở local trước khi P
 
 Kiểm tra: 549 test đạt; coverage dòng 91.22%, nhánh 86.86%; lint/format/typecheck/build và gen API đạt. E2E Linux containers đạt 5/5 không retry; API/DB thật, pipeline fake. 12 ảnh Chromium desktop/mobile không vi phạm axe, lỗi trang hoặc tràn ngang. [Chi tiết và giới hạn](../../docs/frontend/FE-21.md).
 
-Còn chờ: C merge PR #123; được phép push/mở PR Đợt 1 khi tách được khỏi PR cũ. Việc 7–11 (FE-22) chưa bắt đầu vì chờ Đợt 1 của A merge; 12 nhóm audit cũ chưa làm. Không tự merge.
+Bước 0 đã hoàn thành tại `4c3dfd3`; Đợt 1 được phép push/mở PR riêng sau kiểm tra cuối. Việc 7–11 (FE-22) chưa bắt đầu vì chờ Đợt 1 của A merge; 12 nhóm audit cũ chưa làm. Không tự merge PR Đợt 1.
+
+### Kiểm tra trước PR riêng
+
+Đã đồng bộ main sau PR #123 (`4c3dfd3`) không conflict, source FE-21 không đổi. Kiểm lại 549 test/102 file, lint/format/typecheck/build và API drift đều đạt; coverage 91,22% dòng / 86,86% nhánh. Bộ E2E 5/5 không retry giữ nguyên do source và cấu hình không đổi. [Bằng chứng trước PR](../../docs/evidence/final/fe21-pr-ready-2026-12-23.json). Push/mở PR Đợt 1 theo yêu cầu người phụ trách, không tự merge; 7–11 vẫn chưa bắt đầu.
