@@ -32,7 +32,8 @@ git checkout vantuong && git fetch origin && git merge origin/main
 
 ## Đợt 1: nhóm và chia sẻ
 
-### 1. [ ] Trang Nhóm (FE-21)
+### 1. [x] Trang Nhóm (FE-21)
+
 - **Việc:** route `/groups` và `/groups/:groupId`, mục "Nhóm" trên thanh đầu trang. Tạo và đổi tên nhóm; xem thành viên; chủ nhóm thêm người bằng email, xóa người, xóa nhóm; thành viên rời nhóm.
 - **File:** `src/App.tsx`, `src/components/Topbar.tsx`, thư mục mới `src/features/groups/`, trang mới trong `src/pages/`.
 - **Xong khi:**
@@ -45,7 +46,8 @@ git checkout vantuong && git fetch origin && git merge origin/main
   - `feat(frontend): show group members and add them by email (FE-21)`
   - `feat(frontend): rename, leave and delete a group (FE-21)`
 
-### 2. [ ] Hộp thoại Chia sẻ (FE-21)
+### 2. [x] Hộp thoại Chia sẻ (FE-21)
+
 - **Việc:** nút "Chia sẻ" cạnh "Xuất biên bản" trong trang cuộc họp. Hộp thoại chọn nhóm hoặc nhập email, liệt kê đang chia sẻ cho ai, thu hồi từng dòng.
 - **File:** `src/pages/MeetingDetailPage.tsx`, thư mục mới `src/features/sharing/`.
 - **Xong khi:**
@@ -57,13 +59,15 @@ git checkout vantuong && git fetch origin && git merge origin/main
   - `feat(frontend): share a meeting with a group or a person (FE-21)`
   - `feat(frontend): list and revoke the shares of a meeting (FE-21)`
 
-### 3. [ ] Mục "Được chia sẻ với tôi" (FE-21)
+### 3. [x] Mục "Được chia sẻ với tôi" (FE-21)
+
 - **Việc:** trang `/meetings` có hai mục "Của tôi" và "Được chia sẻ với tôi", dùng `GET /meetings?scope=`. Mục sau ghi tên chủ cuộc họp, không có nút tạo hay xóa.
 - **File:** `src/pages/MeetingListPage.tsx`.
 - **Xong khi:** mục đang chọn nằm trên URL nên tải lại trang vẫn giữ; tìm kiếm và phân trang chạy ở cả hai mục; chuyển mục thì về trang 1.
 - **Message:** `feat(frontend): list the meetings shared with me (FE-21)`
 
-### 4. [ ] Chế độ chỉ xem (FE-21)
+### 4. [x] Chế độ chỉ xem (FE-21)
+
 - **Việc:** khi `access` là `viewer`, trang cuộc họp có dải "Được chia sẻ bởi <tên> · Chỉ xem" và ẩn mọi thao tác ghi.
 - **Chỗ phải sửa:** `src/pages/MeetingDetailPage.tsx` (đổi tên, xóa, `JobStatusCard`, `ExportMenu` bỏ "Bản AI gốc"), `Transcript.tsx` (sửa câu, đổi tên người nói, "Xem bản AI gốc"), `RemoteSummary.tsx`, `RemoteTasks.tsx`, `NotesPanel.tsx` (bỏ mục Lịch sử, không gọi `/edits`), `MeetingProcessingPage.tsx` (bỏ mọi nút chạy lại).
 - **Xong khi:**
@@ -75,7 +79,8 @@ git checkout vantuong && git fetch origin && git merge origin/main
   - `feat(frontend): hide history and the AI original from viewers (FE-21)`
   - `fix(frontend): clear a meeting from the screen once its share is revoked (FE-21)`
 
-### 5. [ ] API giả lập và test giao diện (FE-21)
+### 5. [x] API giả lập và test giao diện (FE-21)
+
 - **Việc:** thêm API nhóm và chia sẻ vào `src/mocks/handlers.ts`, dữ liệu lấy từ `contracts/fixtures/api/`. Bản demo dùng được cả hai vai chủ và người xem.
 - **Nên làm trước việc 1**, rồi bổ sung test dần theo từng việc.
 - **Xong khi:** mỗi việc 1–4 có test cho trường hợp đúng và từng lỗi nêu trên; axe không có vi phạm ở trang Nhóm, hộp thoại Chia sẻ và trang chỉ xem; độ phủ không dưới ngưỡng 88 / 84.
@@ -83,7 +88,8 @@ git checkout vantuong && git fetch origin && git merge origin/main
   - `test(frontend): mock the group and sharing endpoints (FE-21)`
   - `test(frontend): the group page, share dialog and view-only page pass axe (FE-21)`
 
-### 6. [ ] Test trình duyệt với hai tài khoản (FE-21, PRIV-18)
+### 6. [x] Test trình duyệt với hai tài khoản (FE-21, PRIV-18)
+
 - **Bắt đầu khi:** PR Đợt 1 của B đã vào `main`.
 - **Việc:** spec mới trong `frontend/e2e/flows/`, API thật, hai `browserContext` với hai tài khoản. Thêm vào nhóm `slow` trong `playwright.config.ts`. `e2e/fixtures.ts` hiện chỉ đăng nhập được một tài khoản; tài khoản thứ hai tạo qua trang Đăng ký.
 - **Kịch bản:** Lan tạo nhóm, thêm Minh, chia sẻ cuộc họp; Minh mở, nghe, xuất file, không thấy nút sửa; Lan thu hồi; Minh tải lại thì không còn xem được, danh sách cũng không còn.
@@ -95,6 +101,7 @@ git checkout vantuong && git fetch origin && git merge origin/main
 Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên API giả lập nên không phải chờ B.
 
 ### 7. [ ] Danh sách hội thoại (FE-22)
+
 - **Việc:** route `/messages`, mục "Tin nhắn" trên thanh đầu trang. Mỗi dòng có tên người hoặc nhóm, tin cuối, giờ, số chưa đọc. Nút "Tin nhắn mới" nhập email để mở hội thoại; trang Nhóm có nút mở hội thoại của nhóm.
 - **File:** thư mục mới `src/features/chat/`, trang mới trong `src/pages/`.
 - **Xong khi:** hỏi lại mỗi 15 giây, dừng khi tab bị ẩn; tin cuối là thẻ cuộc họp thì ghi "Đã gửi một cuộc họp"; danh sách rỗng có hướng dẫn.
@@ -103,6 +110,7 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
   - `feat(frontend): start a conversation by email or from a group (FE-22)`
 
 ### 8. [ ] Khung chat (FE-22)
+
 - **Việc:** route `/messages/:conversationId`. Hiện tin theo `seq`, gửi tin, cuộn lên để tải tin cũ bằng `before`, lấy tin mới bằng `after` mỗi 3 giây.
 - **Xong khi:**
   - Tin gửi hiện ngay với trạng thái "Đang gửi". Gửi lỗi thì có nút "Gửi lại", dùng lại đúng `client_message_id` cũ nên không sinh tin thứ hai.
@@ -116,16 +124,19 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
   - `feat(frontend): load older messages and keep the scroll position (FE-22)`
 
 ### 9. [ ] Thẻ cuộc họp trong chat (FE-22)
+
 - **Việc:** nút đính kèm trong khung chat mở danh sách cuộc họp của mình để gửi. Hộp thoại Chia sẻ thêm nút "Gửi vào tin nhắn".
 - **Xong khi:** trước khi gửi có câu báo người nhận sẽ xem được cuộc họp; thẻ có tiêu đề, ngày, trạng thái, bấm vào mở cuộc họp; `available=false` thì hiện "Không còn được chia sẻ" và không bấm được.
 - **Message:** `feat(frontend): send a meeting as a card in a conversation (FE-22)`
 
 ### 10. [ ] Số tin chưa đọc (FE-22)
+
 - **Việc:** số trên mục "Tin nhắn" và trên từng hội thoại. Gọi `PUT /conversations/{id}/read` khi đã thấy tin cuối và tab đang hiện.
 - **Xong khi:** tab bị ẩn thì không đánh dấu đã đọc; quá 99 hiện "99+"; trình đọc màn hình đọc "3 tin chưa đọc", không chỉ đọc số.
 - **Message:** `feat(frontend): show unread counts and mark conversations as read (FE-22)`
 
 ### 11. [ ] Test trình duyệt và bàn phím cho chat (FE-22, PRIV-19)
+
 - **Bắt đầu khi:** PR Đợt 2 của B đã vào `main`.
 - **Kịch bản:** hai tài khoản nhắn qua lại; gửi thẻ cuộc họp, người kia mở được; thu hồi thì thẻ thành "Không còn được chia sẻ"; làm hết các bước chỉ bằng bàn phím; khung nhỏ 375 px không tràn ngang.
 - **Xong khi:** 5 lần liên tiếp với `--retries=0` đều đạt; axe không có vi phạm.
@@ -139,9 +150,23 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
 - Thấy API thật khác hợp đồng thì báo B trên PR, không sửa riêng ở giao diện.
 - Tick `[x]` và ghi hash commit vào file này, trên nhánh `vantuong`.
 
-
 ## Tiến độ chuẩn bị Bước 0 — 23/12
 
 - Bản gỡ conflict PDF: `3157e4e`; giữ `export_formats` và `formats.map(...)`, bổ sung PDF và giữ nhãn “Bản in (.pdf)” từ main.
 - Đã nhận main `3686a60`, gồm cập nhật consent/privacy của C. 518 test / 95 file, lint, format và build local đạt; coverage dòng 91,43%, nhánh 86,92%. [Bằng chứng](../../docs/evidence/final/pr123-publish-2026-12-23.json).
-- Bước 0 **chưa hoàn thành** cho đến khi PR #123 được C merge vào main. Chưa bắt đầu hay tick việc 1–11, chưa triển khai 12 nhóm audit đang để sau. Commit đồng bộ không tính chỉ tiêu công việc.
+- Bước 0 **chưa hoàn thành** cho đến khi PR #123 được C merge vào main. Tại thời điểm chuẩn bị chưa bắt đầu việc 1–11; tiến độ tiếp theo ghi ở mục bên dưới. Chưa triển khai 12 nhóm audit đang để sau. Commit đồng bộ không tính chỉ tiêu công việc.
+
+## Tiến độ Đợt 1 local — 23/12
+
+Người phụ trách đã cho phép tiếp tục FE-21 ở local trước khi PR #123 merge. Các dấu hoàn thành 1–6 là kết quả local; chưa có PR mới và chưa push vào PR cũ. Bước 0 vẫn chờ C merge #123.
+
+- Việc 1 — Nhóm: `4e5a32e`, `4f57ddf`, `4539155`.
+- Việc 2 — Chia sẻ: `6ed2502`, `f38ab5b`.
+- Việc 3 — Danh sách được chia sẻ: `a6faa80`.
+- Việc 4 — Chỉ xem và thu hồi: `4a5a6f5`, `2277b01`, `cffb9c3`.
+- Việc 5 — Mock/test/axe: `b92a9ac`, `4793080`.
+- Việc 6 — Hai tài khoản thật: `fbf45c6`.
+
+Kiểm tra: 549 test đạt; coverage dòng 91.22%, nhánh 86.86%; lint/format/typecheck/build và gen API đạt. E2E Linux containers đạt 5/5 không retry; API/DB thật, pipeline fake. 12 ảnh Chromium desktop/mobile không vi phạm axe, lỗi trang hoặc tràn ngang. [Chi tiết và giới hạn](../../docs/frontend/FE-21.md).
+
+Còn chờ: C merge PR #123; được phép push/mở PR Đợt 1 khi tách được khỏi PR cũ. Việc 7–11 (FE-22) chưa bắt đầu vì chờ Đợt 1 của A merge; 12 nhóm audit cũ chưa làm. Không tự merge.
