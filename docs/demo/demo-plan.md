@@ -1,17 +1,18 @@
 # Kế hoạch demo
 
-> Cập nhật 2026-12-10. Dành cho người chạy demo (C) và các bạn tham gia ghi âm cuộc họp mẫu.
+> Cập nhật 2026-12-23. Dành cho người chạy demo (C) và các bạn tham gia ghi âm cuộc họp mẫu. Tổng duyệt ngày 25/12, nộp dự án ngày 26/12.
 
 ## 1. Demo cần cho thấy gì
 
-Trong khoảng 10 phút, đi hết một vòng với cuộc họp tiếng Việt thật:
+Đi hết một vòng với cuộc họp tiếng Việt thật:
 
 1. Tải lên (hoặc ghi âm) cuộc họp, có xác nhận đồng ý ghi âm.
-2. Hệ thống tự chạy 6 bước: tiền xử lý, VAD, nhận dạng giọng nói (Whisper large-v3-turbo), phân biệt người nói (pyannote community-1), ghép transcript, tóm tắt bằng LLM (Gemini).
+2. Hệ thống tự chạy 6 bước: tiền xử lý, VAD, nhận dạng giọng nói (Whisper large-v3-turbo ghép với Gipformer), phân biệt người nói (pyannote community-1), ghép transcript, tóm tắt bằng LLM (Gemini).
 3. Kết quả: transcript có người nói và thời gian; biên bản gồm tổng quan, ý chính, quyết định, công việc có người nhận và hạn chót.
 4. Mỗi mục trong biên bản có căn cứ: bấm vào là audio nhảy tới đúng đoạn được nói.
 5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON, PDF.
-6. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
+6. Cho người khác xem: chia sẻ theo nhóm hoặc gửi trong khung chat, thu hồi được bất cứ lúc nào.
+7. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
 
 ## 2. Chọn cách chạy
 
@@ -71,6 +72,8 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 ### Trước 1 ngày
 
 - [ ] Tập toàn bộ kịch bản ở mục 5 hai lần, bấm giờ.
+- [ ] Tạo tài khoản thứ hai cho Lan bằng trang "Tạo tài khoản" (`lan@example.com`), dùng cho phần chia sẻ.
+- [ ] Đối chiếu tên nút trong mục 5.1 với giao diện thật.
 - [ ] Xử lý sẵn một bản của cuộc họp mẫu, đặt tên "Họp nhóm tuần 15 (bản chuẩn bị)". Đây là phương án dự phòng nếu lúc demo xử lý lỗi hoặc chậm.
 - [ ] Hạn mức free tier của Gemini tính theo ngày, reset lúc nửa đêm giờ Thái Bình Dương (15:00 giờ Việt Nam vào tháng 12). Mỗi lần xử lý chỉ gọi LLM một lần, nhưng tránh bấm "chạy lại tóm tắt" nhiều lần trong ngày demo.
 
@@ -79,6 +82,7 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 - [ ] Cắm sạc laptop (GPU chạy chậm khi dùng pin), tắt ứng dụng đang dùng GPU (pipeline cần khoảng 2,8 GB trong 4 GB VRAM).
 - [ ] Kiểm Internet: tóm tắt cần gọi Gemini; ASR và diarization không cần mạng.
 - [ ] `scripts/demo_local.sh start`, đăng nhập sẵn, mở danh sách cuộc họp.
+- [ ] Mở hai cửa sổ cạnh nhau: cửa sổ thường đăng nhập `demo@example.com`, cửa sổ ẩn danh đăng nhập `lan@example.com`. Hai tab trong cùng một cửa sổ dùng chung phiên đăng nhập nên không thay được.
 - [ ] Chrome: zoom 110–125 %, tắt thông báo, đóng tab khác. Nếu định ghi âm trực tiếp: cho phép micro trước.
 - [ ] Mở sẵn file audio mẫu trong thư mục dễ tìm.
 
@@ -125,7 +129,9 @@ Biên bản mong đợi (để so khi tập):
 - Quyết định: dùng Gemini free tier cho demo; demo sáng thứ Năm tuần sau; chiều thứ Tư chạy thử. Không có "đăng nhập bằng Google" (chưa chốt).
 - Công việc: Hà sửa giao diện điện thoại (thứ Sáu tuần này); Minh làm xuất PDF (ngày 20/12); Lan gửi email báo thầy (trước thứ Hai); cả nhóm chạy thử (chiều thứ Tư).
 
-## 5. Kịch bản demo (khoảng 11 phút)
+## 5. Kịch bản demo
+
+Phần chính khoảng 11 phút. Phần chia sẻ và chat (mục 5.1) chen vào sau bước 8:00; bấm giờ lại khi tổng duyệt. Nếu phải rút ngắn thì bỏ bước 9:00.
 
 | Phút | Màn hình | Thao tác | Nói gì |
 |---|---|---|---|
@@ -139,10 +145,26 @@ Biên bản mong đợi (để so khi tập):
 | 7:00 | Tab Công việc | Chỉ người nhận, hạn; sửa hạn của một việc, lưu | Hạn "thứ Sáu tuần này" được đổi thành ngày cụ thể từ ngày họp. Việc thiếu căn cứ bị đánh dấu cần xem lại. |
 | 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất PDF, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON, PDF. |
 | 9:00 | Cài đặt, nút Xóa cuộc họp | Chỉ, không cần bấm | Xóa cuộc họp xóa audio, transcript, biên bản. Không có key LLM thì tóm tắt tắt hẳn, không gửi gì ra ngoài. |
-| 9:30 | Slide chất lượng | | Khoảng 1.400 test tự động (backend, frontend, pipeline), CI 16 bước cho mỗi PR. WER 6,66 % trên giọng đọc (FLEURS, Common Voice, VIVOS; cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
+| 9:30 | Slide chất lượng | | Hơn 1.400 test tự động (backend, frontend, pipeline), CI chạy cho mỗi PR. WER 5,39 % trên 120 câu giọng đọc FLEURS, so với 8,85 % khi chỉ dùng Whisper (cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
 | 10:30 | | | Hỏi đáp |
 
 Nếu bước xử lý chậm hơn 2 phút: nói tiếp phần pipeline, rồi mở "Họp nhóm tuần 15 (bản chuẩn bị)" để trình bày kết quả, quay lại cuộc họp vừa tải khi nó xong.
+
+### 5.1. Chia sẻ và chat, hai tài khoản
+
+Bên trái là chủ cuộc họp, bên phải là Lan.
+
+| Bước | Cửa sổ | Thao tác | Nói gì |
+|---:|---|---|---|
+| 1 | Trái | Nhóm → tạo "Nhóm dự án" → thêm `lan@example.com` | Thêm người bằng đúng email đã đăng ký, không có danh bạ để dò người dùng. |
+| 2 | Trái | Mở cuộc họp → Chia sẻ → chọn "Nhóm dự án" | Hộp thoại nhắc người nhận nghe được cả bản ghi. |
+| 3 | Phải | Cuộc họp → "Được chia sẻ với tôi" → mở, bấm một căn cứ để nghe | Lan xem, nghe và xuất được. Không có nút sửa, xóa hay lịch sử sửa. |
+| 4 | Trái | Tin nhắn → mở hội thoại với Lan → gửi một câu và gửi thẻ cuộc họp | Gửi thẻ cũng là cấp quyền xem, có báo trước khi gửi. |
+| 5 | Phải | Đợi tin hiện, bấm thẻ, trả lời | Tin tới sau vài giây, trang hỏi máy chủ theo chu kỳ. |
+| 6 | Trái | Chia sẻ → thu hồi cả nhóm và Lan | |
+| 7 | Phải | Tải lại trang cuộc họp, rồi mở lại khung chat | Cuộc họp không còn xem được, thẻ trong chat cũng mất tiêu đề. |
+
+Bản nộp chưa có chat thì bỏ bước 4 và 5, phần còn lại vẫn đủ ý.
 
 ## 6. Rủi ro và cách xử lý
 
@@ -161,7 +183,9 @@ Nếu bước xử lý chậm hơn 2 phút: nói tiếp phần pipeline, rồi m
 
 - **Audio có bị gửi lên mạng không?** Không. Tiền xử lý, VAD, ASR, diarization chạy trên máy. Chỉ text transcript được gửi cho LLM, và chỉ khi đã cấu hình key (`docs/privacy/data-policy.md`).
 - **Gemini free tier có dùng dữ liệu của mình không?** Có: theo điều khoản, Google được dùng nội dung ở free tier để cải thiện sản phẩm. Vì vậy demo dùng cuộc họp giả định. Dùng thật thì bật trả phí, dùng Claude, hoặc tắt tóm tắt.
-- **Độ chính xác?** WER 6,66 % trên 40 câu đọc (`evaluation/wer/results/2026-10-20_large-v3-turbo-int8-float16/report.md`). Đây là giọng đọc, không phải hội thoại; cuộc họp có tiếng ồn và nói chồng sẽ sai nhiều hơn.
+- **Người được chia sẻ có thấy phần mình đã sửa bỏ không?** Không thấy trong biên bản: họ chỉ nhận bản hiện tại, không có bản AI gốc và lịch sử sửa. Nhưng bản ghi âm là bản gốc, nên vẫn nghe được.
+- **Thu hồi rồi thì sao?** Mất quyền ngay ở lần tải kế tiếp. File người đó đã xuất trước đó thì không lấy lại được.
+- **Độ chính xác?** WER 5,39 % trên 120 câu đọc FLEURS, ghép Whisper với Gipformer (`docs/adr/0005-dual-asr.md`). Đây là giọng đọc, không phải hội thoại; cuộc họp có tiếng ồn và nói chồng sẽ sai nhiều hơn.
 - **Không có GPU thì sao?** Chạy được trên CPU, chậm hơn khoảng 2–3 lần thời lượng audio (`evaluation/performance/results/2026-10-25_i7-10750h-cpu-only`, và lần chạy Docker ngày 2026-12-10).
 - **Cuộc họp dài?** Đo trên GTX 1650 Ti: cuộc họp 60 phút xử lý trong khoảng 10 phút.
 - **Lỗi giữa chừng?** Job tự thử lại các lỗi tạm thời (mạng, hạn mức), lưu kết quả từng bước; tóm tắt lỗi thì transcript vẫn giữ.
