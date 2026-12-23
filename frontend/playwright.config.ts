@@ -7,6 +7,7 @@ configureStorage()
 const scenario = process.env.FAKE_SCENARIO || 'slow'
 const cases: Record<string, string[]> = {
   slow: [
+    'flows/sharing.spec.ts',
     'flows/login.spec.ts',
     'flows/sign-up.spec.ts',
     'flows/keyboard.spec.ts',
