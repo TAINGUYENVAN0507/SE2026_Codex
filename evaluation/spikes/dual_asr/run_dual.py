@@ -27,30 +27,18 @@ import time
 from importlib import metadata
 from pathlib import Path
 
-from meeting_pipeline.engines.base import WavAudio, read_wav
-from meeting_pipeline.engines.fusion import fuse
-from meeting_pipeline.engines.gipformer import MODEL_REVISION, GipformerConfig, GipformerWords
-from meeting_pipeline.engines.whisper import FasterWhisperAsr, WhisperConfig
-from meeting_pipeline.stages.asr_post import RawSegment, filter_hallucinations, normalize_segments
-
 HERE = Path(__file__).resolve().parent
 DATASETS = HERE.parents[1] / "datasets"
 PACKAGES = ("faster-whisper", "ctranslate2", "sherpa-onnx", "onnxruntime")
 
 
-def to_wav(source: Path, target: Path) -> WavAudio:
+def to_wav(source: Path, target: Path) -> None:
     """WAV 16 kHz mono s16 như đầu ra của stage preprocess."""
     subprocess.run(
         ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(source)]
         + ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(target)],
         check=True,
     )
-    return read_wav(target)
-
-
-def text_of(segments: list[RawSegment], duration: float) -> str:
-    kept, _ = filter_hallucinations(normalize_segments(segments, duration))
-    return " ".join(s.text for s in kept)
 
 
 def main() -> None:
@@ -59,6 +47,17 @@ def main() -> None:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--limit", type=int, help="chỉ chạy N clip đầu, để thử nhanh")
     args = parser.parse_args()
+
+    # Import trong hàm: môi trường của evaluation/ (và CI) không có package pipeline.
+    from meeting_pipeline.engines.base import read_wav
+    from meeting_pipeline.engines.fusion import fuse
+    from meeting_pipeline.engines.gipformer import MODEL_REVISION, GipformerConfig, GipformerWords
+    from meeting_pipeline.engines.whisper import FasterWhisperAsr, WhisperConfig
+    from meeting_pipeline.stages.asr_post import filter_hallucinations, normalize_segments
+
+    def text_of(segments, duration: float) -> str:
+        kept, _ = filter_hallucinations(normalize_segments(segments, duration))
+        return " ".join(s.text for s in kept)
 
     with (DATASETS / args.manifest).open(encoding="utf-8", newline="") as f:
         rows = [r for r in csv.DictReader(f) if "wer" in r["purpose"].split(";") and r["ref_path"]]
@@ -77,7 +76,9 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         for row in rows:
-            audio = to_wav(DATASETS / row["audio_path"], Path(tmp) / "audio.wav")
+            path = Path(tmp) / "audio.wav"
+            to_wav(DATASETS / row["audio_path"], path)
+            audio = read_wav(path)
             t0 = time.perf_counter()
             segments = whisper.transcribe(audio, lambda _value: None)
             t1 = time.perf_counter()
