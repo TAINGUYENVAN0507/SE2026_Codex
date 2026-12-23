@@ -15,5 +15,6 @@
     "json",
     "md"
   ],
-  "llm_enabled": true
+  "llm_enabled": true,
+  "registration_enabled": true
 }

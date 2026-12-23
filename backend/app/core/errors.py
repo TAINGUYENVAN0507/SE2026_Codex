@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.config import get_settings
+
 
 class APIError(Exception):
     """Exception cơ sở cho các lỗi nghiệp vụ trong API."""
@@ -109,6 +111,10 @@ async def validation_exception_handler(
     request_id = get_request_id(request)
     # Lọc danh sách lỗi để an toàn và nhất quán (jsonable_encoder xử lý ctx ValueError từ validator)
     details = jsonable_encoder(exc.errors())
+    if request.url.path.startswith(f"{get_settings().API_V1_PREFIX}/auth/"):
+        # `input` là giá trị (hoặc cả body) người dùng vừa gửi, trong đó có mật khẩu.
+        for err in details:
+            err.pop("input", None)
 
     code = "VALIDATION_ERROR"
     message = "Dữ liệu yêu cầu không hợp lệ."

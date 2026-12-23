@@ -130,7 +130,9 @@ scripts/deploy.sh tunnel-stop   # đóng
   tài khoản Cloudflare (ngoài phạm vi demo).
 - Cloudflare giới hạn request 100 MB: file ghi âm lớn hơn tải lên qua URL công khai sẽ lỗi 413,
   tải qua `http://127.0.0.1:8080` thì giới hạn là 200 MB của hệ thống.
-- Ai có URL đều thấy trang đăng nhập: chỉ tạo tài khoản cho người cần, đóng tunnel sau demo.
+- Ai có URL đều tự đăng ký được và dùng GPU, lượt Gemini của máy demo: đóng tunnel sau demo. Muốn
+  chỉ người được cấp tài khoản mới vào, thêm `ALLOW_REGISTRATION=false` vào `.env.deploy` rồi chạy
+  lại `scripts/deploy.sh up <tag>`; tạo tài khoản bằng `scripts/deploy.sh user`.
 
 ## 4. Cấu hình production khác bản dev
 
