@@ -1,3 +1,4 @@
+import { ShareMeetingButton } from '../features/sharing/ShareMeetingButton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check'
@@ -421,6 +422,7 @@ function Detail({
           </div>
         </div>
         <div className="detail-actions">
+          {remote && <ShareMeetingButton meetingId={meeting.id} />}
           {remote && (
             <DeleteMeetingButton meetingId={meeting.id} jobId={jobId} />
           )}

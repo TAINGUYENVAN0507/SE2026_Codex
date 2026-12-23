@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import {
   useEffect,
   useRef,
@@ -25,13 +26,25 @@ export function Dialog({
       (document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null)
+    const backdrop = panel.current?.closest('.dialog-backdrop')
+    const siblings = [...document.body.children].filter(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && node !== backdrop,
+    )
+    const previousInert = siblings.map((node) => node.inert)
+    siblings.forEach((node) => {
+      node.inert = true
+    })
     const first = panel.current?.querySelector<HTMLElement>(focusable)
     ;(first ?? panel.current)?.focus()
     return () => {
+      siblings.forEach((node, index) => {
+        node.inert = previousInert[index]
+      })
       if (previous?.isConnected) previous.focus()
     }
   }, [returnFocusRef])
-  return (
+  return createPortal(
     <div
       className="dialog-backdrop"
       onClick={(event) => {
@@ -77,6 +90,7 @@ export function Dialog({
         <h2>{title}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
