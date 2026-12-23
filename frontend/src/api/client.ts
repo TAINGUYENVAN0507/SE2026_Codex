@@ -163,10 +163,11 @@ export function listMeetings(
   page: number,
   status?: MeetingDetail['status'],
   q?: string,
+  scope: 'owned' | 'shared' = 'owned',
 ): Promise<MeetingList> {
   return unwrap(
     client.GET('/meetings', {
-      params: { query: { page, status, q: q?.trim() || undefined } },
+      params: { query: { page, status, q: q?.trim() || undefined, scope } },
     }),
   )
 }
@@ -307,4 +308,80 @@ export async function deleteActionItem(
     if (error instanceof ApiError) throw error
     throw toNetworkError()
   }
+}
+
+export type GroupData = components['schemas']['GroupOut']
+export type GroupDetail = components['schemas']['GroupDetailOut']
+export type MeetingShare = components['schemas']['ShareOut']
+export function listGroups() {
+  return unwrap(client.GET('/groups'))
+}
+export function getGroup(id: string) {
+  return unwrap(
+    client.GET('/groups/{group_id}', { params: { path: { group_id: id } } }),
+  )
+}
+export function createGroup(name: string) {
+  return unwrap(client.POST('/groups', { body: { name } }))
+}
+export function renameGroup(id: string, name: string) {
+  return unwrap(
+    client.PATCH('/groups/{group_id}', {
+      params: { path: { group_id: id } },
+      body: { name },
+    }),
+  )
+}
+export function addGroupMember(id: string, email: string) {
+  return unwrap(
+    client.POST('/groups/{group_id}/members', {
+      params: { path: { group_id: id } },
+      body: { email },
+    }),
+  )
+}
+async function noContent(request: Promise<unknown>): Promise<void> {
+  try {
+    await request
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw toNetworkError()
+  }
+}
+export function deleteGroup(id: string) {
+  return noContent(
+    client.DELETE('/groups/{group_id}', { params: { path: { group_id: id } } }),
+  )
+}
+export function removeGroupMember(groupId: string, userId: string) {
+  return noContent(
+    client.DELETE('/groups/{group_id}/members/{user_id}', {
+      params: { path: { group_id: groupId, user_id: userId } },
+    }),
+  )
+}
+export function listShares(id: string) {
+  return unwrap(
+    client.GET('/meetings/{meeting_id}/shares', {
+      params: { path: { meeting_id: id } },
+    }),
+  )
+}
+export function shareMeeting(
+  id: string,
+  body: components['schemas']['ShareCreate'],
+) {
+  return unwrap(
+    client.POST('/meetings/{meeting_id}/shares', {
+      params: { path: { meeting_id: id } },
+      body,
+    }),
+  )
+}
+export function revokeShare(id: string, shareId: string) {
+  return noContent(
+    client.DELETE('/meetings/{meeting_id}/shares/{share_id}', {
+      params: { path: { meeting_id: id, share_id: shareId } },
+    }),
+  )
 }

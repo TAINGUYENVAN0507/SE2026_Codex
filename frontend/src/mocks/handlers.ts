@@ -1,3 +1,6 @@
+import { sharedMeetingHandlers } from './sharedMeeting'
+import sharedMeetings from '../../../contracts/fixtures/api/meeting_list_shared.json'
+import { groupHandlers, resetMockGroups } from './groups'
 import { http, HttpResponse } from 'msw'
 import meetingProcessing from '../../../contracts/fixtures/api/meeting_processing.json'
 import jobRetryScheduled from '../../../contracts/fixtures/api/job_retry_scheduled.json'
@@ -32,6 +35,7 @@ function resetMockActionItems() {
 resetMockActionItems()
 
 export function resetMockMeetings() {
+  resetMockGroups()
   createdMeetings.clear()
   meetingTitles.clear()
   deletedMeetings.clear()
@@ -48,6 +52,8 @@ function notFound(message: string) {
 }
 
 export const handlers = [
+  ...groupHandlers,
+  ...sharedMeetingHandlers,
   ...authHandlers,
   http.get('*/api/v1/config', () => HttpResponse.json(configFixture)),
   http.patch('*/api/v1/meetings/:meetingId', async ({ params, request }) => {
@@ -266,6 +272,22 @@ export const handlers = [
     )
   }),
   http.get('*/api/v1/meetings', ({ request }) => {
+    const sharedUrl = new URL(request.url)
+    if (sharedUrl.searchParams.get('scope') === 'shared') {
+      const q = (sharedUrl.searchParams.get('q') ?? '').toLowerCase()
+      const status = sharedUrl.searchParams.get('status')
+      const items = sharedMeetings.items.filter(
+        (m) =>
+          m.title.toLowerCase().includes(q) && (!status || m.status === status),
+      )
+      const page = Math.max(1, Number(sharedUrl.searchParams.get('page') ?? 1))
+      return HttpResponse.json({
+        items: items.slice((page - 1) * 10, page * 10),
+        page,
+        page_size: 10,
+        total: items.length,
+      })
+    }
     const url = new URL(request.url)
     const page = Number(url.searchParams.get('page') || 1)
     const status = url.searchParams.get('status')
