@@ -575,3 +575,15 @@ Bắt đầu từ `main` `13a8c8e`. Lỗi mới C tái hiện hoặc thấy khi 
 | A | Lưu được bản nháp công việc sau 409 và tải lại; hộp thoại 409 công việc hiện bản hiện tại; E2E hai tab sửa cùng công việc; E2E hai tab sửa cùng tóm tắt; a11y hai hộp thoại; chạy lặp E2E 10 lần; cảnh báo rời trang khi còn bản nháp; demo; coverage |
 | B | Hạn giờ SQL theo marker; mutant R02; worker chờ khóa tóm tắt có giới hạn; bất biến không mất bản sửa khi sửa song song với worker; tải trong container Compose; harness tranh chấp cho tóm tắt và công việc; contract; ADR 0004; runbook. Đúng 10 commit |
 | C | Review và merge #100, #101; test chờ khóa khi xóa công việc; `it.fails` vòng 409 của công việc; phản hồi PR (sửa script); gỡ ngược bản sửa của #100; 247 client; 40 client; tranh chấp khóa 5 lượt trên Linux; coverage và bản đồ bằng chứng; giao việc |
+
+### Đợt 25 (giao ngày 2026-12-23: `tasks/2026-12-23/`)
+
+Tính năng mới: nhóm, chia sẻ cuộc họp và chat. Thiết kế: [`docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md`](../docs/superpowers/specs/2026-12-23-sharing-groups-chat-design.md). Bắt đầu từ `main` `e37b8b8`, sau khi PR #123 của A được merge. Nộp dự án 26/12, tổng duyệt 25/12, nên mọi việc xong trong ngày 24/12; mốc từng PR ở `member-c.md`.
+
+| Member | Đợt 1: nhóm và chia sẻ | Đợt 2: chat |
+|---|---|---|
+| A (11 việc) | Trang Nhóm; hộp thoại Chia sẻ; mục "Được chia sẻ với tôi"; chế độ chỉ xem; API giả lập và test giao diện; test trình duyệt hai tài khoản | Danh sách hội thoại; khung chat; thẻ cuộc họp; số chưa đọc; test trình duyệt và bàn phím |
+| B (6 việc) | Bảng dữ liệu; một chỗ kiểm quyền; API nhóm và chia sẻ; xóa dữ liệu | Bảng và API tin nhắn; giới hạn tốc độ gửi, log sạch |
+| C (5 việc) | Hợp đồng API và ADR; quy tắc riêng tư; test mọi API theo vai | Test riêng tư cho chat; demo, review, merge |
+
+Mã việc mới: FE-21, FE-22, BE-20, BE-21, SH-06, PRIV-18, PRIV-19.

@@ -1,6 +1,6 @@
 # Vietnamese Meeting Minutes Assistant
 
-Hệ thống hỗ trợ ghi âm hoặc tải lên tệp âm thanh cuộc họp tiếng Việt, tự động nhận dạng giọng nói kèm timestamp và phân tách người nói (diarization), tạo bản tóm tắt có cấu trúc và danh sách công việc (action items). Người dùng có thể nghe lại audio, hiệu chỉnh trực tiếp nội dung trên giao diện web và xuất kết quả ra các định dạng TXT, Markdown, JSON.
+Hệ thống hỗ trợ ghi âm hoặc tải lên tệp âm thanh cuộc họp tiếng Việt, tự động nhận dạng giọng nói kèm timestamp và phân tách người nói (diarization), tạo bản tóm tắt có cấu trúc và danh sách công việc (action items). Người dùng có thể nghe lại audio, hiệu chỉnh trực tiếp nội dung trên giao diện web và xuất kết quả ra các định dạng TXT, Markdown, JSON, PDF.
 
 Dự án môn học **SE2026 – Phát triển phần mềm với AI & Kỹ nghệ Kiểm thử**, nhóm 3 thành viên (SE2026-T05).
 
@@ -33,13 +33,13 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
 
 - **AI/Speech Pipeline (`pipeline/`):**
   - Đầy đủ 6 stage: `preprocess` → `vad` → `asr` → `diarize` → `merge` → `summarize`.
-  - Hỗ trợ cả 2 chế độ: `PIPELINE_BACKEND=real` (mô hình AI thật: Silero VAD, faster-whisper `large-v3-turbo`, pyannote diarization hỗ trợ GPU/CUDA, Claude API cho LLM summarization) và `PIPELINE_BACKEND=fake` (chạy giả lập nhanh cho dev, CI, test mà không cần GPU hay API key).
+  - Hỗ trợ cả 2 chế độ: `PIPELINE_BACKEND=real` (mô hình AI thật: Silero VAD, faster-whisper `large-v3-turbo` ghép với Gipformer, pyannote diarization hỗ trợ GPU/CUDA, Claude API cho LLM summarization) và `PIPELINE_BACKEND=fake` (chạy giả lập nhanh cho dev, CI, test mà không cần GPU hay API key).
   - Đã hiệu chỉnh timeout động theo RTF đo đạc thực tế; bộ đánh giá độ chính xác WER và hiệu năng RTF.
 
 - **Backend (`backend/`):**
   - REST API trên nền FastAPI + PostgreSQL 16 (Alembic migrations, cookie session auth, optimistic locking với `version`).
   - Đầy đủ các luồng nghiệp vụ: upload file kiểm tra MIME/kích thước và SHA-256; ghi âm có consent; chỉnh sửa transcript, speaker, summary, action items; lịch sử chỉnh sửa (audit events).
-  - Xuất dữ liệu đa định dạng (TXT, Markdown, JSON schema 1.0) dựng từ database.
+  - Xuất dữ liệu đa định dạng (TXT, Markdown, JSON schema 1.1, PDF khổ A4) dựng từ database.
   - Dịch vụ xóa (BE-18) xóa cuộc họp hoặc cả tài khoản (`DELETE /auth/me`) khỏi DB, `idempotency_keys`, audio và artifact ([ADR 0002](docs/adr/0002-adapter-boundary-and-erasure.md)); Retention Reaper (BE-14) dọn dẹp file audio và dữ liệu vận hành quá hạn.
   - JSON structured logging kèm `job_id`, `stage`, `attempt` (BE-19); endpoint Prometheus `/metrics` theo dõi request, độ trễ và trạng thái hàng đợi job.
   - Tính năng tìm kiếm, lọc và phân trang có thứ tự ổn định (VT-017) với tie-breaker `Meeting.id`, đảm bảo tương thích ngược 100% với client cũ.
@@ -49,7 +49,7 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
 - **Frontend (`frontend/`):**
   - Ứng dụng React 18 SPA (Vite + TypeScript strict + Tailwind CSS + TanStack Query).
   - Giao diện hoàn chỉnh: `/login`, danh sách cuộc họp `/meetings` (hỗ trợ tìm kiếm, lọc, phân trang), upload file mới `/meetings/new`, màn hình chi tiết `/meetings/:meetingId` và trang mẫu `/meetings/sprint-42`.
-  - Audio player đồng bộ timeline transcript; trình biên tập trực tiếp speaker, segment text, tóm tắt và action items; menu export TXT/MD/JSON theo bản chỉnh sửa hoặc bản gốc AI.
+  - Audio player đồng bộ timeline transcript; trình biên tập trực tiếp speaker, segment text, tóm tắt và action items; menu export TXT/MD/JSON/PDF theo bản chỉnh sửa hoặc bản gốc AI.
   - Hỗ trợ chạy với Backend thật (`VITE_API_MOCK=0`) hoặc chế độ Mock Service Worker (`VITE_API_MOCK=1`). Kiểm thử E2E trên stack thật với Playwright.
 
 ---

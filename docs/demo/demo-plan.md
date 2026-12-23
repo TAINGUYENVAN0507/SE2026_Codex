@@ -10,7 +10,7 @@ Trong khoảng 10 phút, đi hết một vòng với cuộc họp tiếng Việt
 2. Hệ thống tự chạy 6 bước: tiền xử lý, VAD, nhận dạng giọng nói (Whisper large-v3-turbo), phân biệt người nói (pyannote community-1), ghép transcript, tóm tắt bằng LLM (Gemini).
 3. Kết quả: transcript có người nói và thời gian; biên bản gồm tổng quan, ý chính, quyết định, công việc có người nhận và hạn chót.
 4. Mỗi mục trong biên bản có căn cứ: bấm vào là audio nhảy tới đúng đoạn được nói.
-5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON.
+5. Sửa được (tên người nói, transcript, công việc), có lịch sử sửa, xuất TXT, Markdown, JSON, PDF.
 6. Quyền riêng tư: audio không rời máy (trừ khi tự bật `INFERENCE_URL` để dùng GPU thuê, xem [vast.md](../deploy/vast.md)); chỉ gửi text cho LLM khi đã cấu hình; xóa được dữ liệu.
 
 ## 2. Chọn cách chạy
@@ -130,14 +130,14 @@ Biên bản mong đợi (để so khi tập):
 | Phút | Màn hình | Thao tác | Nói gì |
 |---|---|---|---|
 | 0:00 | Slide hoặc trang đăng nhập | | Vấn đề: ghi biên bản họp mất thời gian, hay sót việc và hạn. Hệ thống nghe audio cuộc họp tiếng Việt và viết biên bản có căn cứ. |
-| 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Tài khoản do quản trị viên tạo; phiên đăng nhập bằng cookie HttpOnly. |
+| 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Người dùng tự đăng ký bằng link "Tạo tài khoản" rồi vào thẳng, hoặc quản trị viên tạo hộ; phiên đăng nhập bằng cookie HttpOnly. |
 | 1:30 | Danh sách → Tạo cuộc họp mới | Chọn file cuộc họp mẫu, đặt tên, Ngày họp, Số người nói dự kiến 3, tick xác nhận đồng ý | Phải có xác nhận đồng ý mới tải lên được. Audio lưu trên máy chủ của mình, tự xóa sau 14 ngày. |
 | 2:30 | Màn tiến độ 6 bước | Chờ, chỉ vào từng bước khi nó chạy | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu (chỉ nói câu này khi không bật `INFERENCE_URL`). Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
 | 3:30 | Trang chi tiết: transcript | Bấm phát audio; bấm một đoạn transcript | Mỗi đoạn có người nói và thời gian, audio và transcript chạy theo nhau. |
 | 4:30 | Người nói | Đổi "Người nói 1" thành "Lan", tương tự hai người còn lại | Hệ thống chỉ biết có ba giọng khác nhau; tên do người dùng đặt. |
 | 5:30 | Tab Tóm tắt | Đọc tổng quan, quyết định; bấm một căn cứ | Mỗi ý có căn cứ là đoạn transcript; bấm là nghe lại đúng chỗ. "Đăng nhập Google" không nằm trong quyết định vì chưa chốt. |
 | 7:00 | Tab Công việc | Chỉ người nhận, hạn; sửa hạn của một việc, lưu | Hạn "thứ Sáu tuần này" được đổi thành ngày cụ thể từ ngày họp. Việc thiếu căn cứ bị đánh dấu cần xem lại. |
-| 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất Markdown, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON. |
+| 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất PDF, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON, PDF. |
 | 9:00 | Cài đặt, nút Xóa cuộc họp | Chỉ, không cần bấm | Xóa cuộc họp xóa audio, transcript, biên bản. Không có key LLM thì tóm tắt tắt hẳn, không gửi gì ra ngoài. |
 | 9:30 | Slide chất lượng | | Khoảng 1.400 test tự động (backend, frontend, pipeline), CI 16 bước cho mỗi PR. WER 6,66 % trên giọng đọc (FLEURS, Common Voice, VIVOS; cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
 | 10:30 | | | Hỏi đáp |

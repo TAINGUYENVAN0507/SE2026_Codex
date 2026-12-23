@@ -25,7 +25,7 @@ export function ExportMenu({
     retry: false,
     enabled: ready,
   })
-  const formats = (['txt', 'json', 'md'] as const).filter((format) =>
+  const formats = (['txt', 'json', 'md', 'pdf'] as const).filter((format) =>
     configuration.data?.export_formats.includes(format),
   )
   const configMessage = configuration.isError
@@ -159,6 +159,7 @@ export function ExportMenu({
                   txt: 'Văn bản (.txt)',
                   json: 'Dữ liệu (.json)',
                   md: 'Markdown (.md)',
+                  pdf: 'Bản in (.pdf)',
                 }[format]
               }
             </button>

@@ -25,7 +25,9 @@ from app.api.v1.audio import router as audio_router
 from app.api.v1.edits import router as edits_router
 from app.api.v1.export import router as export_router
 from app.api.v1.jobs import meeting_jobs_router
+from app.api.v1.pending import not_ready
 from app.api.v1.segments import router as segments_router
+from app.api.v1.shares import router as shares_router
 from app.api.v1.speakers import router as speakers_router
 from app.api.v1.summary import router as summary_router
 from app.api.v1.transcript import router as transcript_router
@@ -43,6 +45,7 @@ from app.schemas.meeting import (
     MeetingDetailOut,
     MeetingListOut,
     MeetingPatch,
+    MeetingScope,
     MeetingSource,
     MeetingStatus,
 )
@@ -94,8 +97,14 @@ def list_meetings(
         str | None,
         Query(max_length=200, description="Tìm kiếm theo tiêu đề cuộc họp"),
     ] = None,
+    scope: Annotated[
+        MeetingScope,
+        Query(description="owned: cuộc họp của tôi; shared: cuộc họp người khác chia sẻ cho tôi"),
+    ] = "owned",
 ) -> MeetingListOut:
     """Lấy danh sách cuộc họp có phân trang và lọc theo trạng thái."""
+    if scope == "shared":
+        raise not_ready()
     base_query = select(Meeting).where(Meeting.owner_id == current_user.id)
     if status_filter is not None:
         base_query = base_query.where(Meeting.status == status_filter)
@@ -383,3 +392,4 @@ router.include_router(action_items_router)
 router.include_router(meeting_jobs_router)
 router.include_router(edits_router)
 router.include_router(export_router)
+router.include_router(shares_router)

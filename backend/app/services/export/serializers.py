@@ -14,6 +14,9 @@ from .models import (
     Variant,
 )
 
+# Định dạng router chấp nhận và `GET /config` công bố.
+FORMATS = ("txt", "json", "md", "pdf")
+
 
 def document(meeting: MeetingExport, variant: Variant = "current") -> ExportDocument:
     """Chọn đúng bản gốc, không lấy nội dung đã sửa để lấp bản gốc bị thiếu."""
@@ -209,7 +212,7 @@ def to_markdown(meeting: MeetingExport, variant: Variant = "current") -> bytes:
 
 def filename(meeting: MeetingExport, fmt: str) -> str:
     """Tên tải xuống chỉ dùng slug ASCII và ngày họp, không nhận đường dẫn."""
-    if fmt not in ("txt", "json", "md"):
+    if fmt not in FORMATS:
         raise ValueError("Định dạng export không hợp lệ")
     title = unicodedata.normalize("NFKD", meeting.meeting.title.lower().replace("đ", "d"))
     ascii_title = title.encode("ascii", "ignore").decode()

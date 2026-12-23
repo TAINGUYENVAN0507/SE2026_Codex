@@ -1,10 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import userMe from '../../../contracts/fixtures/api/user_me.json'
 
-let signedIn = false
+let session: typeof userMe | null = null
 
 export function resetMockAuth() {
-  signedIn = false
+  session = null
 }
 
 export const authHandlers = [
@@ -23,12 +23,38 @@ export const authHandlers = [
         },
         { status: 401 },
       )
-    signedIn = true
-    return HttpResponse.json(userMe)
+    session = userMe
+    return HttpResponse.json(session)
+  }),
+  http.post('*/api/v1/auth/register', async ({ request }) => {
+    const body = (await request.json()) as {
+      email: string
+      display_name: string
+    }
+    if (body.email === userMe.user.email)
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'EMAIL_ALREADY_REGISTERED',
+            message: 'Email này đã có tài khoản.',
+            details: null,
+            request_id: null,
+          },
+        },
+        { status: 409 },
+      )
+    session = {
+      user: {
+        ...userMe.user,
+        email: body.email,
+        display_name: body.display_name,
+      },
+    }
+    return HttpResponse.json(session, { status: 201 })
   }),
   http.get('*/api/v1/auth/me', () =>
-    signedIn
-      ? HttpResponse.json(userMe)
+    session
+      ? HttpResponse.json(session)
       : HttpResponse.json(
           {
             error: {
@@ -42,7 +68,7 @@ export const authHandlers = [
         ),
   ),
   http.post('*/api/v1/auth/logout', () => {
-    signedIn = false
+    session = null
     return new HttpResponse(null, { status: 204 })
   }),
 ]

@@ -108,7 +108,8 @@ Nguyên tắc dữ liệu:
 | Frontend | React 19, TypeScript strict, Vite, React Router, TanStack Query, Vitest + React Testing Library, Node.js 24 | ✓ |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, PostgreSQL 16, PyJWT, argon2 | ✓ |
 | Pipeline | Python 3.12, Pydantic v2, FFmpeg/ffprobe | ✓ |
-| Model AI | faster-whisper + Silero VAD (ASR), pyannote.audio (diarization), Claude API `claude-opus-5-5` (tóm tắt) | ✓ ASR chọn ở [ADR 0001](../docs/adr/0001-asr.md); ranh giới adapter ở [ADR 0002](../docs/adr/0002-adapter-boundary-and-erasure.md) |
+| Model AI | faster-whisper ghép với Gipformer + Silero VAD (ASR), pyannote.audio (diarization), Claude API `claude-opus-5-5` (tóm tắt) | ✓ ASR chọn ở [ADR 0001](../docs/adr/0001-asr.md) và [ADR 0005](../docs/adr/0005-dual-asr.md); ranh giới adapter ở [ADR 0002](../docs/adr/0002-adapter-boundary-and-erasure.md) |
+| Chia sẻ và chat | Hai mức quyền (chủ, người xem), hỏi tin mới theo chu kỳ | ○ [ADR 0006](../docs/adr/0006-sharing-and-chat.md) |
 | Evaluation | jiwer (WER/CER), pyannote.metrics (DER) | ✓ jiwer · ○ pyannote.metrics |
 | Triển khai | Docker Compose (`db`, `api`, `worker`, `web`); file override cho GPU chưa có | ◐ |
 | CI | GitHub Actions, mỗi module một workflow | ✓ |

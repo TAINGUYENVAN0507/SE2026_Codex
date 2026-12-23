@@ -19,6 +19,7 @@ RULES: dict[str, set[str]] = {
     "pyannote": {"engines/pyannote.py"},
     "torch": {"engines/pyannote.py"},
     "huggingface_hub": {"models.py"},
+    "sherpa_onnx": {"engines/gipformer.py"},
     "fastapi": {"inference/server.py"},
     "uvicorn": {"inference/server.py"},
 }

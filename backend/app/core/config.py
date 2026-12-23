@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 60 * 24 * 7
 
+    # Cho phép tự đăng ký trên web. Tắt thì chỉ tạo được tài khoản bằng app.scripts.create_user.
+    ALLOW_REGISTRATION: bool = True
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

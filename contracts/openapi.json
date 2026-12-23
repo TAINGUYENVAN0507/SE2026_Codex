@@ -57,6 +57,68 @@
         }
       }
     },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Tự đăng ký tài khoản",
+        "description": "Tạo tài khoản và vào luôn phiên đăng nhập của tài khoản đó.",
+        "operationId": "register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Máy chủ đang tắt tự đăng ký",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email đã được dùng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu đăng ký không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -280,6 +342,22 @@
               "title": "Q"
             },
             "description": "Tìm kiếm theo tiêu đề cuộc họp"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "owned",
+                "shared"
+              ],
+              "type": "string",
+              "description": "owned: cuộc họp của tôi; shared: cuộc họp người khác chia sẻ cho tôi",
+              "default": "owned",
+              "title": "Scope"
+            },
+            "description": "owned: cuộc họp của tôi; shared: cuộc họp người khác chia sẻ cho tôi"
           }
         ],
         "responses": {
@@ -1642,11 +1720,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Định dạng xuất: txt, json, md",
+              "description": "Định dạng xuất: txt, json, md, pdf",
               "default": "txt",
               "title": "Format"
             },
-            "description": "Định dạng xuất: txt, json, md"
+            "description": "Định dạng xuất: txt, json, md, pdf"
           },
           {
             "name": "variant",
@@ -1679,6 +1757,12 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -1708,6 +1792,253 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meetings/{meeting_id}/shares": {
+      "get": {
+        "tags": [
+          "Meetings"
+        ],
+        "summary": "Lấy danh sách nơi đang được chia sẻ",
+        "description": "Mỗi nhóm hoặc người nhận là một dòng.",
+        "operationId": "list_shares_api_v1_meetings__meeting_id__shares_get",
+        "parameters": [
+          {
+            "name": "meeting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của cuộc họp",
+              "title": "Meeting Id"
+            },
+            "description": "UUID của cuộc họp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: người được chia sẻ không làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MEETING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Meetings"
+        ],
+        "summary": "Chia sẻ cuộc họp cho nhóm hoặc một người",
+        "description": "Người nhận chỉ xem, nghe và xuất bản hiện tại.",
+        "operationId": "create_share_api_v1_meetings__meeting_id__shares_post",
+        "parameters": [
+          {
+            "name": "meeting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của cuộc họp",
+              "title": "Meeting Id"
+            },
+            "description": "UUID của cuộc họp"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: người được chia sẻ không làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Đã chia sẻ từ trước, trả lượt chia sẻ cũ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MEETING_NOT_FOUND, GROUP_NOT_FOUND hoặc USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR, hoặc CANNOT_TARGET_SELF khi email là của chính mình",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meetings/{meeting_id}/shares/{share_id}": {
+      "delete": {
+        "tags": [
+          "Meetings"
+        ],
+        "summary": "Thu hồi một lượt chia sẻ",
+        "description": "Người nhận mất quyền ngay, trừ khi còn được chia sẻ qua nơi khác.",
+        "operationId": "revoke_share_api_v1_meetings__meeting_id__shares__share_id__delete",
+        "parameters": [
+          {
+            "name": "meeting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của cuộc họp",
+              "title": "Meeting Id"
+            },
+            "description": "UUID của cuộc họp"
+          },
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của lượt chia sẻ",
+              "title": "Share Id"
+            },
+            "description": "UUID của lượt chia sẻ"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: người được chia sẻ không làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "MEETING_NOT_FOUND hoặc SHARE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1749,6 +2080,874 @@
           },
           "404": {
             "description": "Không tìm thấy job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Lấy các nhóm của tôi",
+        "description": "Chỉ trả nhóm mà người đang đăng nhập là thành viên.",
+        "operationId": "list_groups_api_v1_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Tạo nhóm",
+        "description": "Người tạo là chủ nhóm và là thành viên đầu tiên.",
+        "operationId": "create_group_api_v1_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Lấy thông tin nhóm và thành viên",
+        "description": "Thành viên thấy tên và email của nhau.",
+        "operationId": "get_group_api_v1_groups__group_id__get",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của nhóm",
+              "title": "Group Id"
+            },
+            "description": "UUID của nhóm"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Đổi tên nhóm",
+        "description": "Chỉ chủ nhóm đổi được tên.",
+        "operationId": "rename_group_api_v1_groups__group_id__patch",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của nhóm",
+              "title": "Group Id"
+            },
+            "description": "UUID của nhóm"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: chỉ chủ nhóm làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Xóa nhóm",
+        "description": "Xóa luôn các lượt chia sẻ cho nhóm và tin nhắn của nhóm.",
+        "operationId": "delete_group_api_v1_groups__group_id__delete",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của nhóm",
+              "title": "Group Id"
+            },
+            "description": "UUID của nhóm"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: chỉ chủ nhóm làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GROUP_NOT_FOUND: không có nhóm này hoặc không phải thành viên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}/members": {
+      "post": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Thêm thành viên bằng email",
+        "description": "Người mới xem được các cuộc họp và tin nhắn đã có trong nhóm.",
+        "operationId": "add_group_member_api_v1_groups__group_id__members_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của nhóm",
+              "title": "Group Id"
+            },
+            "description": "UUID của nhóm"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupMemberAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupMemberOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: chỉ chủ nhóm làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GROUP_NOT_FOUND, hoặc USER_NOT_FOUND khi email chưa có tài khoản",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_GROUP_MEMBER hoặc GROUP_FULL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{group_id}/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "Groups"
+        ],
+        "summary": "Xóa thành viên hoặc rời nhóm",
+        "description": "Xóa luôn các lượt chia sẻ của người đó cho nhóm.\n\nChủ nhóm rời đi thì người vào nhóm sớm nhất thành chủ nhóm. Không còn ai thì xóa nhóm.",
+        "operationId": "remove_group_member_api_v1_groups__group_id__members__user_id__delete",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của nhóm",
+              "title": "Group Id"
+            },
+            "description": "UUID của nhóm"
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của thành viên; là chính mình để rời nhóm",
+              "title": "User Id"
+            },
+            "description": "UUID của thành viên; là chính mình để rời nhóm"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: chỉ chủ nhóm làm được",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GROUP_NOT_FOUND, hoặc USER_NOT_FOUND khi người đó không ở trong nhóm",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Lấy các hội thoại của tôi",
+        "description": "Gồm hội thoại hai người và hội thoại của các nhóm đang tham gia.",
+        "operationId": "list_conversations_api_v1_conversations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Mở hội thoại hai người",
+        "description": "Hội thoại của nhóm có sẵn cùng nhóm nên không cần mở.",
+        "operationId": "open_conversation_api_v1_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Hội thoại đã có từ trước",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "USER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR, hoặc CANNOT_TARGET_SELF khi email là của chính mình",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversation_id}/messages": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Đọc tin nhắn",
+        "description": "Không gửi after và before thì trả các tin mới nhất. Gửi cả hai thì trả 422.",
+        "operationId": "list_messages_api_v1_conversations__conversation_id__messages_get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của hội thoại",
+              "title": "Conversation Id"
+            },
+            "description": "UUID của hội thoại"
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lấy các tin có seq lớn hơn",
+              "title": "After"
+            },
+            "description": "Lấy các tin có seq lớn hơn"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lấy các tin có seq nhỏ hơn",
+              "title": "Before"
+            },
+            "description": "Lấy các tin có seq nhỏ hơn"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Số tin tối đa",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Số tin tối đa"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CONVERSATION_NOT_FOUND: không có hội thoại này hoặc không tham gia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Gửi tin chữ hoặc thẻ cuộc họp",
+        "description": "Gửi thẻ cuộc họp là chia sẻ cuộc họp cho người kia hoặc cho nhóm.",
+        "operationId": "send_message_api_v1_conversations__conversation_id__messages_post",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của hội thoại",
+              "title": "Conversation Id"
+            },
+            "description": "UUID của hội thoại"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Tin đã gửi trước đó cùng client_message_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: chỉ chủ cuộc họp gửi được thẻ cuộc họp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CONVERSATION_NOT_FOUND hoặc MEETING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: gửi quá nhanh, chờ theo Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "Số giây phải chờ",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversation_id}/read": {
+      "put": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Đánh dấu đã đọc",
+        "description": "Mốc đã đọc chỉ tăng, không lùi.",
+        "operationId": "mark_read_api_v1_conversations__conversation_id__read_put",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "UUID của hội thoại",
+              "title": "Conversation Id"
+            },
+            "description": "UUID của hội thoại"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Chưa đăng nhập",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CONVERSATION_NOT_FOUND: không có hội thoại này hoặc không tham gia",
             "content": {
               "application/json": {
                 "schema": {
@@ -2295,6 +3494,11 @@
             "type": "boolean",
             "title": "Llm Enabled",
             "description": "Cờ xác định tính năng LLM (tóm tắt) có bật không"
+          },
+          "registration_enabled": {
+            "type": "boolean",
+            "title": "Registration Enabled",
+            "description": "Cờ cho phép tự đăng ký tài khoản"
           }
         },
         "additionalProperties": false,
@@ -2304,10 +3508,140 @@
           "max_duration_sec",
           "allowed_extensions",
           "export_formats",
-          "llm_enabled"
+          "llm_enabled",
+          "registration_enabled"
         ],
         "title": "ConfigOut",
         "description": "Hợp đồng cấu hình hệ thống trả về cho frontend."
+      },
+      "ConversationCreate": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "description": "Email đã đăng ký của người kia"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ConversationCreate",
+        "description": "Mở hội thoại hai người."
+      },
+      "ConversationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Tối đa 100 hội thoại, có tin mới nhất đứng trước"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ConversationListOut",
+        "description": "Các hội thoại của người đang đăng nhập."
+      },
+      "ConversationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của hội thoại"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "group"
+            ],
+            "title": "Kind",
+            "description": "direct: hai người; group: cả nhóm"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Tên người kia hoặc tên nhóm"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id",
+            "description": "UUID của nhóm; null khi kind=direct"
+          },
+          "other_user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Người kia; null khi kind=group"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tin cuối; null khi chưa có tin"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At",
+            "description": "Thời điểm của tin cuối ISO 8601 UTC"
+          },
+          "unread_count": {
+            "type": "integer",
+            "title": "Unread Count",
+            "description": "Số tin chưa đọc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "group_id",
+          "other_user",
+          "last_message",
+          "last_message_at",
+          "unread_count"
+        ],
+        "title": "ConversationOut",
+        "description": "Một hội thoại của người đang đăng nhập."
       },
       "EditActorOut": {
         "properties": {
@@ -2503,6 +3837,214 @@
         ],
         "title": "ErrorResponse",
         "description": "Cấu trúc Error Envelope chuẩn theo contracts/error_codes.md."
+      },
+      "GroupDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của nhóm"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Tên nhóm"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count",
+            "description": "Số thành viên, tính cả chủ nhóm"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner",
+            "description": "Người đang đăng nhập có phải chủ nhóm không"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Created At",
+            "description": "Thời điểm tạo nhóm ISO 8601 UTC"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberOut"
+            },
+            "type": "array",
+            "title": "Members",
+            "description": "Thành viên theo thứ tự vào nhóm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "member_count",
+          "is_owner",
+          "created_at",
+          "members"
+        ],
+        "title": "GroupDetailOut",
+        "description": "Thông tin nhóm kèm danh sách thành viên."
+      },
+      "GroupListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Danh sách nhóm, mới tạo đứng trước"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "GroupListOut",
+        "description": "Các nhóm mà người đang đăng nhập là thành viên."
+      },
+      "GroupMemberAdd": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "description": "Email của người cần thêm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "GroupMemberAdd",
+        "description": "Thêm một người vào nhóm bằng đúng email đã đăng ký."
+      },
+      "GroupMemberOut": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id",
+            "description": "UUID của thành viên"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "Tên hiển thị"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Email, chỉ thành viên cùng nhóm thấy"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner",
+            "description": "Thành viên này có phải chủ nhóm không"
+          },
+          "joined_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Joined At",
+            "description": "Thời điểm vào nhóm ISO 8601 UTC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "display_name",
+          "email",
+          "is_owner",
+          "joined_at"
+        ],
+        "title": "GroupMemberOut",
+        "description": "Một thành viên của nhóm."
+      },
+      "GroupOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của nhóm"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Tên nhóm"
+          },
+          "member_count": {
+            "type": "integer",
+            "title": "Member Count",
+            "description": "Số thành viên, tính cả chủ nhóm"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "title": "Is Owner",
+            "description": "Người đang đăng nhập có phải chủ nhóm không"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Created At",
+            "description": "Thời điểm tạo nhóm ISO 8601 UTC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "member_count",
+          "is_owner",
+          "created_at"
+        ],
+        "title": "GroupOut",
+        "description": "Thông tin nhóm."
+      },
+      "GroupWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Tên nhóm (1-100 ký tự)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "GroupWrite",
+        "description": "Tạo nhóm hoặc đổi tên nhóm."
       },
       "HTTPValidationError": {
         "properties": {
@@ -2885,6 +4427,81 @@
         "title": "MeetingAudioOut",
         "description": "Thông tin file audio của cuộc họp."
       },
+      "MeetingCardOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Người đang đọc còn xem được cuộc họp không"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "UUID của cuộc họp"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Tiêu đề hiện tại của cuộc họp"
+          },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date",
+            "description": "Ngày họp định dạng YYYY-MM-DD"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "processing",
+                  "ready",
+                  "partial",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "Trạng thái xử lý của cuộc họp"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "id",
+          "title",
+          "meeting_date",
+          "status"
+        ],
+        "title": "MeetingCardOut",
+        "description": "Thẻ cuộc họp. Người đọc không còn quyền xem thì mọi trường khác là null."
+      },
       "MeetingCreateOut": {
         "properties": {
           "meeting": {
@@ -3071,6 +4688,28 @@
             "title": "Version",
             "description": "Phiên bản phục vụ optimistic locking",
             "default": 1
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "title": "Access",
+            "description": "Quyền của người đang đăng nhập: owner là chủ cuộc họp; viewer là người được chia sẻ, chỉ xem, nghe và xuất bản hiện tại",
+            "default": "owner"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name",
+            "description": "Tên chủ cuộc họp khi access=viewer; null khi access=owner"
           },
           "latest_job": {
             "anyOf": [
@@ -3310,6 +4949,28 @@
             "title": "Version",
             "description": "Phiên bản phục vụ optimistic locking",
             "default": 1
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "title": "Access",
+            "description": "Quyền của người đang đăng nhập: owner là chủ cuộc họp; viewer là người được chia sẻ, chỉ xem, nghe và xuất bản hiện tại",
+            "default": "owner"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name",
+            "description": "Tên chủ cuộc họp khi access=viewer; null khi access=owner"
           }
         },
         "additionalProperties": false,
@@ -3358,6 +5019,219 @@
         "title": "MeetingPatch",
         "description": "Schema cập nhật thông tin cuộc họp (tiêu đề)."
       },
+      "MessageCreate": {
+        "properties": {
+          "client_message_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Message Id",
+            "description": "UUID do client sinh; gửi lại cùng giá trị thì không tạo tin thứ hai"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body",
+            "description": "Nội dung tin chữ (1-2000 ký tự)"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id",
+            "description": "UUID của cuộc họp cần gửi; chỉ chủ cuộc họp gửi được và gửi là chia sẻ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_message_id"
+        ],
+        "title": "MessageCreate",
+        "description": "Gửi tin chữ hoặc thẻ cuộc họp. Gửi đúng một trong hai trường body, meeting_id."
+      },
+      "MessageListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Tin theo seq tăng dần; ít hơn limit nghĩa là đã hết theo chiều đang đọc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "MessageListOut",
+        "description": "Một trang tin nhắn."
+      },
+      "MessageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của tin"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq",
+            "description": "Số thứ tự tăng dần trong hội thoại, có thể ngắt quãng"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "meeting"
+            ],
+            "title": "Kind",
+            "description": "text: tin chữ; meeting: thẻ cuộc họp"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/MessageSenderOut",
+            "description": "Người gửi"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body",
+            "description": "Nội dung chữ thuần; null khi kind=meeting"
+          },
+          "meeting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeetingCardOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Thẻ cuộc họp; null khi kind=text"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Created At",
+            "description": "Thời điểm gửi ISO 8601 UTC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "seq",
+          "kind",
+          "sender",
+          "body",
+          "meeting",
+          "created_at"
+        ],
+        "title": "MessageOut",
+        "description": "Một tin nhắn."
+      },
+      "MessageSenderOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của người gửi"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "Tên hiển thị của người gửi"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "MessageSenderOut",
+        "description": "Người gửi tin."
+      },
+      "ReadUpdate": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seq",
+            "description": "seq của tin cuối đã thấy; giá trị cũ hơn bị bỏ qua"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "seq"
+        ],
+        "title": "ReadUpdate",
+        "description": "Đánh dấu đã đọc tới một tin."
+      },
+      "RegisterRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "description": "Email đăng nhập"
+          },
+          "display_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Display Name",
+            "description": "Tên hiển thị"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "Mật khẩu, giữ nguyên khoảng trắng"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "display_name",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "description": "Thông tin tự đăng ký tài khoản. Email được chuẩn hóa về chữ thường."
+      },
       "SegmentPatch": {
         "properties": {
           "text": {
@@ -3400,6 +5274,147 @@
         ],
         "title": "SegmentPatch",
         "description": "Schema cập nhật nội dung hoặc người nói của đoạn transcript."
+      },
+      "ShareCreate": {
+        "properties": {
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id",
+            "description": "UUID của nhóm mà chủ cuộc họp đang tham gia"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Email đã đăng ký của người nhận"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ShareCreate",
+        "description": "Chia sẻ cho một nhóm hoặc một người. Gửi đúng một trong hai trường."
+      },
+      "ShareGroupOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của nhóm"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Tên nhóm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ShareGroupOut",
+        "description": "Nhóm được chia sẻ."
+      },
+      "ShareListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShareOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Danh sách lượt chia sẻ, mới nhất trước"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ShareListOut",
+        "description": "Các lượt chia sẻ đang có của cuộc họp."
+      },
+      "ShareOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "UUID của lượt chia sẻ"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "group",
+              "user"
+            ],
+            "title": "Kind",
+            "description": "group: chia sẻ cho nhóm; user: cho một người"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShareGroupOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nhóm nhận; null khi kind=user"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Người nhận; null khi kind=group"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Created At",
+            "description": "Thời điểm chia sẻ ISO 8601 UTC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "group",
+          "user",
+          "created_at"
+        ],
+        "title": "ShareOut",
+        "description": "Một lượt chia sẻ của cuộc họp."
       },
       "SpeakerOut": {
         "properties": {

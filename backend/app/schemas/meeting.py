@@ -9,6 +9,8 @@ from app.schemas.job import JobOut, JobStatus
 
 MeetingStatus = Literal["queued", "processing", "ready", "partial", "failed"]
 MeetingSource = Literal["upload", "recording"]
+MeetingAccess = Literal["owner", "viewer"]
+MeetingScope = Literal["owned", "shared"]
 
 
 class MeetingAudioOut(BaseModel):
@@ -92,6 +94,16 @@ class MeetingOut(BaseModel):
     created_at: datetime | str = Field(..., description="Thời điểm tạo cuộc họp ISO 8601 UTC")
     updated_at: datetime | str = Field(..., description="Thời điểm cập nhật gần nhất ISO 8601 UTC")
     version: int = Field(default=1, description="Phiên bản phục vụ optimistic locking")
+    access: MeetingAccess = Field(
+        default="owner",
+        description=(
+            "Quyền của người đang đăng nhập: owner là chủ cuộc họp; "
+            "viewer là người được chia sẻ, chỉ xem, nghe và xuất bản hiện tại"
+        ),
+    )
+    owner_name: str | None = Field(
+        default=None, description="Tên chủ cuộc họp khi access=viewer; null khi access=owner"
+    )
 
     model_config = ConfigDict(extra="forbid")
 

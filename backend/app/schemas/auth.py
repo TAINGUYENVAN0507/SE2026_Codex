@@ -1,6 +1,18 @@
 """Pydantic schemas cho xác thực người dùng (Auth)."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.schemas.common import NoNul
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+Email = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, max_length=255, pattern=EMAIL_PATTERN),
+    NoNul,
+]
 
 
 class UserOut(BaseModel):
@@ -26,6 +38,20 @@ class LoginRequest(BaseModel):
 
     email: str = Field(..., description="Email đăng nhập")
     password: str = Field(..., min_length=1, description="Mật khẩu")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RegisterRequest(BaseModel):
+    """Thông tin tự đăng ký tài khoản. Email được chuẩn hóa về chữ thường."""
+
+    email: Email = Field(..., description="Email đăng nhập")
+    display_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ] = Field(..., description="Tên hiển thị")
+    password: str = Field(
+        ..., min_length=8, max_length=128, description="Mật khẩu, giữ nguyên khoảng trắng"
+    )
 
     model_config = ConfigDict(extra="forbid")
 

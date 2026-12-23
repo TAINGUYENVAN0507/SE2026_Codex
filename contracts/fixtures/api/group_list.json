@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "6a1f0b20-52c3-4a7d-8b1e-2f3a4b5c6d01",
+      "name": "Nhóm sản phẩm",
+      "member_count": 3,
+      "is_owner": true,
+      "created_at": "2026-12-20T02:00:00Z"
+    },
+    {
+      "id": "6a1f0b20-52c3-4a7d-8b1e-2f3a4b5c6d02",
+      "name": "Ban nội dung",
+      "member_count": 2,
+      "is_owner": false,
+      "created_at": "2026-12-18T03:15:00Z"
+    }
+  ]
+}

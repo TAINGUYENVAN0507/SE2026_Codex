@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ctypes
 import functools
+import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -193,6 +194,7 @@ class SileroVad:
 
     min_silence_duration_ms: int = 500
     speech_pad_ms: int = 200
+    max_speech_duration_s: float = math.inf
     loader: Loader = load_float32
     name: str = "silero-vad (faster-whisper)"
 
@@ -202,6 +204,7 @@ class SileroVad:
         options = VadOptions(
             min_silence_duration_ms=self.min_silence_duration_ms,
             speech_pad_ms=self.speech_pad_ms,
+            max_speech_duration_s=self.max_speech_duration_s,
         )
         stamps = get_speech_timestamps(self.loader(audio), options, sampling_rate=audio.sample_rate)
         return [(t["start"] / audio.sample_rate, t["end"] / audio.sample_rate) for t in stamps]

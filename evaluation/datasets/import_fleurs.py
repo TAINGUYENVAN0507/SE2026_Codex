@@ -10,6 +10,11 @@
   `refs/<id>.txt`. FLEURS dùng license CC BY 4.0, được phép commit kèm ghi nguồn
   (`LICENSES.md`).
 - Dòng đã có trong manifest thì giữ nguyên, không ghi trùng.
+- `--exclude manifest.csv --manifest manifest-fleurs-heldout.csv` tạo tập kiểm riêng, không lấy
+  câu nào đã có trong `manifest.csv`:
+
+      uv run python datasets/import_fleurs.py --n 120 --seed 1223 \\
+        --exclude manifest.csv --manifest manifest-fleurs-heldout.csv
 
 Audio không cần có sẵn để chạy script này; tải bằng `download.py fleurs_vi_test_audio`
 trước khi chạy ASR.
@@ -67,6 +72,13 @@ def select(clips: list[Clip], n: int, seed: int) -> list[Clip]:
     return sorted(picked, key=lambda c: c.id)
 
 
+def exclude_sentences(clips: list[Clip], manifest: Path) -> list[Clip]:
+    """Bỏ mọi clip của câu đã có trong `manifest`, kể cả bản đọc của người khác."""
+    _, rows = cm.read_manifest(manifest)
+    used = {r["id"].split("-")[1] for r in rows if r["source"] == "fleurs"}
+    return [c for c in clips if c.sentence_id not in used]
+
+
 def manifest_row(clip: Clip) -> dict[str, str]:
     row = dict.fromkeys(cm.COLUMNS, "")
     row.update(
@@ -87,10 +99,10 @@ def manifest_row(clip: Clip) -> dict[str, str]:
     return row
 
 
-def import_clips(clips: list[Clip], datasets_dir: Path) -> int:
+def import_clips(clips: list[Clip], datasets_dir: Path, name: str = "manifest.csv") -> int:
     """Ghi refs và thêm dòng vào manifest. Trả về số dòng mới."""
-    manifest = datasets_dir / "manifest.csv"
-    _, rows = cm.read_manifest(manifest)
+    manifest = datasets_dir / name
+    rows = cm.read_manifest(manifest)[1] if manifest.exists() else []
     existing = {r["id"] for r in rows}
     new_rows = [manifest_row(c) for c in clips if c.id not in existing]
     for clip in clips:
@@ -111,13 +123,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--tsv", type=Path, default=TSV)
     parser.add_argument("--datasets-dir", type=Path, default=HERE)
+    parser.add_argument("--manifest", default="manifest.csv", help="tên manifest để ghi")
+    parser.add_argument("--exclude", help="tên manifest có các câu không được lấy lại")
     args = parser.parse_args(argv)
 
     if not args.tsv.exists():
         print(f"thiếu {args.tsv.name}: chạy download.py fleurs_vi_test_tsv", file=sys.stderr)
         return 1
-    clips = select(read_tsv(args.tsv), args.n, args.seed)
-    added = import_clips(clips, args.datasets_dir)
+    clips = read_tsv(args.tsv)
+    if args.exclude:
+        clips = exclude_sentences(clips, args.datasets_dir / args.exclude)
+    clips = select(clips, args.n, args.seed)
+    added = import_clips(clips, args.datasets_dir, args.manifest)
     minutes = sum(c.num_samples for c in clips) / SAMPLE_RATE / 60
     print(f"{len(clips)} clip ({minutes:.1f} phút), thêm {added} dòng mới vào manifest")
     return 0

@@ -315,7 +315,14 @@ def run_smoke(
         export_md = client.get(f"/api/v1/meetings/{meeting_id}/export?format=md")
         if export_md.status_code != 200:
             raise RuntimeError(f"Export md lỗi ({export_md.status_code}): {export_md.text}")
-        print("   -> Tải xuất biên bản (TXT, JSON, MD) thành công.")
+
+        # PDF cần font nằm trong image, nên bước này cũng kiểm image đóng gói đủ file.
+        export_pdf = client.get(f"/api/v1/meetings/{meeting_id}/export?format=pdf")
+        if export_pdf.status_code != 200:
+            raise RuntimeError(f"Export pdf lỗi ({export_pdf.status_code}): {export_pdf.text}")
+        if not export_pdf.content.startswith(b"%PDF-"):
+            raise RuntimeError("Bản export pdf không phải file PDF.")
+        print("   -> Tải xuất biên bản (TXT, JSON, MD, PDF) thành công.")
 
         # 7. Xóa cuộc họp và xóa tài khoản người dùng
         print("7. Dọn dẹp dữ liệu kiểm thử (DELETE meeting & user)...")

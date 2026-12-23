@@ -1,0 +1,25 @@
+{
+  "tag": "heldout-gipformer",
+  "selection": {
+    "source": "fleurs",
+    "kind": null,
+    "split": null,
+    "allow_missing": false
+  },
+  "groups": {
+    "read_speech": {
+      "samples": 120,
+      "missing": 0,
+      "ref_tokens": 3671,
+      "hits": 3483,
+      "substitutions": 164,
+      "deletions": 24,
+      "insertions": 52,
+      "wer": 0.065377,
+      "mean_sample_wer": 0.069,
+      "ref_chars": 16267,
+      "cer": 0.035962,
+      "wer_nodiac": 0.063743
+    }
+  }
+}

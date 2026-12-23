@@ -79,8 +79,20 @@ const messages: Record<string, string> = {
     'Dữ liệu đã được thay đổi ở nơi khác. Hãy tải lại rồi thử lại.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
+  EMAIL_ALREADY_REGISTERED: 'Email này đã có tài khoản. Hãy đăng nhập.',
+  REGISTRATION_DISABLED:
+    'Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên.',
   NOT_FOUND: 'Không tìm thấy dữ liệu yêu cầu.',
   MEETING_NOT_FOUND: 'Không tìm thấy cuộc họp.',
+  GROUP_NOT_FOUND: 'Không tìm thấy nhóm. Có thể bạn không còn trong nhóm này.',
+  USER_NOT_FOUND:
+    'Không tìm thấy người dùng này. Hãy kiểm tra lại email đã đăng ký.',
+  SHARE_NOT_FOUND: 'Lượt chia sẻ này không còn nữa.',
+  CONVERSATION_NOT_FOUND: 'Không tìm thấy hội thoại.',
+  ALREADY_GROUP_MEMBER: 'Người này đã ở trong nhóm.',
+  GROUP_FULL: 'Nhóm đã đủ 50 người.',
+  CANNOT_TARGET_SELF: 'Bạn không thể chọn chính mình.',
+  RATE_LIMITED: 'Bạn gửi quá nhanh. Hãy chờ một lát rồi gửi lại.',
   TRANSCRIPT_NOT_READY: 'Transcript chưa sẵn sàng để xuất.',
   NO_SPEECH_DETECTED: 'Không phát hiện lời nói trong bản ghi.',
   OUT_OF_MEMORY:

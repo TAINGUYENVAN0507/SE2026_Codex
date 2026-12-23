@@ -31,10 +31,10 @@ API auth; cookie phiên do backend đặt, không lưu token/mật khẩu vào W
 
 Đã có tìm kiếm/lọc meeting và transcript, player mô phỏng hoặc nghe audio trên máy,
 sửa transcript và speaker của segment, xem bản gốc, sửa tổng quan, quản lý công việc,
-menu tải TXT/MD/JSON theo bản hiện tại hoặc bản AI gốc, upload preview và recorder có consent.
+menu tải TXT/MD/JSON/PDF theo bản hiện tại hoặc bản AI gốc, upload preview và recorder có consent.
 Waveform hiện là minh họa, không phân tích từ audio. Transcript mẫu không tự khớp
 với file người dùng chọn. Với cuộc họp API, router export đã đọc DB và gọi module
-JSON schema 1.1/TXT/Markdown; E2E kiểm download và evidence khớp UI. MSW vẫn chỉ trả file mẫu.
+JSON schema 1.1/TXT/Markdown/PDF; E2E kiểm download và evidence khớp UI. MSW vẫn chỉ trả file mẫu.
 
 API client có type sinh từ `contracts/openapi.json`; MSW đọc fixture chung trong
 `contracts/fixtures/api/`. Danh sách poll mỗi 5 giây khi còn cuộc họp đang chờ
@@ -81,7 +81,8 @@ Proxy `/api` mặc định trỏ tới `http://localhost:8000`; đổi bằng
 `VITE_API_PROXY_TARGET` nếu API chạy cổng khác. Mở frontend qua `localhost` để
 request API và cookie cùng origin. Không đặt token, mật khẩu hoặc secret vào biến `VITE_*`.
 MSW dùng tài khoản giả `user@example.com` / `demo-password`; phiên mock chỉ tồn tại
-trong bộ nhớ service worker. Backend thật dùng tài khoản do quản trị viên tạo.
+trong bộ nhớ service worker. Backend thật dùng tài khoản tự đăng ký ở `/register`
+(`ALLOW_REGISTRATION=false` thì chỉ dùng được tài khoản do quản trị viên tạo).
 
 Với PostgreSQL từ `docker-compose.yml` hiện tại, môi trường backend cần
 `DATABASE_URL=postgresql+psycopg://postgres:postgrespassword@localhost:5432/meeting_assistant`

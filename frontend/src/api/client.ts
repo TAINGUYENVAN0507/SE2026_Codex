@@ -23,7 +23,7 @@ export type SummaryData = components['schemas']['SummaryOut']
 export type ActionItemData = components['schemas']['ActionItemOut']
 export type ActionItemCreate = components['schemas']['ActionItemCreate']
 export type ActionItemPatch = components['schemas']['ActionItemPatch']
-export type ExportFormat = 'txt' | 'json' | 'md'
+export type ExportFormat = 'txt' | 'json' | 'md' | 'pdf'
 export type ExportVariant = 'current' | 'ai_original'
 
 const client = createClient<ApiV1Paths>({
@@ -102,6 +102,18 @@ export async function deleteMeeting(id: string): Promise<void> {
 
 export function login(email: string, password: string): Promise<UserSession> {
   return unwrap(client.POST('/auth/login', { body: { email, password } }))
+}
+
+export function register(
+  email: string,
+  displayName: string,
+  password: string,
+): Promise<UserSession> {
+  return unwrap(
+    client.POST('/auth/register', {
+      body: { email, display_name: displayName, password },
+    }),
+  )
 }
 
 export function getConfig(): Promise<components['schemas']['ConfigOut']> {
