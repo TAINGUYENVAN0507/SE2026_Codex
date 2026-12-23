@@ -96,6 +96,8 @@ def serialize_meeting_summary(
     speaker_count: int | None | object = _UNSET_JOB,
     *,
     artifacts: MeetingArtifactsOut | None = None,
+    access: Access = "owner",
+    owner_name: str | None = None,
 ) -> MeetingOut:
     """Chuyển đổi một thực thể Meeting trong DB sang schema MeetingOut.
 
@@ -152,6 +154,8 @@ def serialize_meeting_summary(
         created_at=meeting.created_at,
         updated_at=meeting.updated_at,
         version=meeting.version,
+        access=access,
+        owner_name=owner_name if access == "viewer" else None,
     )
 
 
@@ -162,6 +166,7 @@ def serialize_meeting_detail(
     *,
     artifacts: MeetingArtifactsOut | None = None,
     access: Access = "owner",
+    owner_name: str | None = None,
 ) -> MeetingDetailOut:
     """Tạo đối tượng MeetingDetailOut từ model Meeting."""
     from app.api.v1.jobs import serialize_job
@@ -208,6 +213,8 @@ def serialize_meeting_detail(
         storage=storage,
         speaker_count=len(speakers_out),
         artifacts=artifacts,
+        access=access,
+        owner_name=owner_name,
     )
     return MeetingDetailOut(
         **meeting_summary.model_dump(),

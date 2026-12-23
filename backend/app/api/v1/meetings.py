@@ -25,7 +25,6 @@ from app.api.v1.audio import router as audio_router
 from app.api.v1.edits import router as edits_router
 from app.api.v1.export import router as export_router
 from app.api.v1.jobs import meeting_jobs_router
-from app.api.v1.pending import not_ready
 from app.api.v1.segments import router as segments_router
 from app.api.v1.shares import router as shares_router
 from app.api.v1.speakers import router as speakers_router
@@ -38,6 +37,7 @@ from app.core.validators import (
     validate_meeting_title,
 )
 from app.db.models.meeting import Meeting
+from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.common import ErrorResponse
 from app.schemas.meeting import (
@@ -56,6 +56,7 @@ from app.services.meetings.access import (
     owned_by,
     require_meeting,
     require_meeting_with_columns,
+    shared_only_with,
 )
 from app.services.meetings.artifact_reads import (
     meeting_artifact_states,
@@ -108,9 +109,9 @@ def list_meetings(
     ] = "owned",
 ) -> MeetingListOut:
     """Lấy danh sách cuộc họp có phân trang và lọc theo trạng thái."""
-    if scope == "shared":
-        raise not_ready()
-    base_query = select(Meeting).where(owned_by(current_user.id))
+    is_shared = scope == "shared"
+    filter_expr = shared_only_with(current_user.id) if is_shared else owned_by(current_user.id)
+    base_query = select(Meeting).where(filter_expr)
     if status_filter is not None:
         base_query = base_query.where(Meeting.status == status_filter)
     if q and q.strip():
@@ -119,28 +120,55 @@ def list_meetings(
 
     total = db.scalar(select(func.count()).select_from(base_query.subquery())) or 0
     offset = (page - 1) * page_size
-    rows = db.execute(
-        base_query.add_columns(
-            speaker_count_column(), meeting_summary_status(), meeting_diarization_status()
-        )
-        .order_by(Meeting.created_at.desc())
-        .offset(offset)
-        .limit(page_size)
-    ).all()
 
-    latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [row[0].id for row in rows])
-
-    items = [
-        serialize_meeting_summary(
-            m,
-            db,
-            latest_job=latest_jobs_by_meeting.get(m.id),
-            storage=storage,
-            speaker_count=int(speaker_count or 0),
-            artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
-        )
-        for m, speaker_count, summary_status, diarization_status in rows
-    ]
+    if is_shared:
+        shared_rows = db.execute(
+            base_query.join(Meeting.owner)
+            .add_columns(
+                User.display_name,
+                speaker_count_column(),
+                meeting_summary_status(),
+                meeting_diarization_status(),
+            )
+            .order_by(Meeting.created_at.desc())
+            .offset(offset)
+            .limit(page_size)
+        ).all()
+        latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [row[0].id for row in shared_rows])
+        items = [
+            serialize_meeting_summary(
+                m,
+                db,
+                latest_job=latest_jobs_by_meeting.get(m.id),
+                storage=storage,
+                speaker_count=int(speaker_count or 0),
+                artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
+                access="viewer",
+                owner_name=owner_name,
+            )
+            for m, owner_name, speaker_count, summary_status, diarization_status in shared_rows
+        ]
+    else:
+        rows = db.execute(
+            base_query.add_columns(
+                speaker_count_column(), meeting_summary_status(), meeting_diarization_status()
+            )
+            .order_by(Meeting.created_at.desc())
+            .offset(offset)
+            .limit(page_size)
+        ).all()
+        latest_jobs_by_meeting = load_latest_jobs_by_meeting(db, [row[0].id for row in rows])
+        items = [
+            serialize_meeting_summary(
+                m,
+                db,
+                latest_job=latest_jobs_by_meeting.get(m.id),
+                storage=storage,
+                speaker_count=int(speaker_count or 0),
+                artifacts=meeting_artifact_states(m.status, summary_status, diarization_status),
+            )
+            for m, speaker_count, summary_status, diarization_status in rows
+        ]
     return MeetingListOut(
         items=items,
         page=page,
@@ -248,9 +276,16 @@ def get_meeting(
         meeting_diarization_status(),
         need="read",
     )
+    owner = db.get(User, meeting.owner_id) if access == "viewer" else None
+    owner_name = owner.display_name if owner is not None else None
     artifacts = meeting_artifact_states(meeting.status, summary_status, diarization_status)
     return serialize_meeting_detail(
-        meeting, db, storage=storage, artifacts=artifacts, access=access
+        meeting,
+        db,
+        storage=storage,
+        artifacts=artifacts,
+        access=access,
+        owner_name=owner_name,
     )
 
 

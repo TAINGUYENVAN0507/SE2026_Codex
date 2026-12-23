@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -308,3 +308,206 @@ def test_leaving_or_removing_member_drops_their_shares_and_transfers_owner(
     # 3. Người cuối cùng rời nhóm -> nhóm bị xóa
     assert client.delete(f"/api/v1/groups/{group.id}/members/{earliest.id}").status_code == 204
     assert test_db.get(Group, group.id) is None
+
+
+def test_share_endpoints_errors_dedup_and_access_fields(
+    client: TestClient, test_db: Session
+) -> None:
+    """Kiểm API chia sẻ, mọi mã lỗi, không trùng dòng trên scope=shared và access/owner_name."""
+    owner = _user(test_db, "Chị Lan")
+    viewer = _user(test_db, "Anh Minh")
+    stranger = _user(test_db, "Anh Nam")
+    meeting = _meeting(test_db, owner, "Họp giao ban", status="processing")
+    other_meeting = _meeting(test_db, owner, "Họp khác")
+
+    _auth(client, owner)
+    g1 = client.post("/api/v1/groups", json={"name": "Nhóm 1"}).json()["id"]
+    g2 = client.post("/api/v1/groups", json={"name": "Nhóm 2"}).json()["id"]
+    assert (
+        client.post(f"/api/v1/groups/{g1}/members", json={"email": viewer.email}).status_code == 201
+    )
+    assert (
+        client.post(f"/api/v1/groups/{g2}/members", json={"email": viewer.email}).status_code == 201
+    )
+
+    _auth(client, stranger)
+    stranger_group = client.post("/api/v1/groups", json={"name": "Nhóm lạ"}).json()["id"]
+
+    # Chủ chia sẻ cùng 1 cuộc họp qua 2 nhóm + trực tiếp cho viewer
+    _auth(client, owner)
+    s1 = client.post(f"/api/v1/meetings/{meeting.id}/shares", json={"group_id": g1})
+    assert s1.status_code == 201
+    assert s1.json()["kind"] == "group"
+
+    # Chia sẻ lại cùng nhóm -> 200 với đúng bản ghi cũ
+    s1_dup = client.post(f"/api/v1/meetings/{meeting.id}/shares", json={"group_id": g1})
+    assert s1_dup.status_code == 200
+    assert s1_dup.json()["id"] == s1.json()["id"]
+
+    s2 = client.post(f"/api/v1/meetings/{meeting.id}/shares", json={"group_id": g2})
+    assert s2.status_code == 201
+
+    s3 = client.post(
+        f"/api/v1/meetings/{meeting.id}/shares",
+        json={"email": viewer.email.upper()},
+    )
+    assert s3.status_code == 201
+    assert s3.json()["kind"] == "user"
+
+    # Chia sẻ lại cùng email -> 200 với đúng bản ghi cũ
+    s3_dup = client.post(f"/api/v1/meetings/{meeting.id}/shares", json={"email": viewer.email})
+    assert s3_dup.status_code == 200
+    assert s3_dup.json()["id"] == s3.json()["id"]
+
+    # Mã lỗi: CANNOT_TARGET_SELF (422), USER_NOT_FOUND / GROUP_NOT_FOUND / SHARE_NOT_FOUND (404)
+    self_share = client.post(f"/api/v1/meetings/{meeting.id}/shares", json={"email": owner.email})
+    assert self_share.status_code == 422
+    assert self_share.json()["error"]["code"] == "CANNOT_TARGET_SELF"
+
+    no_user = client.post(
+        f"/api/v1/meetings/{meeting.id}/shares", json={"email": "missing@example.com"}
+    )
+    assert no_user.status_code == 404
+    assert no_user.json()["error"]["code"] == "USER_NOT_FOUND"
+
+    not_in_group = client.post(
+        f"/api/v1/meetings/{meeting.id}/shares", json={"group_id": stranger_group}
+    )
+    assert not_in_group.status_code == 404
+    assert not_in_group.json()["error"]["code"] == "GROUP_NOT_FOUND"
+
+    wrong_meeting_share = client.delete(
+        f"/api/v1/meetings/{other_meeting.id}/shares/{s1.json()['id']}"
+    )
+    assert wrong_meeting_share.status_code == 404
+    assert wrong_meeting_share.json()["error"]["code"] == "SHARE_NOT_FOUND"
+
+    # Danh sách shares của chủ có đủ 3 lượt
+    listed = client.get(f"/api/v1/meetings/{meeting.id}/shares")
+    assert listed.status_code == 200
+    assert len(listed.json()["items"]) == 3
+
+    # Chủ thấy access=owner, owner_name=None
+    owner_list = client.get("/api/v1/meetings")
+    assert owner_list.status_code == 200
+    assert all(
+        item["access"] == "owner" and item["owner_name"] is None
+        for item in owner_list.json()["items"]
+    )
+    owner_detail = client.get(f"/api/v1/meetings/{meeting.id}")
+    assert owner_detail.json()["access"] == "owner"
+    assert owner_detail.json()["owner_name"] is None
+
+    # Người xem gọi scope=shared: cuộc họp được chia sẻ 3 lần vẫn chỉ hiện 1 lần, total=1
+    _auth(client, viewer)
+    shared = client.get("/api/v1/meetings?scope=shared")
+    assert shared.status_code == 200
+    assert shared.json()["total"] == 1
+    assert len(shared.json()["items"]) == 1
+    assert shared.json()["items"][0]["id"] == meeting.id
+    assert shared.json()["items"][0]["access"] == "viewer"
+    assert shared.json()["items"][0]["owner_name"] == "Chị Lan"
+
+    # Chi tiết cuộc họp (kể cả đang processing) điền access=viewer và owner_name
+    viewer_detail = client.get(f"/api/v1/meetings/{meeting.id}")
+    assert viewer_detail.status_code == 200
+    assert viewer_detail.json()["access"] == "viewer"
+    assert viewer_detail.json()["owner_name"] == "Chị Lan"
+
+    # Người xem gọi mọi thao tác /shares -> 403 FORBIDDEN
+    assert client.get(f"/api/v1/meetings/{meeting.id}/shares").status_code == 403
+    assert (
+        client.post(
+            f"/api/v1/meetings/{meeting.id}/shares", json={"email": stranger.email}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/meetings/{meeting.id}/shares/{s1.json()['id']}").status_code == 403
+    )
+
+    # Người lạ gọi /shares -> 404 MEETING_NOT_FOUND
+    _auth(client, stranger)
+    stranger_shares = client.get(f"/api/v1/meetings/{meeting.id}/shares")
+    assert stranger_shares.status_code == 404
+    assert stranger_shares.json()["error"]["code"] == "MEETING_NOT_FOUND"
+
+    # Chủ thu hồi hết 3 lượt -> viewer mất quyền ngay
+    _auth(client, owner)
+    for share_id in (s1.json()["id"], s2.json()["id"], s3.json()["id"]):
+        assert client.delete(f"/api/v1/meetings/{meeting.id}/shares/{share_id}").status_code == 204
+    _auth(client, viewer)
+    assert client.get("/api/v1/meetings?scope=shared").json()["total"] == 0
+    assert client.get(f"/api/v1/meetings/{meeting.id}").status_code == 404
+
+
+def test_shared_meeting_list_query_count_is_constant_from_1_to_20(
+    client: TestClient, test_db: Session
+) -> None:
+    """GET /meetings?scope=shared có số truy vấn không đổi khi tăng từ 1 lên 20 cuộc họp."""
+    owner_a = _user(test_db, "Chủ A")
+    owner_b = _user(test_db, "Chủ B")
+    viewer = _user(test_db, "Người xem")
+
+    group = Group(id=str(uuid.uuid4()), name="Nhóm chung", owner_id=owner_a.id)
+    test_db.add(group)
+    test_db.flush()
+    test_db.add_all(
+        [
+            GroupMember(group_id=group.id, user_id=owner_a.id),
+            GroupMember(group_id=group.id, user_id=owner_b.id),
+            GroupMember(group_id=group.id, user_id=viewer.id),
+        ]
+    )
+
+    def add_shared_meeting(idx: int) -> None:
+        owner = owner_a if idx % 2 == 0 else owner_b
+        m = Meeting(
+            id=str(uuid.uuid4()),
+            owner_id=owner.id,
+            title=f"Cuộc họp chia sẻ {idx}",
+            source="upload",
+            status="ready",
+        )
+        test_db.add(m)
+        test_db.flush()
+        test_db.add(Job(id=str(uuid.uuid4()), meeting_id=m.id, status="succeeded"))
+        test_db.add(MeetingShare(meeting_id=m.id, group_id=group.id))
+        if idx % 3 == 0:
+            test_db.add(MeetingShare(meeting_id=m.id, user_id=viewer.id))
+
+    add_shared_meeting(0)
+    test_db.commit()
+
+    _auth(client, viewer)
+    queries: list[str] = []
+
+    def capture(conn, cursor, statement, parameters, context, executemany):
+        queries.append(statement)
+
+    engine = test_db.bind
+    assert engine is not None
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        queries.clear()
+        res_1 = client.get("/api/v1/meetings?scope=shared&page_size=20")
+        assert res_1.status_code == 200
+        assert res_1.json()["total"] == 1
+        count_1 = len(queries)
+
+        for idx in range(1, 20):
+            add_shared_meeting(idx)
+        test_db.commit()
+
+        queries.clear()
+        res_20 = client.get("/api/v1/meetings?scope=shared&page_size=20")
+        assert res_20.status_code == 200
+        assert res_20.json()["total"] == 20
+        assert len(res_20.json()["items"]) == 20
+        count_20 = len(queries)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+    assert count_20 == count_1 <= 4, (
+        f"Số truy vấn thay đổi hoặc vượt ngưỡng: 1 mục={count_1}, 20 mục={count_20}"
+    )
