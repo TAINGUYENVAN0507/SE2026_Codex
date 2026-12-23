@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Protocol
 
 from meeting_pipeline.engines.base import AsrEngine, ProgressFn, WavAudio
@@ -17,9 +18,10 @@ from meeting_pipeline.stages.asr_post import RawSegment, RawWord
 
 log = logging.getLogger(__name__)
 
-# Chờ thêm sau khi Whisper xong: 30 giây cộng một nửa thời lượng audio.
-GRACE_SEC = 30.0
-GRACE_RATIO = 0.5
+# Thời gian tối đa của model thứ hai, tính từ lúc bắt đầu: 60 giây cộng 0.25 lần thời lượng
+# audio. Luôn thấp hơn timeout của stage asr (`runner.GPU_TIMEOUTS`); đo thực tế khoảng 0.05 lần.
+BUDGET_SEC = 60.0
+BUDGET_RATIO = 0.25
 
 
 class WordEngine(Protocol):
@@ -37,13 +39,13 @@ class DualAsr:
         self,
         primary: AsrEngine,
         second: WordEngine,
-        grace_sec: float = GRACE_SEC,
-        grace_ratio: float = GRACE_RATIO,
+        budget_sec: float = BUDGET_SEC,
+        budget_ratio: float = BUDGET_RATIO,
     ) -> None:
         self._primary = primary
         self._second = second
-        self._grace_sec = grace_sec
-        self._grace_ratio = grace_ratio
+        self._budget_sec = budget_sec
+        self._budget_ratio = budget_ratio
         self.name = self._merged_name()
 
     def _merged_name(self) -> str:
@@ -79,9 +81,11 @@ class DualAsr:
         # Daemon: một lần giải mã bị treo không giữ process lại.
         thread = threading.Thread(target=listen, daemon=True, name="asr-second")
         thread.start()
+        budget = self._budget_sec + self._budget_ratio * audio.duration_sec
+        deadline = time.monotonic() + budget
         try:
             segments = self._primary.transcribe(audio, progress)
-            thread.join(self._grace_sec + self._grace_ratio * audio.duration_sec)
+            thread.join(max(deadline - time.monotonic(), 0.0))
         finally:
             stop.set()
 

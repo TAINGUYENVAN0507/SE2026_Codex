@@ -19,10 +19,11 @@ import os
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from meeting_pipeline.engines.base import WavAudio, load_float32
+from meeting_pipeline.engines.base import VadEngine, WavAudio, load_float32
+from meeting_pipeline.engines.whisper import SileroVad
+from meeting_pipeline.models import fetch_files
 from meeting_pipeline.stages.asr_post import RawWord
 
 MODEL_REPO = "g-group-ai-lab/gipformer1.5-68M-rnnt"
@@ -32,6 +33,8 @@ MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "to
 # Mỗi lần giải mã một đoạn tối đa 20 giây; các đoạn sát nhau gộp lại cho có ngữ cảnh.
 MAX_CHUNK_SEC = 20.0
 MAX_GAP_SEC = 1.0
+# Ngắn hơn mức này thì model báo lỗi vì không đủ khung hình, và cũng không chứa nổi một từ.
+MIN_CHUNK_SEC = 0.1
 # Token chỉ có mốc bắt đầu. Từ đứng trước khoảng lặng không kéo dài quá mức này.
 MAX_WORD_SEC = 1.0
 
@@ -47,28 +50,10 @@ class GipformerConfig:
         return cls(threads=int(os.environ.get("GIPFORMER_THREADS") or cls.threads))
 
 
-def download(local_only: bool = False) -> Path:
-    """Thư mục chứa bốn file của model trong cache Hugging Face, tải về nếu chưa có."""
-    from huggingface_hub import snapshot_download
-
-    return Path(
-        snapshot_download(
-            MODEL_REPO,
-            revision=MODEL_REVISION,
-            allow_patterns=list(MODEL_FILES),
-            local_files_only=local_only,
-        )
-    )
-
-
 @functools.lru_cache(maxsize=1)
 def load_recognizer(config: GipformerConfig) -> Any:
     """Recognizer giữ lại trong process như Whisper. Lỗi khi nạp không được cache."""
-    folder = download()
-    # sherpa-onnx dừng cả process khi thiếu file, nên phải kiểm trước.
-    missing = [name for name in MODEL_FILES if not (folder / name).is_file()]
-    if missing:
-        raise FileNotFoundError(f"thiếu {', '.join(missing)}")
+    folder = fetch_files(MODEL_REPO, MODEL_REVISION, MODEL_FILES)
     import sherpa_onnx
 
     encoder, decoder, joiner, tokens = (str(folder / name) for name in MODEL_FILES)
@@ -81,16 +66,6 @@ def load_recognizer(config: GipformerConfig) -> Any:
         decoding_method="modified_beam_search",
         max_active_paths=4,
     )
-
-
-def speech_regions(samples: Any, sample_rate: int) -> list[Region]:
-    from faster_whisper.vad import VadOptions, get_speech_timestamps
-
-    options = VadOptions(
-        min_silence_duration_ms=500, speech_pad_ms=200, max_speech_duration_s=MAX_CHUNK_SEC
-    )
-    stamps = get_speech_timestamps(samples, options, sampling_rate=sample_rate)
-    return [(t["start"] / sample_rate, t["end"] / sample_rate) for t in stamps]
 
 
 def group_regions(regions: Sequence[Region]) -> list[Region]:
@@ -151,12 +126,12 @@ class GipformerWords:
         self,
         config: GipformerConfig,
         recognizer_factory: Callable[[GipformerConfig], Any] = load_recognizer,
-        vad: Callable[[Any, int], list[Region]] = speech_regions,
+        vad: VadEngine | None = None,
         loader: Callable[[WavAudio], Any] = load_float32,
     ) -> None:
         self.config = config
         self._recognizer = recognizer_factory
-        self._vad = vad
+        self._vad = vad or SileroVad(max_speech_duration_s=MAX_CHUNK_SEC)
         self._loader = loader
 
     def warm_up(self) -> None:
@@ -166,9 +141,11 @@ class GipformerWords:
         recognizer = self._recognizer(self.config)
         samples, rate = self._loader(audio), audio.sample_rate
         words: list[RawWord] = []
-        for start, end in group_regions(self._vad(samples, rate)):
+        for start, end in group_regions(self._vad.speech_regions(audio)):
             if stop.is_set():
                 break
+            if end - start < MIN_CHUNK_SEC:
+                continue
             stream = recognizer.create_stream()
             stream.accept_waveform(rate, samples[int(start * rate) : int(end * rate)])
             recognizer.decode_stream(stream)

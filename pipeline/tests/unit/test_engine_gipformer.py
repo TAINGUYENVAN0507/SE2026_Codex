@@ -50,7 +50,7 @@ def engine(regions, recognizer) -> GipformerWords:
     return GipformerWords(
         GipformerConfig(),
         recognizer_factory=lambda config: recognizer,
-        vad=lambda samples, rate: regions,
+        vad=SimpleNamespace(speech_regions=lambda audio: regions),
         loader=lambda a: [0.0] * a.num_frames,
     )
 
@@ -102,3 +102,9 @@ def test_model_is_pinned():
         "joiner.int8.onnx",
         "tokens.txt",
     }
+
+
+def test_region_too_short_for_the_model_is_skipped(tmp_path):
+    fake = FakeRecognizer()
+    words = engine([(0.0, 0.05), (3.0, 5.0)], fake).words(audio(tmp_path, 6), threading.Event())
+    assert fake.lengths == [2 * RATE] and len(words) == 2

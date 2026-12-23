@@ -8,8 +8,10 @@ import pytest
 
 from meeting_pipeline import engines
 from meeting_pipeline.engines.base import WavAudio
-from meeting_pipeline.engines.dual import DualAsr
+from meeting_pipeline.engines.dual import BUDGET_RATIO, BUDGET_SEC, DualAsr
 from meeting_pipeline.errors import ErrorCode, TransientPipelineError
+from meeting_pipeline.runner import GPU_TIMEOUTS
+from meeting_pipeline.schemas import Stage
 from meeting_pipeline.stages.asr_post import RawSegment, RawWord
 
 
@@ -82,7 +84,7 @@ def test_failure_on_one_meeting_does_not_stick():
 
 def test_slow_second_model_is_stopped_and_whisper_is_used():
     second = Second(wait=30)
-    engine = DualAsr(Primary(), second, grace_sec=0.05, grace_ratio=0)
+    engine = DualAsr(Primary(), second, budget_sec=0.05, budget_ratio=0)
     start = time.monotonic()
     assert engine.transcribe(AUDIO, lambda v: None) == [SEGMENT]
     assert time.monotonic() - start < 5
@@ -91,6 +93,11 @@ def test_slow_second_model_is_stopped_and_whisper_is_used():
     while not second.stopped and time.monotonic() < deadline:
         time.sleep(0.01)
     assert second.stopped
+
+
+def test_second_model_budget_stays_below_the_stage_timeout():
+    stage = GPU_TIMEOUTS[Stage.ASR]
+    assert stage.base_sec > BUDGET_SEC and stage.per_audio_sec > BUDGET_RATIO
 
 
 def test_whisper_error_is_raised_at_once_and_stops_the_second_model():
@@ -133,6 +140,8 @@ def test_the_worker_thread_does_not_keep_the_process_alive():
 def test_env_selects_the_second_model(monkeypatch):
     monkeypatch.setenv("ASR_SECOND", "gipformer")
     assert engines.local_asr_engine().name.endswith("+gipformer1.5-68M-rnnt:int8")
+    monkeypatch.delenv("ASR_SECOND")
+    assert engines.second_asr() == "gipformer"  # mặc định, ADR-0005
     monkeypatch.setenv("ASR_SECOND", "none")
     assert "+" not in engines.local_asr_engine().name
     monkeypatch.setenv("ASR_SECOND", "khac")

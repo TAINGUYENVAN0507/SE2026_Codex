@@ -10,8 +10,8 @@ from meeting_pipeline.engines.base import (
     read_wav,
 )
 
-# Bật model ASR thứ hai bằng `ASR_SECOND=gipformer` (ADR-0005).
-SECOND_ASR_DEFAULT = "none"
+# Model ASR thứ hai sửa từ cho Whisper (ADR-0005). Tắt bằng `ASR_SECOND=none`.
+SECOND_ASR_DEFAULT = "gipformer"
 
 
 def second_asr() -> str:

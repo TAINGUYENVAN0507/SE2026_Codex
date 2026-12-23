@@ -2,9 +2,11 @@
 
     uv run python -m meeting_pipeline download-models           # tải vào cache (HF_HOME)
     uv run python -m meeting_pipeline download-models --check   # chỉ kiểm cache, không tải
-    uv run python -m meeting_pipeline download-models --only asr   # chỉ Whisper, không cần token
+    uv run python -m meeting_pipeline download-models --only asr   # model ASR, không cần token
 
 - ASR: model faster-whisper theo `ASR_MODEL`, repo công khai, không cần token.
+- ASR thứ hai: Gipformer khi `ASR_SECOND=gipformer` (mặc định), ghim phiên bản, chỉ tải các file
+  int8 (khoảng 75 MB). Giấy phép CC BY-NC 4.0: chỉ dùng phi thương mại.
 - Diarization: `DIARIZATION_MODEL` (mặc định `pyannote/speaker-diarization-community-1`) là model
   gated. Cần `HF_TOKEN` (hoặc token đã lưu bằng `hf auth login`) của tài khoản đã bấm đồng ý
   điều kiện trên trang model.
@@ -18,8 +20,9 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, TextIO
 
 EXIT_OK = 0
@@ -37,7 +40,28 @@ class Hub(Protocol):
 
     def check_access(self, repo: str, token: str | None) -> None: ...
 
-    def download(self, repo: str, token: str | None, local_only: bool) -> None: ...
+    def download(self, spec: ModelSpec, token: str | None, local_only: bool) -> None: ...
+
+
+def fetch_files(
+    repo: str,
+    revision: str | None = None,
+    files: Sequence[str] = (),
+    token: str | None = None,
+    local_only: bool = False,
+) -> Path:
+    """Thư mục của repo trong cache Hugging Face, tải phần còn thiếu. `files` rỗng: cả repo."""
+    from huggingface_hub import snapshot_download
+
+    return Path(
+        snapshot_download(
+            repo,
+            revision=revision,
+            allow_patterns=list(files) or None,
+            token=token,
+            local_files_only=local_only,
+        )
+    )
 
 
 def _page(repo: str) -> str:
@@ -92,10 +116,14 @@ class HuggingFaceHub:
 
         self._call(repo, lambda: auth_check(repo, token=token))
 
-    def download(self, repo: str, token: str | None, local_only: bool) -> None:
-        from huggingface_hub import snapshot_download
+    def download(self, spec: ModelSpec, token: str | None, local_only: bool) -> None:
+        def fetch() -> None:
+            folder = fetch_files(spec.repo, spec.revision, spec.files, token, local_only)
+            # Tải dở thì thư mục vẫn có: kiểm từng file cần dùng.
+            if any(not (folder / name).is_file() for name in spec.files):
+                raise ModelCheckError(f"{spec.repo} thiếu file, chạy lại không có --check")
 
-        self._call(repo, lambda: snapshot_download(repo, token=token, local_files_only=local_only))
+        self._call(spec.repo, fetch)
 
 
 @dataclass(frozen=True)
@@ -103,18 +131,29 @@ class ModelSpec:
     name: str
     repo: str
     gated: bool
+    revision: str | None = None
+    files: tuple[str, ...] = ()  # rỗng: cả repo
 
 
 def model_specs() -> list[ModelSpec]:
+    from meeting_pipeline.engines import gipformer, second_asr
     from meeting_pipeline.engines.pyannote import PyannoteConfig
     from meeting_pipeline.engines.whisper import WhisperConfig, asr_repo
 
     asr = WhisperConfig.from_env().model
     diarize = PyannoteConfig.from_env().model
-    return [
-        ModelSpec(f"ASR {asr}", asr_repo(asr), gated=False),
-        ModelSpec("diarization", diarize, gated=True),
-    ]
+    specs = [ModelSpec(f"ASR {asr}", asr_repo(asr), gated=False)]
+    if second_asr() == "gipformer":
+        specs.append(
+            ModelSpec(
+                "ASR gipformer (CC BY-NC 4.0, phi thương mại)",
+                gipformer.MODEL_REPO,
+                gated=False,
+                revision=gipformer.MODEL_REVISION,
+                files=gipformer.MODEL_FILES,
+            )
+        )
+    return [*specs, ModelSpec("diarization", diarize, gated=True)]
 
 
 def prepare(
@@ -143,7 +182,7 @@ def prepare(
         try:
             if spec.gated and not check_only:
                 hub.check_access(spec.repo, token)
-            hub.download(spec.repo, token if spec.gated else None, local_only=check_only)
+            hub.download(spec, token if spec.gated else None, local_only=check_only)
         except ModelCheckError as e:
             print(f"lỗi: {spec.name}: {e}", file=out)
             failed += 1

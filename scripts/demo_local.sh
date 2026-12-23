@@ -128,6 +128,8 @@ check() {
         || { echo "Docker không chạy được (cần cho Postgres)."; ok=0; }
     if [ -x "$PIPELINE_PYTHON" ] && "$PIPELINE_PYTHON" -c "import faster_whisper, pyannote.audio" 2>/dev/null; then
         echo "Venv pipeline: có faster-whisper và pyannote"
+        "$PIPELINE_PYTHON" -c "import sherpa_onnx" 2>/dev/null \
+            || echo "Thiếu sherpa-onnx (vẫn chạy được, chỉ dùng Whisper): chạy lại uv sync với các extra trên"
     else
         echo "Venv pipeline thiếu model runtime: cd pipeline && uv sync --extra asr --extra diarize-gpu --extra gemini"
         ok=0

@@ -78,6 +78,7 @@ services:
       PIPELINE_BACKEND: ${PIPELINE_BACKEND:-real}
       HF_TOKEN: ${HF_TOKEN:-}
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      ASR_SECOND: ${ASR_SECOND:-gipformer}
       ASR_MODEL: ${ASR_MODEL:-large-v3-turbo}
       LLM_PROVIDER: ${LLM_PROVIDER:-disabled}
       LLM_MODEL: ${LLM_MODEL:-}
