@@ -6,8 +6,8 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGl
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
 import { ApiError } from '../api/errors'
 import type { MeetingDetail } from '../api/client'
@@ -29,7 +29,14 @@ const filters: { id: Status | 'all'; label: string }[] = [
 
 export function MeetingListPage() {
   const [filter, setFilter] = useState<Status | 'all'>('all')
-  const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const scope = params.get('scope') === 'shared' ? 'shared' : 'owned'
+  const [paging, setPaging] = useState({ scope, page: 1 })
+  const page = paging.scope === scope ? paging.page : 1
+  const setPage = useCallback(
+    (value: number) => setPaging({ scope, page: value }),
+    [scope],
+  )
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   useEffect(() => {
@@ -40,15 +47,16 @@ export function MeetingListPage() {
       setPage(1)
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [query, search])
+  }, [query, search, setPage])
   const meetingsQuery = useMeetingsQuery({
     page,
     status: filter === 'all' ? undefined : filter,
     q: search,
+    scope,
   })
   const announcement = useListAnnouncement(
     meetingsQuery.data,
-    `${page}:${filter}:${search}`,
+    `${scope}:${page}:${filter}:${search}`,
     meetingsQuery.isPlaceholderData,
   )
   const meetings = meetingsQuery.data?.items ?? []
@@ -97,10 +105,30 @@ export function MeetingListPage() {
               </span>
             )}
           </div>
-          <Link className="button primary" to="/meetings/new">
-            <PlusIcon />
-            Cuộc họp mới
-          </Link>
+          {scope === 'owned' && (
+            <Link className="button primary" to="/meetings/new">
+              <PlusIcon />
+              Cuộc họp mới
+            </Link>
+          )}
+        </div>
+        <div className="scope-tabs" role="group" aria-label="Nguồn cuộc họp">
+          {(['owned', 'shared'] as const).map((value) => (
+            <button
+              key={value}
+              aria-pressed={scope === value}
+              onClick={() => {
+                setParams((previous) => {
+                  const next = new URLSearchParams(previous)
+                  next.set('scope', value)
+                  return next
+                })
+                setPaging({ scope: value, page: 1 })
+              }}
+            >
+              {value === 'owned' ? 'Của tôi' : 'Được chia sẻ với tôi'}
+            </button>
+          ))}
         </div>
         <div className="list-toolbar">
           <div className="filter-tabs" role="group" aria-label="Lọc trạng thái">
@@ -183,7 +211,14 @@ export function MeetingListPage() {
                   ) : (
                     <FileTextIcon />
                   )}
-                  <strong>{m.title}</strong>
+                  <span>
+                    <strong>{m.title}</strong>
+                    {scope === 'shared' && (
+                      <small>
+                        Chia sẻ bởi {m.owner_name || 'Chủ cuộc họp'}
+                      </small>
+                    )}
+                  </span>
                 </span>
                 <span className="meeting-date">
                   {formatDate(m.meeting_date || meetingDay(m.created_at))}
@@ -251,7 +286,9 @@ export function MeetingListPage() {
                   ? 'Thử từ khóa khác hoặc chọn “Tất cả”.'
                   : filter !== 'all'
                     ? 'Chọn “Tất cả” hoặc thử trạng thái khác.'
-                    : 'Tạo cuộc họp mới để bắt đầu.'}
+                    : scope === 'shared'
+                      ? 'Cuộc họp sẽ hiện ở đây khi có người chia sẻ cho bạn.'
+                      : 'Tạo cuộc họp mới để bắt đầu.'}
               </p>
               <button
                 className="button secondary"

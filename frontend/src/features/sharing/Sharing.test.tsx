@@ -87,3 +87,18 @@ it('FE-21: no groups provides a link to create one', async () => {
     '/groups',
   )
 })
+it('FE-21: scope in the URL opens the shared list without the create button', async () => {
+  const u = userEvent.setup()
+  mount('/meetings?scope=shared')
+  expect(
+    await screen.findByRole('link', { name: /Rà soát nội dung tháng 12/ }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Cuộc họp mới' }),
+  ).not.toBeInTheDocument()
+  expect(screen.getByText('Chia sẻ bởi Chị Lan')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Của tôi' }))
+  expect(
+    await screen.findByRole('link', { name: 'Cuộc họp mới' }),
+  ).toBeInTheDocument()
+})

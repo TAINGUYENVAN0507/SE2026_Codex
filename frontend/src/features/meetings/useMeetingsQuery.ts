@@ -6,17 +6,21 @@ export function useMeetingsQuery({
   page,
   status,
   q = '',
+  scope = 'owned',
 }: {
   page: number
   status?: MeetingDetail['status']
   q?: string
+  scope?: 'owned' | 'shared'
 }) {
   return useQuery({
-    queryKey: ['meetings', page, status, q],
-    queryFn: () => listMeetings(page, status, q),
+    queryKey: ['meetings', page, status, q, scope],
+    queryFn: () => listMeetings(page, status, q, scope),
     // FE-04: giữ dữ liệu khi đổi trang, không mang kết quả của bộ lọc/từ khóa cũ sang.
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2] === status && previousQuery?.queryKey[3] === q
+      previousQuery?.queryKey[2] === status &&
+      previousQuery?.queryKey[3] === q &&
+      previousQuery?.queryKey[4] === scope
         ? previousData
         : undefined,
     refetchInterval: (query) =>
