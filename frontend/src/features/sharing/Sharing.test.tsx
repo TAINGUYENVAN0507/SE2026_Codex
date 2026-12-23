@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
@@ -14,6 +14,7 @@ import {
 import { handlers, resetMockMeetings } from '../../mocks/handlers'
 import { renderFeature } from '../../test/renderFeature'
 import meeting from '../../../../contracts/fixtures/api/meeting_processing.json'
+import group from '../../../../contracts/fixtures/api/group_detail.json'
 const server = setupServer(...handlers)
 const clients: ReturnType<typeof renderFeature>['client'][] = []
 function mount(path = '/meetings/' + meeting.id) {
@@ -35,6 +36,31 @@ afterEach(async () => {
   server.resetHandlers()
   resetMockMeetings()
   vi.restoreAllMocks()
+})
+it('FE-21: shares to the same group once, revokes it and restores trigger focus', async () => {
+  const u = userEvent.setup()
+  mount()
+  await u.click(await screen.findByRole('button', { name: 'Chia sẻ' }))
+  expect(
+    screen.getByText(/Người nhận xem được biên bản và nghe được bản ghi/),
+  ).toBeInTheDocument()
+  await u.selectOptions(
+    await screen.findByRole('combobox', { name: 'Chọn nhóm' }),
+    group.id,
+  )
+  await u.click(screen.getByRole('button', { name: 'Chia sẻ cuộc họp' }))
+  await screen.findByText('Đã chia sẻ cuộc họp.')
+  expect(
+    screen.getAllByRole('button', { name: 'Thu hồi Nhóm sản phẩm' }),
+  ).toHaveLength(1)
+  await u.click(screen.getByRole('button', { name: 'Thu hồi Nhóm sản phẩm' }))
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Thu hồi Nhóm sản phẩm' }),
+    ).not.toBeInTheDocument(),
+  )
+  await u.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'Chia sẻ' })).toHaveFocus()
 })
 it('FE-21: an unknown share email is retained and the error is localized', async () => {
   const u = userEvent.setup()

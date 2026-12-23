@@ -1,7 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { listGroups, shareMeeting } from '../../api/client'
+import {
+  listGroups,
+  listShares,
+  revokeShare,
+  shareMeeting,
+} from '../../api/client'
 import { Dialog } from '../../components/Dialog'
 import { groupError } from '../groups/feedback'
 
@@ -37,13 +42,25 @@ function ShareContent({
   onClose: () => void
 }) {
   const client = useQueryClient()
+  const firstControl = useRef<HTMLButtonElement>(null),
+    restoreFocus = useRef(false)
   const groups = useQuery({ queryKey: ['groups'], queryFn: listGroups })
+  const shares = useQuery({
+    queryKey: ['shares', meetingId],
+    queryFn: () => listShares(meetingId),
+  })
   const [kind, setKind] = useState<'group' | 'user'>('group'),
     [groupId, setGroupId] = useState(''),
     [email, setEmail] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!busy && restoreFocus.current) {
+      restoreFocus.current = false
+      firstControl.current?.focus()
+    }
+  }, [busy])
   async function send(event: React.FormEvent) {
     event.preventDefault()
     if (busy) return
@@ -68,6 +85,23 @@ function ShareContent({
       setBusy(false)
     }
   }
+  async function revoke(id: string) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await revokeShare(meetingId, id)
+      await client.invalidateQueries({ queryKey: ['shares', meetingId] })
+      await client.invalidateQueries({ queryKey: ['meetings'] })
+      restoreFocus.current = true
+      setNotice('Đã thu hồi quyền xem.')
+    } catch (cause) {
+      setError(groupError(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <>
       <p className="dialog-description">
@@ -80,6 +114,7 @@ function ShareContent({
           <div className="scope-tabs" role="group" aria-label="Loại người nhận">
             <button
               type="button"
+              ref={firstControl}
               aria-pressed={kind === 'group'}
               onClick={() => {
                 setKind('group')
@@ -168,7 +203,51 @@ function ShareContent({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-
+      <section className="share-recipients" aria-label="Đang có quyền xem">
+        <h3>Đang có quyền xem</h3>
+        {shares.isPending ? (
+          <p role="status">Đang tải lượt chia sẻ…</p>
+        ) : shares.isError ? (
+          <div role="alert">
+            <p>{groupError(shares.error)}</p>
+            <button
+              className="button secondary"
+              onClick={() => void shares.refetch()}
+            >
+              Tải lại lượt chia sẻ
+            </button>
+          </div>
+        ) : !shares.data.items.length ? (
+          <p className="dialog-description">
+            Chưa chia sẻ cho ai. Hiện chỉ bạn xem được cuộc họp.
+          </p>
+        ) : (
+          <ul className="resource-list">
+            {shares.data.items.map((s) => (
+              <li className="resource-row" key={s.id}>
+                <span>
+                  <strong>
+                    {s.kind === 'group' ? s.group?.name : s.user?.display_name}
+                  </strong>
+                  <small>
+                    {s.kind === 'group' ? 'Nhóm' : s.user?.email} · Chỉ xem
+                  </small>
+                </span>
+                <button
+                  className="button quiet small"
+                  aria-label={
+                    'Thu hồi ' + (s.group?.name ?? s.user?.display_name)
+                  }
+                  disabled={busy}
+                  onClick={() => void revoke(s.id)}
+                >
+                  Thu hồi
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="dialog-actions">
         <button className="button secondary" disabled={busy} onClick={onClose}>
           Đóng
