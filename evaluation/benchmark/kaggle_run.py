@@ -27,6 +27,11 @@ from pathlib import Path
 REPO, BRANCH = "https://github.com/TAINGUYENVAN0507/SE2026_Codex.git", "feat/asr-benchmark"
 WORK, OUT, INPUT = Path("/tmp/repo"), Path("/kaggle/working"), Path("/kaggle/input")
 
+# Bản ffmpeg khác đổi tần số ra mẫu hơi khác, nên phải dùng đúng bản đã dựng dữ liệu.
+FFMPEG = "ffmpeg=4.4.0=hca11adc_0"
+MICROMAMBA = "https://micro.mamba.pm/api/micromamba/linux-64/latest"
+TOOLS = Path("/tmp/tools")
+
 ALL = ("fleurs", "vimd", "noisy", "long", "ggroup")
 LANES = (
     (("before", ("fleurs", "vimd")), ("whisper-medium", ALL), ("whisper-small", ALL)),
@@ -56,7 +61,18 @@ def _has_gpu() -> bool:
         return False
 
 
+def _ffmpeg() -> None:
+    TOOLS.mkdir(parents=True, exist_ok=True)
+    _sh("curl", "-sSfL", "-o", TOOLS / "micromamba.tar.bz2", MICROMAMBA)
+    _sh("tar", "-xjf", TOOLS / "micromamba.tar.bz2", "-C", TOOLS, "bin/micromamba")
+    create = [TOOLS / "bin/micromamba", "create", "-y", "-q", "-p", TOOLS / "ffmpeg"]
+    channel = ["-c", "conda-forge", "--override-channels"]
+    _sh(*create, *channel, FFMPEG, MAMBA_ROOT_PREFIX=str(TOOLS / "root"))
+    os.environ["PATH"] = f"{TOOLS / 'ffmpeg' / 'bin'}:{os.environ['PATH']}"
+
+
 def _setup() -> None:
+    _ffmpeg()
     _sh(sys.executable, "-m", "pip", "install", "-q", "uv")
     _sh("git", "clone", "-q", "--depth", "1", "--branch", BRANCH, REPO, WORK)
     _sh("git", "log", "--oneline", "-1", cwd=WORK)
@@ -75,7 +91,6 @@ def _build() -> None:
     )
     run = ["uv", "run", "-q", "--frozen", "--python", "3.12", "--group", "bench-data"]
     cwd = WORK / "evaluation"
-    _sh("ffmpeg", "-version")
     _sh(
         *run,
         "python",

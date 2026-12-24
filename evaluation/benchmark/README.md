@@ -23,6 +23,7 @@ cd ../evaluation
 uv run python benchmark/compare.py
 ```
 
+- Dựng dữ liệu bằng ffmpeg 4.4.0 (conda-forge, `ffmpeg=4.4.0=hca11adc_0`). Bản khác đổi tần số ra mẫu hơi khác và script dừng vì sai sha256.
 - Model phải có sẵn trong cache Hugging Face, đúng `repo` và `revision` ở `systems.yaml`.
 - Qwen3-ASR cần llama.cpp b13681 bản Vulkan (`llama-b13681-bin-ubuntu-vulkan-x64.tar.gz`), giải nén vào `datasets/raw/bench_tools/llama-b13681-vulkan/`. Bản CUDA bị treo ở yêu cầu đầu tiên trên GTX 1650 Ti.
 - Chỉ chạy một phần: `--systems before after --suites fleurs vimd`. Bị ngắt thì chạy lại cùng lệnh.
