@@ -3,6 +3,7 @@
 #
 #   scripts/demo_local.sh check    # kiểm điều kiện: GPU, ffmpeg, venv pipeline, model, key LLM
 #   scripts/demo_local.sh start    # Postgres (Docker), API, worker, giao diện
+#   scripts/demo_local.sh start --lan   # như trên, thêm: điện thoại cùng Wi-Fi mở được (app, docs/mobile.md)
 #   scripts/demo_local.sh user EMAIL "TÊN"   # tạo tài khoản, mật khẩu nhập từ bàn phím
 #   scripts/demo_local.sh status   # tiến trình nào đang chạy, dòng log cuối
 #   scripts/demo_local.sh stop     # dừng API, worker, giao diện (giữ Postgres và dữ liệu)
@@ -155,7 +156,17 @@ check() {
     [ "$ok" = 1 ] && echo "== Đủ điều kiện" || { echo "== Còn thiếu, xem các dòng trên"; return 1; }
 }
 
+lan_ip() {  # IP của máy này trên mạng đang dùng để ra ngoài
+    ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
+}
+
 start() {
+    local lan=0
+    case "${1:-}" in
+        --lan) lan=1 ;;
+        "") ;;
+        *) echo "Tùy chọn không hợp lệ: $1 (chỉ có --lan)" >&2; exit 2 ;;
+    esac
     ensure_node
     echo "== Postgres (docker compose, cổng $POSTGRES_PORT)"
     (cd "$ROOT" && POSTGRES_PORT=$POSTGRES_PORT docker compose up -d db)
@@ -171,11 +182,24 @@ start() {
     launch api uv --directory "$ROOT/backend" run uvicorn app.main:create_app --factory \
         --host 127.0.0.1 --port "$API_PORT"
     launch worker uv --directory "$ROOT/backend" run python -m app.worker.runner
-    VITE_API_MOCK=0 VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
+    export VITE_API_MOCK=0 VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT"
+    if [ "$lan" = 1 ]; then
+        # Bản build, không phải dev server: dev server cho đọc mã nguồn trên máy. API vẫn chỉ nghe ở
+        # 127.0.0.1, điện thoại đi qua cổng giao diện.
+        stop_one web
+        npm --prefix "$ROOT/frontend" run build >"$STATE/build.log" 2>&1 \
+            || { tail -n 20 "$STATE/build.log" >&2; exit 1; }
+        launch web npm --prefix "$ROOT/frontend" run preview -- --host 0.0.0.0 --port "$WEB_PORT" --strictPort
+    else
         launch web npm --prefix "$ROOT/frontend" run dev -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+    fi
     wait_http "http://127.0.0.1:$API_PORT/ready" API 60
     wait_http "http://127.0.0.1:$WEB_PORT/" "Giao diện" 60
     echo "== Mở http://localhost:$WEB_PORT (LLM_PROVIDER=$LLM_PROVIDER, ASR trên $ASR_DEVICE)"
+    if [ "$lan" = 1 ]; then
+        echo "== Trong app điện thoại (cùng Wi-Fi), nhập máy chủ: $(lan_ip):$WEB_PORT"
+        echo "   Điện thoại không mở được: tường lửa của máy này phải cho cổng $WEB_PORT, và Wi-Fi không chặn máy trong mạng gọi nhau."
+    fi
 }
 
 stop_one() {
@@ -196,7 +220,7 @@ status() {
 
 case "${1:-}" in
     check) check ;;
-    start) start ;;
+    start) start "${2:-}" ;;
     stop) for n in web worker api; do stop_one "$n"; done ;;
     down)
         for n in web worker api; do stop_one "$n"; done
@@ -208,7 +232,7 @@ case "${1:-}" in
         uv --directory "$ROOT/backend" run python -m app.scripts.create_user --email "$2" --name "$3"
         ;;
     *)
-        sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
