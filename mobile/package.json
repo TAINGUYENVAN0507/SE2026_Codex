@@ -17,7 +17,7 @@
     "@capacitor/cli": "9.2.1"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "sync": "cap sync"
   }
 }
