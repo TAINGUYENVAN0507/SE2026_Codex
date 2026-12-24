@@ -1,3 +1,4 @@
+import { ChatThread } from '../features/chat/ChatThread'
 import { NewConversationButton } from '../features/chat/NewConversationButton'
 import { useParams } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
@@ -34,15 +35,20 @@ export function MessagesPage() {
             <ConversationList items={query.data.items} />
           )}
         </aside>
-        <section className="chat-empty" aria-label="Khung hội thoại">
-          <h2>
-            {conversationId
-              ? query.data?.items.find((c) => c.id === conversationId)?.title ||
-                'Hội thoại'
-              : 'Cuộc trò chuyện của bạn'}
-          </h2>
-          <p>Chọn hội thoại để trao đổi về cuộc họp.</p>
-        </section>
+        {conversationId ? (
+          <ChatThread
+            key={conversationId}
+            id={conversationId}
+            conversation={query.data?.items.find(
+              (c) => c.id === conversationId,
+            )}
+          />
+        ) : (
+          <section className="chat-empty" aria-label="Khung hội thoại">
+            <h2>Cuộc trò chuyện của bạn</h2>
+            <p>Chọn một người hoặc nhóm để bắt đầu trao đổi.</p>
+          </section>
+        )}
       </main>
     </div>
   )

@@ -3599,3 +3599,113 @@ body:not(:has(.demo-strip)) .chat-app {
 .group-chat-entry {
   margin-bottom: 24px;
 }
+
+.chat-thread {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+.chat-thread-header {
+  padding: 22px 28px 18px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.chat-thread-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.chat-thread-header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-back {
+  display: none;
+}
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px 28px;
+  scrollbar-color: #bfc4cc var(--bg);
+}
+.chat-message-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.chat-message {
+  max-width: min(75%, 70ch);
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+.chat-message.mine {
+  align-self: flex-end;
+}
+.chat-message-meta {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-message-meta strong {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 13px;
+}
+.chat-message-meta time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chat-message-content {
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 12px 16px;
+  line-height: 1.65;
+  font-size: 15px;
+}
+.chat-message-content p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-message.mine .chat-message-content {
+  background: var(--ink);
+  color: #fff;
+}
+.chat-new-messages {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
+}
+@media (max-width: 700px) {
+  .chat-thread-header {
+    padding: 16px 18px;
+  }
+  .chat-back {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .chat-scroll {
+    padding: 22px 16px;
+  }
+  .chat-message {
+    max-width: 90%;
+  }
+}
