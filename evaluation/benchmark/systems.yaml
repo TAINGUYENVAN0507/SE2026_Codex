@@ -6,7 +6,7 @@
 #   whisper_chunks  như trên, nhưng mỗi đoạn VAD chỉ giải mã một lần: dành cho PhoWhisper, model được
 #               huấn luyện không có token thời gian nên bịa thêm chữ nếu chạy như sản phẩm
 #   transducer  Zipformer RNN-T chạy bằng sherpa-onnx, cùng cách cắt đoạn với Gipformer trong sản phẩm
-#   llama       Qwen3-ASR GGUF Q8 chạy bằng llama.cpp b13681 (CUDA), cùng cách cắt đoạn
+#   llama       Qwen3-ASR GGUF Q8 chạy bằng llama.cpp b13681 (Vulkan), cùng cách cắt đoạn
 #
 # word_timestamps, licence: theo tài liệu của model và runtime, không phải kết quả đo.
 

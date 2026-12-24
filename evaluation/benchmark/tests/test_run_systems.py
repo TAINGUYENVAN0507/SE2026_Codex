@@ -76,3 +76,17 @@ def test_wav_bytes_can_be_read_back():
 
     with wave.open(io.BytesIO(rs._wav_bytes(b"\x01\x00" * 160, 16000))) as w:
         assert (w.getframerate(), w.getnframes(), w.getnchannels()) == (16000, 160, 1)
+
+
+def test_the_nvidia_card_is_chosen_over_the_integrated_one():
+    listing = (
+        "Available devices:\n"
+        "  Vulkan0: Intel(R) UHD Graphics (CML GT2) (11834 MiB, 7337 MiB free)\n"
+        "  Vulkan1: NVIDIA GeForce GTX 1650 Ti (4342 MiB, 2684 MiB free)\n"
+    )
+    assert rs.nvidia_device(listing) == "Vulkan1"
+
+
+def test_no_nvidia_card_is_an_error_instead_of_a_slow_run():
+    with pytest.raises(RuntimeError, match="NVIDIA"):
+        rs.nvidia_device("Available devices:\n  Vulkan0: Intel(R) UHD Graphics\n")

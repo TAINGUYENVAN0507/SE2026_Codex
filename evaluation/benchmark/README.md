@@ -24,7 +24,7 @@ uv run python benchmark/compare.py
 ```
 
 - Model phải có sẵn trong cache Hugging Face, đúng `repo` và `revision` ở `systems.yaml`.
-- Qwen3-ASR cần llama.cpp b13681 bản CUDA, giải nén vào `datasets/raw/bench_tools/llama-b13681/`.
+- Qwen3-ASR cần llama.cpp b13681 bản Vulkan (`llama-b13681-bin-ubuntu-vulkan-x64.tar.gz`), giải nén vào `datasets/raw/bench_tools/llama-b13681-vulkan/`. Bản CUDA bị treo ở yêu cầu đầu tiên trên GTX 1650 Ti.
 - Chỉ chạy một phần: `--systems before after --suites fleurs vimd`. Bị ngắt thì chạy lại cùng lệnh.
 
 ## Các file

@@ -85,4 +85,6 @@ Gipformer không đạt K5. ADR 0005 chấp nhận nó ở vai trò model phụ,
 
 ## 8. Thay đổi sau khi chốt
 
-Chưa có.
+| Lúc | Thay đổi | Lý do |
+|---|---|---|
+| 2026-12-24, trước khi chạy Qwen3-ASR | llama.cpp dùng bản Vulkan thay cho bản CUDA, cùng phiên bản b13681 | Bản CUDA treo trên GTX 1650 Ti. Thử trên clip ngoài benchmark: bản CPU và bản Vulkan cho cùng một transcript |

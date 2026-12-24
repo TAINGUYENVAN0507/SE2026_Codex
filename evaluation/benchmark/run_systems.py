@@ -58,7 +58,7 @@ PRIVATE_SUITES = ("vimd", "ggroup", "long")
 # Hai bộ chính chạy lặp lại, vì Whisper không cho kết quả y hệt giữa các lượt.
 REPEATED_SUITES = ("fleurs", "vimd")
 PACKAGES = ("faster-whisper", "ctranslate2", "sherpa-onnx", "onnxruntime")
-LLAMA = suites.RAW / "bench_tools" / "llama-b13681"
+LLAMA = suites.RAW / "bench_tools" / "llama-b13681-vulkan"
 LOAD_TIMEOUT_SEC = 300
 SPEED_RUNS = 3
 SAMPLE_SEC = 0.2
@@ -236,11 +236,14 @@ def llama(spec: dict) -> Transcribe:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
+    binary, env = str(LLAMA / "llama-server"), {**os.environ, "LD_LIBRARY_PATH": str(LLAMA)}
+    listing = subprocess.run([binary, "--list-devices"], env=env, capture_output=True, text=True)
     server = subprocess.Popen(
-        [str(LLAMA / "llama-server"), "--model", model, "--mmproj", projector]
+        [binary, "--model", model, "--mmproj", projector]
+        + ["--device", nvidia_device(listing.stdout + listing.stderr)]
         + ["--host", "127.0.0.1", "--port", str(port), "--n-gpu-layers", "99"]
-        + ["--ctx-size", "2048", "--parallel", "1", "--no-webui"],
-        env={**os.environ, "LD_LIBRARY_PATH": str(LLAMA)},
+        + ["--ctx-size", "2048", "--parallel", "1"],
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -280,6 +283,14 @@ def llama(spec: dict) -> Transcribe:
         return " ".join(p for p in parts if p), None, spec["repo"]
 
     return run
+
+
+def nvidia_device(listing: str) -> str:
+    """Tên thiết bị của card NVIDIA trong `llama-server --list-devices`."""
+    for line in listing.splitlines():
+        if "NVIDIA" in line and ":" in line:
+            return line.split(":", 1)[0].strip()
+    raise RuntimeError("llama.cpp không thấy card NVIDIA")
 
 
 def _wait_until_ready(server: subprocess.Popen, url: str) -> None:
