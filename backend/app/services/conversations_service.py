@@ -71,6 +71,51 @@ def _is_participant(db: Session, conv: Conversation, user_id: str) -> bool:
     )
 
 
+def _lock_card_receiver_before_conversation(
+    db: Session,
+    conversation_id: str,
+    current_user_id: str,
+) -> None:
+    """Khóa hàng bên nhận (groups/users) trước conversations khi gửi thẻ cuộc họp.
+
+    Thứ tự khóa `groups` (FOR UPDATE) -> `conversations` (FOR UPDATE) đồng bộ với
+    các API quản lý nhóm; `users` (FOR KEY SHARE) -> `conversations` (FOR UPDATE)
+    đồng bộ với `erase_user`, tránh deadlock và ngăn thành viên vừa rời nhóm để lại
+    lượt chia sẻ.
+    """
+    row = db.execute(
+        select(Conversation.group_id, Conversation.user_a_id, Conversation.user_b_id).where(
+            Conversation.id == conversation_id
+        )
+    ).one_or_none()
+    if row is None:
+        raise _conversation_not_found()
+
+    group_id, user_a_id, user_b_id = row
+    if group_id is not None:
+        group = db.execute(
+            select(Group.id).where(Group.id == group_id).with_for_update()
+        ).scalar_one_or_none()
+        if group is None:
+            db.rollback()
+            raise _conversation_not_found()
+        return
+
+    if current_user_id not in (user_a_id, user_b_id):
+        raise _conversation_not_found()
+    other_id = user_b_id if user_a_id == current_user_id else user_a_id
+    assert other_id is not None
+    other_stmt = select(User.id).where(User.id == other_id)
+    if db.get_bind().dialect.name == "postgresql":
+        other_stmt = other_stmt.with_for_update(key_share=True)
+    else:
+        other_stmt = other_stmt.with_for_update()
+    other = db.execute(other_stmt).scalar_one_or_none()
+    if other is None:
+        db.rollback()
+        raise _conversation_not_found()
+
+
 def _require_conversation(
     db: Session,
     conversation_id: str,
@@ -83,7 +128,7 @@ def _require_conversation(
         stmt = stmt.with_for_update()
     conv = db.execute(stmt).scalar_one_or_none()
     if conv is None or not _is_participant(db, conv, user_id):
-        if lock and conv is not None:
+        if lock:
             db.rollback()
         raise _conversation_not_found()
     return conv
@@ -509,6 +554,9 @@ def send_conversation_message(
 
     Trả về (MessageOut, created): created=False (200) nếu client_message_id đã tồn tại.
     """
+    if meeting_id is not None:
+        _lock_card_receiver_before_conversation(db, conversation_id, current_user_id)
+
     conv = _require_conversation(db, conversation_id, current_user_id, lock=True)
 
     # 1. Chống gửi trùng theo client_message_id trước khi tính rate limit.
