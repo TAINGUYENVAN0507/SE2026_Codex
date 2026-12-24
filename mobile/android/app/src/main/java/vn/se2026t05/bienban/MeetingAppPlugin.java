@@ -12,6 +12,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
 import java.io.IOException;
 
 /** Phần trang web gọi tới app: chọn máy chủ và ghi âm. Bản iOS: MeetingAppPlugin.swift. */
@@ -30,6 +31,9 @@ public class MeetingAppPlugin extends Plugin {
     public void load() {
         // Tiến trình mới: bản ghi còn sót từ lần app bị tắt giữa chừng.
         if ("idle".equals(recorder.state())) recorder.discard(getContext());
+        // Biên bản đã xuất lần trước (saveInApp trong frontend/src/features/native/app.ts).
+        File[] exported = new File(getContext().getCacheDir(), "xuat").listFiles();
+        if (exported != null) for (File file : exported) if (!file.delete()) file.deleteOnExit();
     }
 
     @PluginMethod

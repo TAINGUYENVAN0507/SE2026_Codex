@@ -25,6 +25,10 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
     override func load() {
         // Tiến trình mới: bản ghi còn sót từ lần app bị tắt giữa chừng.
         if recorder.state == .idle { recorder.discard() }
+        // Biên bản đã xuất lần trước (saveInApp trong frontend/src/features/native/app.ts).
+        if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            try? FileManager.default.removeItem(at: cache.appendingPathComponent("xuat"))
+        }
     }
 
     @objc func info(_ call: CAPPluginCall) {
