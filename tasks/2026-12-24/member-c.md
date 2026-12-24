@@ -4,10 +4,11 @@
 - **Hạn:** 24/12, 23:00 cho phần app; 25/12 tổng duyệt.
 - **Thiết kế:** [ADR 0007](../../docs/adr/0007-phone-app.md).
 
-## 1. [ ] App Android và iOS (FE-23)
+## 1. [x] App Android và iOS (FE-23)
 
 - **Việc:** dự án Capacitor trong `mobile/`, plugin ghi âm và chọn máy chủ, trang kết nối, phần web gọi vào app.
 - **Xong khi:** CI build được APK và IPA; kịch bản trong `mobile/e2e/` xanh trên máy ảo Android và iPhone.
+- **Kết quả:** PR #142, merge `1da94e7`, 21/21 check xanh.
 
 ## 2. [ ] Cài lên iPhone thật (FE-23)
 

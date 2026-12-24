@@ -169,6 +169,8 @@ Bên trái là chủ cuộc họp, bên phải là Lan.
 
 Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại, rồi mở kết quả trên web. Cài app và nối máy chủ theo [`docs/mobile.md`](../mobile.md) từ hôm trước. Máy chủ chạy bằng `scripts/demo_local.sh start --lan`.
 
+**Ghi nháp một lần trước khi thầy tới, rồi để hệ thống chạy nguyên.** Đo ngày 2026-12-24 trên laptop của C với file 1 phút, cách A, tính từ lúc tải lên: lượt đầu 233 giây vì phải đọc model từ ổ HDD, lượt sau 17 giây. Lúc đo máy còn mở VS Code và trình duyệt, RAM gần đầy; đóng bớt trước khi demo.
+
 | Bước | Thao tác trên điện thoại | Nói gì |
 |---:|---|---|
 | 1 | Mở app, đăng nhập `demo@example.com` | Cùng một dự án cho Android và iOS, dùng chung giao diện và máy chủ với web. |
@@ -183,6 +185,7 @@ Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại,
 |---|---|---|
 | App không nối được máy chủ | Trang "Không mở được máy chủ" | Wi-Fi chặn máy trong mạng gọi nhau: bật điểm phát sóng trên điện thoại, cho laptop vào mạng đó, chạy lại `scripts/demo_local.sh start --lan` để lấy địa chỉ mới. |
 | Gemini hết hạn mức hoặc mất mạng | Bước tóm tắt lỗi, cuộc họp "Một phần" | Transcript vẫn dùng được. Mở bản chuẩn bị. Chạy lại tóm tắt sau. |
+| Lượt đầu quá chậm | Bước nhận dạng giọng nói đứng vài phút | Chưa ghi nháp, hoặc vừa bật lại hệ thống. Chờ xong lượt này; các lượt sau nhanh lại. Trong lúc chờ, mở cuộc họp chuẩn bị sẵn. |
 | Không có key | Tab Tóm tắt báo tính năng chưa bật | Kiểm `.env`, `scripts/demo_local.sh check`, rồi `stop` và `start` lại worker. |
 | GPU lỗi, thiếu VRAM | Bước ASR hoặc diarization lỗi | Đóng ứng dụng dùng GPU; hoặc `DEMO_ASR_DEVICE=cpu DEMO_ASR_COMPUTE_TYPE=int8 scripts/demo_local.sh start` (chậm hơn khoảng 6 lần). |
 | Cổng 5432 đã dùng | `start` báo lỗi khi bật Postgres | Đặt `POSTGRES_PORT=55433` trong `.env`. |
