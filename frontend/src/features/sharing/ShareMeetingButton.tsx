@@ -249,6 +249,17 @@ function ShareContent({
         )}
       </section>
       <div className="dialog-actions">
+        <Link
+          to="/messages"
+          state={{ meetingId }}
+          className="button secondary"
+          aria-disabled={busy}
+          onClick={(event) => {
+            if (busy) event.preventDefault()
+          }}
+        >
+          Gửi vào tin nhắn
+        </Link>
         <button className="button secondary" disabled={busy} onClick={onClose}>
           Đóng
         </button>

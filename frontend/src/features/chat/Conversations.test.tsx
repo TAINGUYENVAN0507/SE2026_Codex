@@ -94,6 +94,7 @@ it('FE-22: a group member can open its conversation from the group page', async 
   await userEvent
     .setup()
     .click(await screen.findByRole('button', { name: 'Mở hội thoại nhóm' }))
+  await screen.findByRole('textbox', { name: 'Nội dung tin nhắn' })
   expect(
     await screen.findByRole('heading', { name: 'Nhóm sản phẩm' }),
   ).toBeInTheDocument()

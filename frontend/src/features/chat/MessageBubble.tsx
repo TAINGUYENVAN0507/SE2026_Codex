@@ -1,3 +1,4 @@
+import { MeetingCard } from './MeetingCard'
 import type { ChatMessage } from '../../api/client'
 import { meetingClock } from '../meetings/dateTime'
 export function MessageBubble({
@@ -18,15 +19,18 @@ export function MessageBubble({
           {meetingClock(message.created_at)}
         </time>
       </div>
-      <div className="chat-message-content">
+      <div
+        className={
+          'chat-message-content' +
+          (message.kind === 'meeting' ? ' meeting-content' : '')
+        }
+      >
         {message.kind === 'text' ? (
           <p>{message.body}</p>
+        ) : message.meeting ? (
+          <MeetingCard card={message.meeting} />
         ) : (
-          <p>
-            {message.meeting?.available
-              ? 'Đã gửi một cuộc họp'
-              : 'Không còn được chia sẻ'}
-          </p>
+          <p>Không còn được chia sẻ</p>
         )}
       </div>
     </li>

@@ -1,3 +1,4 @@
+import { SendMeetingButton } from './SendMeetingButton'
 import { useOlderMessages } from './useOlderMessages'
 import { ChatComposer } from './ChatComposer'
 import { useChatOutbox } from './useChatOutbox'
@@ -14,9 +15,11 @@ import { MessageBubble } from './MessageBubble'
 export function ChatThread({
   id,
   conversation,
+  presetMeetingId,
 }: {
   id: string
   conversation?: ConversationData
+  presetMeetingId?: string
 }) {
   const outbox = useChatOutbox(id),
     older = useOlderMessages(id)
@@ -184,7 +187,15 @@ export function ChatThread({
             if (ok) setDraft((value) => (value.trim() === body ? '' : value))
           })
         }}
-      />
+      >
+        <SendMeetingButton
+          send={(meetingId) => outbox.send({ meeting_id: meetingId })}
+          busy={outbox.busy}
+          retrySeconds={outbox.retrySeconds}
+          disabled={!query.isSuccess}
+          presetMeetingId={presetMeetingId}
+        />
+      </ChatComposer>
     </section>
   )
 }

@@ -1,3 +1,5 @@
+import messageFixture from '../../../../contracts/fixtures/api/conversation_messages.json'
+import ownerMeeting from '../../../../contracts/fixtures/api/meeting_processing.json'
 import userEvent from '@testing-library/user-event'
 import {
   act,
@@ -231,4 +233,101 @@ it('FE-22: new messages while reading older ones do not jump the scroll position
     .setup()
     .click(screen.getByRole('button', { name: 'Có tin mới' }))
   expect(log.scrollTop).toBe(1500)
+})
+
+it('FE-22: an available card links to the meeting and its title disappears after revocation', async () => {
+  const view = mount(),
+    title = 'Rà soát nội dung tháng 12'
+  await screen.findByRole('link', { name: new RegExp(title) })
+  server.use(
+    http.get('*/api/v1/conversations/:id/messages', ({ request }) => {
+      const after = Number(new URL(request.url).searchParams.get('after') || 0)
+      return HttpResponse.json({
+        items:
+          after >= 5
+            ? []
+            : messageFixture.items.map((m) =>
+                m.kind === 'meeting'
+                  ? {
+                      ...m,
+                      meeting: {
+                        available: false,
+                        id: null,
+                        title: null,
+                        meeting_date: null,
+                        status: null,
+                      },
+                    }
+                  : m,
+              ),
+      })
+    }),
+  )
+  await act(async () => {
+    await view.client.refetchQueries({ queryKey: ['chat-messages', id] })
+  })
+  expect(
+    view.client
+      .getQueryData<{ items: { meeting?: { available: boolean } }[] }>([
+        'chat-messages',
+        id,
+      ])
+      ?.items.at(-1)?.meeting?.available,
+  ).toBe(false)
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: new RegExp(title) }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(screen.queryByText(title)).not.toBeInTheDocument()
+  expect(screen.getAllByText('Không còn được chia sẻ')).toHaveLength(2)
+})
+it('FE-22: sending a meeting warns about audio access and sends only its ID', async () => {
+  const bodies: unknown[] = []
+  server.use(
+    http.post('*/api/v1/conversations/:id/messages', async ({ request }) => {
+      const body = (await request.json()) as { meeting_id: string }
+      bodies.push(body)
+      return HttpResponse.json(
+        {
+          id: 'card-sent',
+          seq: 6,
+          kind: 'meeting',
+          sender: { id: 'me', display_name: 'Tôi' },
+          body: null,
+          meeting: {
+            available: true,
+            id: body.meeting_id,
+            title: 'Thẻ thử tổng hợp',
+            meeting_date: '2026-12-24',
+            status: 'ready',
+          },
+          created_at: '2026-12-24T03:00:00Z',
+        },
+        { status: 201 },
+      )
+    }),
+  )
+  mount()
+  const u = userEvent.setup(),
+    button = await screen.findByRole('button', { name: 'Đính kèm cuộc họp' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await u.click(button)
+  expect(
+    screen.getByText(/Người nhận sẽ xem được biên bản và nghe được bản ghi/),
+  ).toBeInTheDocument()
+  const dialog = screen.getByRole('alertdialog')
+  const radios = await within(dialog).findAllByRole('radio')
+  await u.click(
+    radios.find((r) => r.getAttribute('value') === ownerMeeting.id) ||
+      radios[0],
+  )
+  await u.click(within(dialog).getByRole('button', { name: 'Gửi cuộc họp' }))
+  await screen.findByRole('link', { name: /Thẻ thử tổng hợp/ })
+  expect(bodies).toHaveLength(1)
+  expect(bodies[0]).toMatchObject({
+    meeting_id: expect.any(String),
+    client_message_id: expect.any(String),
+  })
+  expect(bodies[0]).not.toHaveProperty('body')
 })

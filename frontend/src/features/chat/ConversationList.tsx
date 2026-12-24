@@ -8,13 +8,20 @@ function conversationPreview(c: ConversationData) {
       ? 'Đã gửi một cuộc họp'
       : c.last_message.body
 }
-export function ConversationList({ items }: { items: ConversationData[] }) {
+export function ConversationList({
+  items,
+  meetingId,
+}: {
+  items: ConversationData[]
+  meetingId?: string
+}) {
   return (
     <nav className="conversation-list" aria-label="Danh sách hội thoại">
       {items.map((c) => (
         <NavLink
           key={c.id}
           to={'/messages/' + c.id}
+          state={meetingId ? { meetingId } : undefined}
           className={({ isActive }) =>
             'conversation-row' + (isActive ? ' selected' : '')
           }

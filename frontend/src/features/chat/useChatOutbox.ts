@@ -51,6 +51,7 @@ export function useChatOutbox(id: string) {
       ),
     )
     try {
+      await client.cancelQueries({ queryKey: ['chat-messages', id] })
       const message = await sendConversationMessage(
         id,
         item.payload,

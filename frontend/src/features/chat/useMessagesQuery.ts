@@ -1,3 +1,4 @@
+import { refreshMeetingCards } from './refreshMeetingCards'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { listConversationMessages } from '../../api/client'
 import {
@@ -31,7 +32,13 @@ export function useMessagesQuery(
         signal,
       )
       return {
-        items: mergeMessages(previous?.items || [], result.items),
+        items: previous
+          ? await refreshMeetingCards(
+              id,
+              mergeMessages(previous.items, result.items),
+              signal,
+            )
+          : mergeMessages(result.items),
         hasOlder:
           previous?.hasOlder ?? result.items.length === MESSAGE_PAGE_SIZE,
       }

@@ -3820,3 +3820,126 @@ body:not(:has(.demo-strip)) .chat-app {
   line-height: 1.6;
   color: var(--accent-text);
 }
+
+.chat-message-content.meeting-content,
+.chat-message.mine .chat-message-content.meeting-content {
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.chat-meeting-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 420px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+}
+.chat-meeting-card:hover {
+  background: var(--soft);
+}
+.chat-meeting-card > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.chat-meeting-card > span {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.chat-meeting-card strong {
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.chat-meeting-card small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.chat-card-action {
+  font-size: 13px;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chat-card-unavailable {
+  padding: 14px 16px;
+  background: var(--bg);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.chat-meeting-picker > input {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 8px 0 20px;
+}
+.chat-meeting-picker fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.chat-meeting-picker legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.chat-meeting-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.chat-meeting-option input {
+  flex: none;
+  accent-color: var(--accent-text);
+}
+.chat-meeting-option > span {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.chat-meeting-option strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chat-meeting-option small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.chat-picker-pages {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .chat-composer-bottom {
+    flex-wrap: wrap;
+  }
+  .chat-composer-actions {
+    margin-left: auto;
+  }
+  .chat-composer-bottom p {
+    max-width: none;
+  }
+  .chat-meeting-card {
+    padding: 14px;
+    max-width: 100%;
+  }
+}

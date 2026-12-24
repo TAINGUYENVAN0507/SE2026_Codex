@@ -1,12 +1,16 @@
 import { ChatThread } from '../features/chat/ChatThread'
 import { NewConversationButton } from '../features/chat/NewConversationButton'
-import { useParams } from 'react-router-dom'
+import { useParams, useLocation } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
 import { useConversationsQuery } from '../features/chat/useConversationsQuery'
 import { ConversationList } from '../features/chat/ConversationList'
 import { groupError } from '../features/groups/feedback'
 export function MessagesPage() {
   const { conversationId } = useParams()
+  const location = useLocation(),
+    state = location.state as { meetingId?: unknown } | null
+  const meetingId =
+    typeof state?.meetingId === 'string' ? state.meetingId : undefined
   const query = useConversationsQuery()
   return (
     <div className="chat-app">
@@ -32,20 +36,25 @@ export function MessagesPage() {
               <p>Mở tin nhắn mới bằng email đã đăng ký hoặc từ trang Nhóm.</p>
             </div>
           ) : (
-            <ConversationList items={query.data.items} />
+            <ConversationList items={query.data.items} meetingId={meetingId} />
           )}
         </aside>
         {conversationId ? (
           <ChatThread
             key={conversationId}
             id={conversationId}
+            presetMeetingId={meetingId}
             conversation={query.data?.items.find(
               (c) => c.id === conversationId,
             )}
           />
         ) : (
           <section className="chat-empty" aria-label="Khung hội thoại">
-            <h2>Cuộc trò chuyện của bạn</h2>
+            <h2>
+              {meetingId
+                ? 'Gửi cuộc họp vào hội thoại'
+                : 'Cuộc trò chuyện của bạn'}
+            </h2>
             <p>Chọn một người hoặc nhóm để bắt đầu trao đổi.</p>
           </section>
         )}
