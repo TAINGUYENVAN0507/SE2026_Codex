@@ -80,7 +80,7 @@ export function ExportMenu({
         format,
         readOnly ? 'current' : variant,
       )
-      saveExport(result.blob, exportFilename(result.disposition, format))
+      await saveExport(result.blob, exportFilename(result.disposition, format))
       setOpen(false)
       restoreFocus.current = true
     } catch (cause) {

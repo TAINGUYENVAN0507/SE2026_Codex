@@ -8,8 +8,10 @@ const scenario = process.env.FAKE_SCENARIO || 'slow'
 const cases: Record<string, string[]> = {
   slow: [
     'flows/sharing.spec.ts',
+    'flows/chat.spec.ts',
     'flows/login.spec.ts',
     'flows/sign-up.spec.ts',
+    'flows/touch-inputs.spec.ts',
     'flows/keyboard.spec.ts',
     'flows/upload.spec.ts',
     'flows/upload-reused-key.spec.ts',

@@ -1,0 +1,29 @@
+{
+  "task": "FE-22",
+  "pr": 141,
+  "failed_ci_run": 51511311850,
+  "scanner_image": "zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055",
+  "scope": "6f24cf8f02dccbec747eaff531e5856f3670ea6c..117de202527fdc4c3a0772e8bbfd48b536b2840b",
+  "before": {
+    "exit_code": 1,
+    "findings": 1,
+    "rule": "generic-api-key",
+    "file": "docs/evidence/final/fe22-local-2026-12-24.json",
+    "line": 30
+  },
+  "verification": {
+    "value_type": "SHA-256 source digest",
+    "source_file": "frontend/src/features/chat/useChatAccessLoss.ts",
+    "recomputed_digest_matches": true,
+    "credential": false
+  },
+  "exception": "exact original commit/file/rule/line fingerprint only",
+  "after": {
+    "exit_code": 0,
+    "commits_scanned": 13,
+    "findings": 0
+  },
+  "workflow_and_rules_unchanged": true,
+  "frontend_source_unchanged": true,
+  "github_after_push": "not yet checked"
+}

@@ -1,0 +1,285 @@
+{
+  "task": "FE-22 / PRIV-19",
+  "date": "2026-12-24",
+  "publication": "local only; user requested no early draft push",
+  "base_main": "d6ac79782d288b6886e15633d0e3e8d155376169",
+  "tested_source_commit": "6a751171d1190aef01fa4f7fdbcd6cd831f1bac1",
+  "source_sha256": {
+    "frontend/e2e/flows/chat.spec.ts": "4f58b6053f5234a50e4a04d0d72068f70ff14b3ea2d36422581657c5a046fde4",
+    "frontend/playwright.config.ts": "231a5d7f9e65bbd5868f5343e3d70cff807a92e41ec8f4304481a0a3e12f12a3",
+    "frontend/src/App.tsx": "4e2fd2aaeb62122ad6f1157dac418835859afd1083e491a37edab8b0e0d75df1",
+    "frontend/src/api/client.ts": "7e973a75d6882baa4abee3747dcfcd27f72522949a7a53e6cf46ad70265f6ff4",
+    "frontend/src/components/Topbar.tsx": "55470e96b08a88158731eaa31d05bbe55122a34c575ea32aab7733e76ed781d0",
+    "frontend/src/features/chat/ChatA11y.test.tsx": "364beb05f36754b8aa35c9d23ad80a9c87a1a2e9819280d34edc4d034fabaf9c",
+    "frontend/src/features/chat/ChatComposer.tsx": "96b0dc40e774727837c440064b0d7cf810b6673c48fb40cac8fab98559c72cb7",
+    "frontend/src/features/chat/ChatThread.test.tsx": "873e622daa99b8a5a01cb812d6ed33fc9326b94745e1d45e4b9d90b9feddd5c6",
+    "frontend/src/features/chat/ChatThread.tsx": "1cc2fbcb5e06e1acdb4dd5c8915cca02f251b145f17ff96d7fd686ff14664e9f",
+    "frontend/src/features/chat/ConversationList.tsx": "e209da40910c610333b291ef7c91294c977a21cbefc15bf54b0ea8e93c6482fb",
+    "frontend/src/features/chat/Conversations.test.tsx": "a07eec04bb0a568c440bbae6cd7e8e11563c8fe2bb00e18c53634bdaa3e2c817",
+    "frontend/src/features/chat/MeetingCard.tsx": "41c90cb4e2f0eecbf021e3ab6d80ad1cf0cb0204ed0c951753e190bdca8354e4",
+    "frontend/src/features/chat/MessageBubble.tsx": "3c23bff837b29a03019bc1b48fb6def833eabb9c374020c05b3bc88af945b7c2",
+    "frontend/src/features/chat/MessagesNavItem.tsx": "a2305d428dcee0826601c1af0de87383a4e18ee3155c3710baf84cb8f9f3c87a",
+    "frontend/src/features/chat/NewConversationButton.tsx": "ebea1f65086fb5d08724840576793233ce5524639a4a50d0dcea6f66a4739f0f",
+    "frontend/src/features/chat/OpenGroupConversation.tsx": "fae5f441489ac352b292aaf412c7c8ed8d67f2a97686598fbc29f1df0e124f11",
+    "frontend/src/features/chat/PendingBubble.tsx": "3b6f0179aee5b9d2a2aaff79d6e3399aa9c26b9bc0f329278dbdf19ea7a34363",
+    "frontend/src/features/chat/SendMeetingButton.tsx": "104d87f43f4182b1501ad6cf0ae96737b59438b0fe346ab1d1b1f1b34359a558",
+    "frontend/src/features/chat/UnreadBadge.tsx": "21b4b9cf68bff60c05170ca6e9ad94be493e0181d83aec742d714d9537b433ac",
+    "frontend/src/features/chat/VisibilityAndRead.test.tsx": "e53dfae3943f9e94f56f3c17c95ef258eb985de3883a663f47ee6f545f1531ad",
+    "frontend/src/features/chat/messageWindow.ts": "7ad497dae30efcdff102489bd0ca526f7d9b4733db438af3854fbdcad51340eb",
+    "frontend/src/features/chat/refreshMeetingCards.ts": "67d38bd6d1c064d71035d1ea7885b26ab433ca826cb8ecca117de46dfae39196",
+    "frontend/src/features/chat/useChatAccessLoss.ts": "d8550d1d5b1e151f8f72d5ca4673a73aad600f1f9c64cfa122e1922a13638c81",
+    "frontend/src/features/chat/useChatOutbox.ts": "2d481281da43050401b43b25f492efbc5c4a690678f68f42d606466a947b35d0",
+    "frontend/src/features/chat/useConversationsQuery.ts": "38af4d65ed1f788edf8aba1082f2d64048736ac2fdefe2ea62c11a5d8e8c32fb",
+    "frontend/src/features/chat/useMessagesQuery.ts": "c1b548ba03111204b0b1302b7f7788550fd4ac412f59d0c74a10f60174651ca7",
+    "frontend/src/features/chat/useOlderMessages.ts": "44a7254e2518ff43d2d977cf383bc06ab8ec5955eb123d97486307d642b3a0c5",
+    "frontend/src/features/chat/usePageVisible.ts": "ede7993a95e06faad2460100cb630ec162733f62264e2d1a77600635925c674c",
+    "frontend/src/features/chat/useReadMarker.ts": "5fc9e18c06b88a36a311746f128d0bdc533da81199c59cc3545bd84657c256d1",
+    "frontend/src/features/sharing/ShareMeetingButton.tsx": "9675ed0b6fe32974d9ad28e0aa9cfe0abf8cc9499e411a2d53bfeeba0cca68cd",
+    "frontend/src/index.css": "cb54ad47e78fbcf947765e413a9583b35f8b124d2606deb883e97afabe7fbb85",
+    "frontend/src/mocks/chat.test.ts": "2db8539e8a3c5b252acb0ebc4c54fbf6e38b0012715dd649acc7bb349ef11b49",
+    "frontend/src/mocks/chat.ts": "f3091ab7b43d2196ba87c618cc65a968b621a1ac09a4c8e355128fb508ad6cb8",
+    "frontend/src/mocks/groups.ts": "a2347e5defbf095cbbc1fa937348e9abcd8e07716a5eb5a85ee0b00ded75a196",
+    "frontend/src/mocks/handlers.ts": "e1a89f39f90550f79476a7061213f47ca383e03a585f4ecdf6a37bc2a60c9793",
+    "frontend/src/pages/GroupDetailPage.tsx": "4d35639dd18efde87dbf7fa4db11c540022b11f1a026afcb6b02f9b493ae66e4",
+    "frontend/src/pages/MessagesPage.tsx": "5e297cff7db47795ebb917d6dd5a76d33d13c5cb752e46e60f878008b50395d5",
+    "frontend/src/pages/NewMeetingPage.test.tsx": "187c8ae47f1770a197e6d02757a2a6f1da1b9c8f5e04b55a449186812bdb99c9"
+  },
+  "gates": [
+    {
+      "check": "lint",
+      "command": [
+        "npm.cmd",
+        "run",
+        "lint"
+      ],
+      "exit_code": 0,
+      "seconds": 12.03
+    },
+    {
+      "check": "format",
+      "command": [
+        "npm.cmd",
+        "run",
+        "format:check"
+      ],
+      "exit_code": 0,
+      "seconds": 5.16
+    },
+    {
+      "check": "typecheck",
+      "command": [
+        "npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 24.01
+    },
+    {
+      "check": "coverage",
+      "command": [
+        "npm.cmd",
+        "run",
+        "test:coverage"
+      ],
+      "exit_code": 0,
+      "seconds": 141.08
+    },
+    {
+      "check": "build",
+      "command": [
+        "npm.cmd",
+        "run",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 10.95
+    },
+    {
+      "check": "api",
+      "command": [
+        "npm.cmd",
+        "run",
+        "gen:api"
+      ],
+      "exit_code": 0,
+      "seconds": 1.99
+    }
+  ],
+  "unit": {
+    "files_passed": 107,
+    "tests_passed": 577,
+    "failed": 0
+  },
+  "coverage": {
+    "lines": {
+      "total": 2406,
+      "covered": 2199,
+      "skipped": 0,
+      "pct": 91.39
+    },
+    "statements": {
+      "total": 2659,
+      "covered": 2365,
+      "skipped": 0,
+      "pct": 88.94
+    },
+    "functions": {
+      "total": 796,
+      "covered": 695,
+      "skipped": 0,
+      "pct": 87.31
+    },
+    "branches": {
+      "total": 2562,
+      "covered": 2187,
+      "skipped": 0,
+      "pct": 85.36
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "api_schema_drift": false,
+  "real_api_e2e": {
+    "command": "node node_modules/@playwright/test/cli.js test --config=<local Linux stack config> --repeat-each=5 --retries=0 --max-failures=1",
+    "stats": {
+      "startTime": "2026-12-24T04:12:41.726Z",
+      "duration": 257559.533,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "database": "PostgreSQL 16 in isolated Linux containers",
+    "pipeline": "fake; not speech model validation",
+    "scope": "two accounts; keyboard direct/group entry, messages, meeting card view and revoke;1440/375;axe",
+    "cleanup": {
+      "project": "sefe22qa20261224",
+      "ownership_verified": true,
+      "containers_and_volumes_removed": true,
+      "exit_code": 0
+    }
+  },
+  "visual": {
+    "folder": ".preview-stitch/anh-duyet/fe22-2026-12-24",
+    "captures": [
+      {
+        "name": "01-danh-sach",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "01-danh-sach",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "02-hoi-thoai-moi-loi",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "02-hoi-thoai-moi-loi",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "03-khung-chat",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "03-khung-chat",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "04-chon-cuoc-hop",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "04-chon-cuoc-hop",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "05-qua-gioi-han",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "05-qua-gioi-han",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "06-cho-gui-lai",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "06-cho-gui-lai",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "07-danh-sach-rong",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "07-danh-sach-rong",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "08-danh-sach-loi",
+        "width": 1440,
+        "overflow": false,
+        "axe": []
+      },
+      {
+        "name": "08-danh-sach-loi",
+        "width": 375,
+        "overflow": false,
+        "axe": []
+      }
+    ],
+    "page_errors": [],
+    "bottom_position_asserted_on_429": [
+      1440,
+      375
+    ]
+  },
+  "limits": [
+    "Local results are not GitHub CI and not a merge.",
+    "Chromium viewport emulation is not a physical phone or screen-reader test.",
+    "MSW uses synthetic single-account fixtures; cross-account permissions proved with real API.",
+    "Sequential FE E2E does not prove backend concurrency races addressed in issue #136 / PR #139.",
+    "No real speech model, WER/DER, production load, websocket or notifications tested."
+  ],
+  "design_review": {
+    "full_review": "fix: mobile 429 expanded composer clipped the latest failed message footer",
+    "scored_fix_verdict": "resolved; ship covers this fix only",
+    "documenter": "ordinary extension; pinned CSS/Topbar/Dialog reused; no system change; preexisting PRODUCT/DESIGN/sidecar absent"
+  }
+}

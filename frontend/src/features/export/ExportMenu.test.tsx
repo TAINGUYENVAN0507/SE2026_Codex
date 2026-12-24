@@ -55,7 +55,7 @@ describe('FE-15 export menu', () => {
   ])(
     'requests the selected format %s and AI variant',
     async (label, format) => {
-      const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+      const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
       let requested = ''
       server.use(
         http.get('*/api/v1/meetings/:id/export', ({ request }) => {
@@ -88,7 +88,7 @@ describe('FE-15 export menu', () => {
   )
 
   it('downloads the current default variant through the shared MSW handler', async () => {
-    const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+    const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
     render(<ExportMenu meetingId={fixture.id} ready />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Xuất biên bản' }))
@@ -107,7 +107,7 @@ describe('FE-15 export menu', () => {
   })
 
   it('downloads a PDF file through the shared MSW handler', async () => {
-    const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+    const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
     render(<ExportMenu meetingId={fixture.id} ready />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Xuất biên bản' }))
@@ -119,7 +119,7 @@ describe('FE-15 export menu', () => {
   })
 
   it('shows a toast for 409 and does not download', async () => {
-    const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+    const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
     server.use(
       http.get('*/api/v1/meetings/:id/export', () =>
         HttpResponse.json(
@@ -151,7 +151,7 @@ describe('FE-15 export menu', () => {
 it.each(['2', null])(
   'FE-15: export 503 (Retry-After=%s) explains busy and retries the same format',
   async (retryAfter) => {
-    const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+    const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
     const requests: string[] = []
     server.use(
       http.get('*/api/v1/meetings/:id/export', ({ request }) => {

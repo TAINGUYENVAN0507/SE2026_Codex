@@ -14,6 +14,7 @@
 ├── docs/                 ✓ tài liệu chung theo khu vực (docs/README.md)
 ├── contracts/            ✓ contract giữa các module (contracts.md)
 ├── frontend/             ✓ A
+├── mobile/               ✓ app Android và iOS bọc giao diện web (docs/mobile.md)
 ├── backend/              ✓ B (gồm app/scripts/: create_user.py, seed.py)
 ├── pipeline/             ✓ C
 ├── evaluation/           ✓ C
@@ -36,6 +37,7 @@ Owner chịu trách nhiệm về nội dung và quyết định cấu trúc bên
 | Thư mục | Owner | Ghi chú |
 |---|---|---|
 | `frontend/` | A | |
+| `mobile/` | C | A xem phần giao diện trên màn hình nhỏ |
 | `backend/` | B | Riêng `backend/app/services/export/` do A viết (FE-15), B review cách gọi |
 | `contracts/openapi.json`, `contracts/fixtures/api/`, `contracts/error_codes.md` | B | A là consumer |
 | `contracts/pipeline/`, `contracts/fixtures/pipeline/` | C | B là consumer |

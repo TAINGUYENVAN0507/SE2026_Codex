@@ -1,3 +1,4 @@
+import { chatHandlers, resetMockChat } from './chat'
 import { sharedMeetingHandlers } from './sharedMeeting'
 import sharedMeetings from '../../../contracts/fixtures/api/meeting_list_shared.json'
 import { groupHandlers, resetMockGroups } from './groups'
@@ -36,6 +37,7 @@ resetMockActionItems()
 
 export function resetMockMeetings() {
   resetMockGroups()
+  resetMockChat()
   createdMeetings.clear()
   meetingTitles.clear()
   deletedMeetings.clear()
@@ -52,6 +54,7 @@ function notFound(message: string) {
 }
 
 export const handlers = [
+  ...chatHandlers,
   ...groupHandlers,
   ...sharedMeetingHandlers,
   ...authHandlers,

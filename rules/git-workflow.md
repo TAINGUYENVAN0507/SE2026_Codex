@@ -37,7 +37,7 @@
 | Phần | Giá trị |
 |---|---|
 | `type` | `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `chore`, `eval` |
-| `scope` | `frontend`, `backend`, `worker`, `pipeline`, `eval`, `contracts`, `infra`, `ci`, `structure`, `rules` |
+| `scope` | `frontend`, `backend`, `worker`, `pipeline`, `eval`, `contracts`, `mobile`, `infra`, `ci`, `structure`, `rules` |
 | `TaskID` | `FE-xx`, `BE-xx`, `AI-xx`, `SH-xx`, `G0`. Nhiều task thì ghi `(AI-08, AI-11)`. |
 
 Ví dụ trong repo:

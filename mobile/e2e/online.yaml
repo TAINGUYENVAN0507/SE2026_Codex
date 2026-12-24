@@ -1,0 +1,80 @@
+# App thật với máy chủ thật (pipeline giả): kết nối, đăng nhập, ghi âm, tải lên, xuất file, đổi máy chủ.
+appId: vn.se2026t05.bienban
+name: online
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: Kết nối máy chủ
+    timeout: 90000
+- tapOn: Địa chỉ máy chủ
+- inputText: ${SERVER}
+# Chụp sau khi gõ: chữ có trong cây trợ năng trước khi trang vẽ xong, chụp sớm hơn ra màn trắng.
+- takeScreenshot: 01-ket-noi
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: Chào mừng trở lại
+    timeout: 60000
+- takeScreenshot: 02-dang-nhap
+- tapOn: Email
+- inputText: demo@meeting.local
+- tapOn: Mật khẩu
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: Cuộc họp mới
+    timeout: 60000
+- takeScreenshot: 03-danh-sach
+- tapOn: Cuộc họp mới
+- tapOn: Ghi âm.*
+- scrollUntilVisible:
+    element: Tôi xác nhận đã có sự đồng ý.*
+    centerElement: true
+- tapOn: Tôi xác nhận đã có sự đồng ý.*
+- scrollUntilVisible:
+    element: Bắt đầu ghi âm
+    direction: UP
+    centerElement: true
+- tapOn: Bắt đầu ghi âm
+- extendedWaitUntil:
+    visible: Đang ghi âm · tối đa 60 phút
+    timeout: 20000
+- takeScreenshot: 04-dang-ghi
+# Sang ứng dụng khác một lúc: micro vẫn phải chạy.
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 8000
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: 00:(0[6-9]|[1-5]\d)
+    timeout: 20000
+- takeScreenshot: 05-quay-lai-van-ghi
+- tapOn: Dừng ghi âm
+- extendedWaitUntil:
+    visible: Ban_ghi_\d+\.m4a
+    timeout: 30000
+- takeScreenshot: 06-da-ghi-xong
+- scrollUntilVisible:
+    element: Tạo biên bản
+    centerElement: true
+- tapOn: Tạo biên bản
+- extendedWaitUntil:
+    visible: .*Hoàn tất xử lý.*
+    timeout: 120000
+- takeScreenshot: 07-hoan-tat
+- tapOn: Xuất biên bản
+- tapOn: Văn bản \(\.txt\)
+# Bảng chia sẻ của hệ điều hành hiện tên file.
+- extendedWaitUntil:
+    visible: .*\.txt.*
+    timeout: 30000
+- takeScreenshot: 08-bang-chia-se
+# Mở lại app: nhớ máy chủ, vào thẳng giao diện web.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: Chào mừng trở lại|Cuộc họp mới
+    timeout: 60000

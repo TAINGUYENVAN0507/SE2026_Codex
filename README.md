@@ -40,7 +40,7 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
   - REST API trên nền FastAPI + PostgreSQL 16 (Alembic migrations, cookie session auth, optimistic locking với `version`).
   - Đầy đủ các luồng nghiệp vụ: upload file kiểm tra MIME/kích thước và SHA-256; ghi âm có consent; chỉnh sửa transcript, speaker, summary, action items; lịch sử chỉnh sửa (audit events).
   - Xuất dữ liệu đa định dạng (TXT, Markdown, JSON schema 1.1, PDF khổ A4) dựng từ database.
-  - Nhóm, chia sẻ và tin nhắn ([ADR 0006](docs/adr/0006-sharing-and-chat.md)): người nhận chỉ xem, không thấy bản AI gốc và lịch sử sửa; chủ thu hồi được bất cứ lúc nào. API tin nhắn đã có, giao diện chat đang làm (FE-22).
+  - Nhóm, chia sẻ và tin nhắn ([ADR 0006](docs/adr/0006-sharing-and-chat.md)): người nhận chỉ xem, không thấy bản AI gốc và lịch sử sửa; chủ thu hồi được bất cứ lúc nào. Tin nhắn giữa hai người và trong nhóm, gửi kèm cuộc họp (FE-22).
   - Dịch vụ xóa (BE-18) xóa cuộc họp hoặc cả tài khoản (`DELETE /auth/me`) khỏi DB, `idempotency_keys`, audio và artifact ([ADR 0002](docs/adr/0002-adapter-boundary-and-erasure.md)); Retention Reaper (BE-14) dọn dẹp file audio và dữ liệu vận hành quá hạn.
   - JSON structured logging kèm `job_id`, `stage`, `attempt` (BE-19); endpoint Prometheus `/metrics` theo dõi request, độ trễ và trạng thái hàng đợi job.
   - Tính năng tìm kiếm, lọc và phân trang có thứ tự ổn định (VT-017) với tie-breaker `Meeting.id`, đảm bảo tương thích ngược 100% với client cũ.
@@ -52,6 +52,22 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
   - Giao diện hoàn chỉnh: `/login`, `/register`, danh sách cuộc họp `/meetings` (tìm kiếm, lọc, phân trang, mục "Được chia sẻ với tôi"), nhóm `/groups`, upload file mới `/meetings/new`, màn hình chi tiết `/meetings/:meetingId` và trang mẫu `/meetings/sprint-42`.
   - Audio player đồng bộ timeline transcript; trình biên tập trực tiếp speaker, segment text, tóm tắt và action items; menu export TXT/MD/JSON/PDF theo bản chỉnh sửa hoặc bản gốc AI.
   - Hỗ trợ chạy với Backend thật (`VITE_API_MOCK=0`) hoặc chế độ Mock Service Worker (`VITE_API_MOCK=1`). Kiểm thử E2E trên stack thật với Playwright.
+
+- **App điện thoại (`mobile/`):**
+  - Một dự án Capacitor cho Android và iOS, dùng chung giao diện web; thêm ghi âm khi tắt màn hình, lưu và gửi biên bản qua bảng chia sẻ, chọn máy chủ.
+  - Cách cài, kết nối và demo: [`docs/mobile.md`](docs/mobile.md).
+
+### Bằng chứng Kiểm thử & Đánh giá (Evidence Checklist)
+
+Toàn bộ bản đồ bằng chứng nằm tại [`docs/evidence/README.md`](docs/evidence/README.md). Các hạng mục trọng tâm:
+
+| Hạng mục | Bằng chứng & Kết quả thật | Ghi chú / Giới hạn |
+|---|---|---|
+| **WER sample** | [`evaluation/spikes/dual_asr/README.md`](evaluation/spikes/dual_asr/README.md), [`evaluation/wer/results/2026-12-23_heldout-dual/report.md`](evaluation/wer/results/2026-12-23_heldout-dual/report.md) | Tập heldout FLEURS tiếng Việt (120 câu / 3.671 từ): Whisper `large-v3-turbo` **8,85 %**, Gipformer 1.5 int8 **6,54 %**, bản ghép **5,39 % WER** (CER 3,23 %, RTF 0,148). Chưa có bản thu họp thật nhiều người nói (SH-01). |
+| **Noisy-audio cases** | [`evaluation/noisy_audio/README.md`](evaluation/noisy_audio/README.md), [`pipeline/tests/edge/README.md`](pipeline/tests/edge/README.md) | 10 clip FLEURS (seed 2026) dưới ồn hồng/trắng (SNR 20→0 dB), ồn quạt, babble 4 giọng, vọng RT60, micro đặt xa (WER 0,195 vs clean 0,033), Opus 16 kbps; VAD chặn im lặng và ồn thuần (`NO_SPEECH_DETECTED`). Chưa có bản thu ồn ngoài đời thật (SH-01). |
+| **Edit audit** | [`docs/evidence/audit.md`](docs/evidence/audit.md) | Bảng `edit_events` append-only kèm trigger PostgreSQL chặn `DELETE` trực tiếp (`0004`, `0005`), API `GET /api/v1/meetings/{id}/edits` chỉ dành cho chủ sở hữu (`18 passed` ngày 2026-12-24). |
+| **Timeout / retry tests** | [`docs/evidence/reliability.md`](docs/evidence/reliability.md), [`pipeline/tests/unit/test_timeout_calibration.py`](pipeline/tests/unit/test_timeout_calibration.py) | Kiểm chứng worker crash + reaper thu hồi lease timeout, retry cạn kiệt chuyển `failed`, replay idempotent không trùng, timeout động theo RTF. |
+| **No secret recording** | [`docs/evidence/privacy.md`](docs/evidence/privacy.md), [`docs/privacy/data-policy.md`](docs/privacy/data-policy.md), [`evaluation/datasets/consent_form.md`](evaluation/datasets/consent_form.md) | Frontend chặn gọi `getUserMedia` khi chưa tích đồng ý (`PRIV-02`), tắt micro ngay khi dừng/hủy/rời trang (`PRIV-04`, `PRIV-05`, `PRIV-09`, `19 passed`); backend bắt buộc `consent_confirmed=true` (`422 CONSENT_REQUIRED`); `207 passed` ở `backend/tests/privacy/` và không gửi audio ra ngoài mặc định. |
 
 ---
 

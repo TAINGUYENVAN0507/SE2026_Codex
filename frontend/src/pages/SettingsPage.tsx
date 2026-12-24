@@ -1,5 +1,6 @@
 import { Topbar } from '../components/Topbar'
 import { useMe } from '../features/auth/useMe'
+import { AppSection } from '../features/native/AppSection'
 import { DeleteAccountSection } from '../features/auth/DeleteAccountSection'
 import { accountDeletionAvailable } from '../api/capabilities'
 
@@ -29,6 +30,7 @@ export function SettingsPage() {
             </div>
           </dl>
         </section>
+        <AppSection />
         {me.data && (
           <DeleteAccountSection
             email={me.data.user.email}

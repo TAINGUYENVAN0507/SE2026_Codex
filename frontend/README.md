@@ -366,3 +366,13 @@ npx playwright test e2e/flows/sharing.spec.ts --project=chromium --repeat-each=5
 ```
 
 Chi tiết triển khai, kết quả và giới hạn môi trường: [FE-21](../docs/frontend/FE-21.md). Ảnh local nằm trong `.preview-stitch/anh-duyet/fe21-2026-12-23/` ở thư mục gốc repo, được Git bỏ qua. FE-22 chưa triển khai trong đợt này.
+
+## Nhóm, chia sẻ và tin nhắn
+
+`/groups` và `/groups/:groupId` quản lý nhóm theo vai; cuộc họp của chủ có hộp thoại Chia sẻ. Người nhận mở cuộc họp ở chế độ chỉ xem. Chi tiết và E2E hai tài khoản: [FE-21](../docs/frontend/FE-21.md).
+
+`/messages` liệt kê hội thoại; `/messages/:conversationId` đọc/gửi tin và thẻ cuộc họp. Có nút Tin nhắn mới bằng email và mở chat từ Nhóm. Desktop đặt danh sách cạnh nội dung; mobile tách hai màn. Enter gửi, Shift+Enter xuống dòng; không gửi lúc IME đang ghép dấu. Giới hạn 2000 ký tự; gửi lỗi giữ nội dung, thử lại cùng mã tin; 429 có thời gian chờ.
+
+Gửi cuộc họp cấp quyền nghe/xem cho người nhận theo API, vì vậy picker có cảnh báo consent trước khi gửi. Thu hồi trong hộp thoại Chia sẻ làm thẻ cũ mất link và tiêu đề ở lần kiểm tra kế tiếp. Poll hội thoại 15 giây, tin 3 giây khi tab hiện; số chưa đọc chỉ giảm khi tin cuối thực sự đang thấy. [Thiết kế, acceptance và giới hạn FE-22](../docs/frontend/FE-22.md).
+
+Test chat thật nằm trong kịch bản `slow`. Đặt biến môi trường `FAKE_SCENARIO=slow`, rồi chạy `npx playwright test e2e/flows/chat.spec.ts --project=chromium --repeat-each=5 --retries=0` sau khi chuẩn bị stack E2E theo hướng dẫn hiện có. Không dùng cơ sở dữ liệu có dữ liệu thật. Bằng chứng FE-22 dùng API/PostgreSQL trong Linux containers riêng và pipeline fake; không chứng minh chất lượng AI.

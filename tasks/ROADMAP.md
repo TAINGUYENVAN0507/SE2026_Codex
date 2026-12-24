@@ -587,3 +587,15 @@ Tính năng mới: nhóm, chia sẻ cuộc họp và chat. Thiết kế: [`docs/
 | C (5 việc) | Hợp đồng API và ADR; quy tắc riêng tư; test mọi API theo vai | Test riêng tư cho chat; demo, review, merge |
 
 Mã việc mới: FE-21, FE-22, BE-20, BE-21, SH-06, PRIV-18, PRIV-19.
+
+### Đợt 26 (giao ngày 2026-12-24: `tasks/2026-12-24/`)
+
+Thầy yêu cầu có cả web và app, cả Android và iOS. Quyết định: [ADR 0007](../docs/adr/0007-phone-app.md), hướng dẫn: [`docs/mobile.md`](../docs/mobile.md).
+
+| Member | Việc |
+|---|---|
+| A | Thử APK trên điện thoại Android thật; sửa giao diện màn nhỏ; test trình duyệt ở cỡ điện thoại |
+| B | Thử nối điện thoại vào máy chủ qua các loại mạng; giữ đăng nhập khi app bị tắt; đọc lại phần bảo mật của app |
+| C | App Android và iOS, CI trên máy ảo; cài lên iPhone thật; đưa app vào kịch bản demo |
+
+Mã việc mới: FE-23.
