@@ -61,7 +61,7 @@ scripts/demo_local.sh start --lan
 Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:5173`. Điện thoại và máy này phải cùng Wi-Fi.
 
 - Wi-Fi của trường thường chặn các máy gọi nhau. Khi đó bật điểm phát sóng trên điện thoại, cho máy chạy demo vào mạng đó, rồi chạy lại lệnh trên để lấy địa chỉ mới.
-- Tường lửa của máy chạy demo phải mở cổng 5173.
+- Tường lửa của máy chạy demo phải mở cổng 5173. Trên Ubuntu có bật ufw: `sudo ufw allow 5173/tcp`, demo xong thì `sudo ufw delete allow 5173/tcp`.
 - iPhone hỏi quyền tìm thiết bị trong mạng cục bộ: chọn Cho phép, rồi bấm Kết nối lần nữa.
 - Máy chủ ngoài mạng nội bộ phải dùng `https`; app từ chối `http` ra Internet. Bản Docker Compose chạy chế độ production, cookie đăng nhập chỉ đi qua `https`, nên cũng cần `https`.
 
