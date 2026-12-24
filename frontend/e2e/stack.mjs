@@ -149,7 +149,8 @@ try {
       'node_modules/vite/bin/vite.js',
       'preview',
       '--host',
-      '127.0.0.1',
+      // App điện thoại trong máy ảo iOS mở trang qua IP của máy (mobile/e2e/run.sh).
+      process.env.E2E_WEB_HOST || '127.0.0.1',
       '--port',
       '14173',
       '--strictPort',

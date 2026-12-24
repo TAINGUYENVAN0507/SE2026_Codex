@@ -1,0 +1,214 @@
+name: mobile
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['mobile/**', 'frontend/**', '.github/workflows/mobile.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'frontend/**', '.github/workflows/mobile.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+  # Chỉ dùng cho tài khoản demo trong database CI tạm thời.
+  SEED_DEMO_PASSWORD: ci-e2e-demo-only-password
+  FAKE_SCENARIO: slow
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Install and test the connect page
+        run: npm ci && npm test
+      - name: Generate native config
+        run: npx cap sync android
+      - name: Unit test and build APK
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk bien-ban.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bien-ban-android
+          path: mobile/bien-ban.apk
+          if-no-files-found: error
+
+  android-e2e:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgrespassword
+          POSTGRES_DB: meeting_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meeting_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      E2E_DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@127.0.0.1:5432/meeting_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: bien-ban-android
+      - name: Install server dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          npm ci --prefix frontend
+          uv sync --locked --project backend
+      - name: Install Maestro
+        run: bash mobile/e2e/install-maestro.sh
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run the app in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: adb install -r bien-ban.apk && bash mobile/e2e/run.sh http://10.0.2.2:14173
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-e2e
+          path: mobile/e2e/out/
+          retention-days: 7
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate native config
+        run: npx cap sync ios
+      - name: Test the server address rule
+        run: |
+          swiftc -parse-as-library -o "$RUNNER_TEMP/address-test" ios/App/App/ServerAddress.swift e2e/server-address-test.swift
+          "$RUNNER_TEMP/address-test" server-address-cases.tsv
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build -quiet
+          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app bien-ban-simulator.zip
+      # Chưa ký: người dùng ký bằng Apple ID của mình lúc cài (docs/mobile.md). Bản TestFlight: mobile-testflight.yml.
+      - name: Build an unsigned IPA for iPhone
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build -quiet
+          mkdir -p build/ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../../bien-ban-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bien-ban-ios
+          path: mobile/bien-ban-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bien-ban-ios-simulator
+          path: mobile/bien-ban-simulator.zip
+          if-no-files-found: error
+
+  ios-e2e:
+    needs: ios
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      E2E_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/meeting_e2e
+      E2E_WEB_HOST: 0.0.0.0
+      # Máy ảo iOS trên runner khởi động driver chậm hơn mặc định của Maestro.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: bien-ban-ios-simulator
+      - name: Install server dependencies
+        run: |
+          brew install --quiet postgresql@16 ffmpeg
+          "$(brew --prefix postgresql@16)/bin/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+          "$(brew --prefix postgresql@16)/bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
+          "$(brew --prefix postgresql@16)/bin/createdb" -h 127.0.0.1 -U postgres meeting_e2e
+          npm ci --prefix frontend
+          uv sync --locked --project backend
+      - name: Install Maestro
+        run: bash mobile/e2e/install-maestro.sh
+      - name: Run the app in a simulator
+        run: |
+          ditto -x -k bien-ban-simulator.zip app
+          device=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" app/App.app
+          # Đi qua IP trong mạng của máy, như iPhone thật, để thử cả luật ATS cho http nội bộ.
+          bash mobile/e2e/run.sh "http://$(ipconfig getifaddr en0):14173"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-e2e
+          path: mobile/e2e/out/
+          retention-days: 7
