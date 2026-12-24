@@ -25,6 +25,12 @@ git checkout vantuong && git fetch origin && git merge origin/main
 ## 2. [ ] Sửa giao diện màn nhỏ tìm thấy ở việc 1 (FE-23)
 
 - **Việc:** trên máy rộng 360 đến 430 px, ưu tiên: chữ dưới 12 px, nút thấp hơn 44 px, thanh đầu trang tràn, khung chat bị bàn phím che, bảng công việc tràn ngang.
+- **Đã thấy sẵn** trên ảnh máy ảo Android của PR #142 (rộng 411 px), sửa luôn không cần chờ việc 1:
+  1. Trang chi tiết: chữ "Cuộc họp" ở nút quay lại chạm sát nút "Chia sẻ".
+  2. Thanh đầu trang: menu và nút đăng xuất chiếm hai dòng, ba mục menu dính nhau.
+  3. Mở app lần đầu, chưa từng đăng nhập, vẫn thấy "Phiên đăng nhập đã hết hạn". Chỉ báo câu này khi trước đó đã đăng nhập (`features/auth/useEndSession.ts`). Các test trong `SessionExpiry.test.tsx` phải giữ xanh; thêm test cho lần mở đầu tiên. Lỗi này có cả trên web.
+  4. Ghi âm xong, cuộc họp có tên mặc định "Ban ghi 1798100212260". Đổi thành dạng "Bản ghi 24-12-2026 15.16" ở `useRecorder.ts` và `useNativeRecorder.ts`; tên file không chứa dấu `:` hay `/`.
+  5. Ghi âm xong vẫn hiện "Xác nhận sự đồng ý rồi bấm bắt đầu.", trong khi nút đã là "Ghi lại".
 - **File:** `frontend/src/index.css` và component liên quan. Không đổi bố cục trên máy tính.
 - **Xong khi:** mỗi chỗ sửa có ảnh trước và sau ở 390 px; `npm run lint && npm run format:check && npm run typecheck && npm test && npm run build` xanh.
 - **Message:** mỗi màn hình một commit, ví dụ `fix(frontend): keep the chat box above the keyboard on phones (FE-23)`
