@@ -1,3 +1,4 @@
+import { NewConversationButton } from '../features/chat/NewConversationButton'
 import { useParams } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
 import { useConversationsQuery } from '../features/chat/useConversationsQuery'
@@ -13,6 +14,7 @@ export function MessagesPage() {
         <aside className="chat-directory" aria-label="Hội thoại">
           <div className="chat-directory-heading">
             <h1>Tin nhắn</h1>
+            <NewConversationButton />
           </div>
           {query.isPending ? (
             <p className="chat-state" role="status">

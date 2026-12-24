@@ -3583,3 +3583,19 @@ body:not(:has(.demo-strip)) .chat-app {
     padding: 20px 18px;
   }
 }
+
+.chat-new-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.chat-new-form .field-label {
+  display: block;
+  margin: 18px 0 8px;
+}
+.group-chat-entry {
+  margin-bottom: 24px;
+}

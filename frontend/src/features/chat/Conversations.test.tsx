@@ -61,3 +61,40 @@ it('FE-22: a failed list localizes the message and can be retried', async () => 
   await userEvent.setup().click(screen.getByRole('button', { name: 'Thử lại' }))
   await screen.findByRole('heading', { name: 'Chưa có hội thoại' })
 })
+
+it('FE-22: an unknown email stays in the form and closing restores focus', async () => {
+  mount()
+  const u = userEvent.setup()
+  await u.click(screen.getByRole('button', { name: 'Tin nhắn mới' }))
+  const input = screen.getByRole('textbox', { name: 'Email người nhận' })
+  await u.type(input, 'missing@example.com')
+  await u.click(screen.getByRole('button', { name: 'Mở hội thoại' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Không tìm thấy người dùng',
+  )
+  expect(input).toHaveValue('missing@example.com')
+  await u.click(screen.getByRole('button', { name: 'Hủy' }))
+  expect(screen.getByRole('button', { name: 'Tin nhắn mới' })).toHaveFocus()
+})
+it('FE-22: an existing conversation opens on a 200 response', async () => {
+  mount()
+  const u = userEvent.setup()
+  await u.click(screen.getByRole('button', { name: 'Tin nhắn mới' }))
+  await u.type(
+    screen.getByRole('textbox', { name: 'Email người nhận' }),
+    'lan@example.com',
+  )
+  await u.click(screen.getByRole('button', { name: 'Mở hội thoại' }))
+  await screen.findByRole('heading', { name: 'Chị Lan' })
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+})
+it('FE-22: a group member can open its conversation from the group page', async () => {
+  const view = renderFeature('/groups/6a1f0b20-52c3-4a7d-8b1e-2f3a4b5c6d01')
+  clients.push(view.client)
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('button', { name: 'Mở hội thoại nhóm' }))
+  expect(
+    await screen.findByRole('heading', { name: 'Nhóm sản phẩm' }),
+  ).toBeInTheDocument()
+})
