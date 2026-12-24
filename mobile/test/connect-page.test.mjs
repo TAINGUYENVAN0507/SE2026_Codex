@@ -5,7 +5,7 @@ import { test } from 'node:test'
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
 const page = read('www/index.html')
 // Khi máy chủ không mở được, Android chỉ phục vụ đúng một file index.html, nên mã nằm trong trang.
-const script = page.match(/<script>([\s\S]*?)<\/script>/)[1]
+const script = page.split('<script>')[1].split('</script>')[0]
 
 /** Chạy mã của trang với DOM và app giả, trả về các phần tử và lời gọi đã nhận. */
 async function open({ info = { server_url: null }, request, setServer } = {}) {
