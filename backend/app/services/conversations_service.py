@@ -480,22 +480,29 @@ def list_conversation_messages(
 
     conv = _require_conversation(db, conversation_id, current_user_id)
 
+    if after is not None and after > conv.last_seq:
+        return MessageListOut(items=[])
+
     stmt = (
         select(Message, User)
         .join(User, User.id == Message.sender_id)
         .where(Message.conversation_id == conv.id)
     )
     if after is not None:
+        effective_after = min(after, conv.last_seq)
         rows = list(
             db.execute(
-                stmt.where(Message.seq > after).order_by(Message.seq.asc()).limit(limit)
+                stmt.where(Message.seq > effective_after).order_by(Message.seq.asc()).limit(limit)
             ).all()
         )
     elif before is not None:
+        effective_before = min(before, conv.last_seq + 1)
         rows = list(
             reversed(
                 db.execute(
-                    stmt.where(Message.seq < before).order_by(Message.seq.desc()).limit(limit)
+                    stmt.where(Message.seq < effective_before)
+                    .order_by(Message.seq.desc())
+                    .limit(limit)
                 ).all()
             )
         )
@@ -641,13 +648,14 @@ def mark_conversation_read(
     current_user_id: str,
     seq: int,
 ) -> None:
-    """Đánh dấu đã đọc tới mốc seq (chỉ tăng, không lùi)."""
+    """Đánh dấu đã đọc tới mốc seq (chỉ tăng, không lùi và không vượt quá last_seq)."""
     conv = _require_conversation(db, conversation_id, current_user_id)
-    _upsert_read_seq_in_tx(db, conv.id, current_user_id, seq)
+    clamped_seq = min(seq, conv.last_seq)
+    _upsert_read_seq_in_tx(db, conv.id, current_user_id, clamped_seq)
     db.commit()
     logger.info(
         "Đã cập nhật mốc đọc: conversation_id=%s user_id=%s seq=%s",
         conv.id,
         current_user_id,
-        seq,
+        clamped_seq,
     )

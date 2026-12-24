@@ -19,6 +19,8 @@ from app.services.erasure.service import erase_user
 from app.services.storage import get_storage
 from tests.integration.test_conversations_postgres import _create_user, _make_client
 
+pytestmark = pytest.mark.pg_concurrent
+
 API = "/api/v1"
 
 
@@ -126,3 +128,18 @@ def test_receiver_erased_while_sending_a_card(world: World, monkeypatch) -> None
 
     sent, erased = _race(world, monkeypatch, world.direct, erase)
     assert (sent, erased) == (201, "erased")
+
+
+def test_read_marker_never_passes_the_last_message(world: World) -> None:
+    path = f"/conversations/{world.in_group}"
+    for seq in (10**6, 2**31):
+        assert world.call(world.lan, "PUT", f"{path}/read", {"seq": seq}).status_code == 204
+    assert world.send(world.in_group, body="Tin mới") == 201
+    items = world.call(world.lan, "GET", "/conversations").json()["items"]
+    assert [item["unread_count"] for item in items] == [1]
+
+
+def test_huge_cursor_is_not_a_server_error(world: World) -> None:
+    path = f"/conversations/{world.in_group}/messages"
+    for name in ("after", "before"):
+        assert world.call(world.lan, "GET", f"{path}?{name}={2**70}").status_code == 200
