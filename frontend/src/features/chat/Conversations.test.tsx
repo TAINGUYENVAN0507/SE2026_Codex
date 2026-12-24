@@ -2,7 +2,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { handlers, resetMockMeetings } from '../../mocks/handlers'
 import { renderFeature } from '../../test/renderFeature'
 const server = setupServer(...handlers)
@@ -22,6 +22,7 @@ afterEach(async () => {
   }
   server.resetHandlers()
   resetMockMeetings()
+  vi.restoreAllMocks()
 })
 it('FE-22: lists conversations using a meeting preview rather than its title', async () => {
   mount()
@@ -98,4 +99,24 @@ it('FE-22: a group member can open its conversation from the group page', async 
   expect(
     await screen.findByRole('heading', { name: 'Nhóm sản phẩm' }),
   ).toBeInTheDocument()
+})
+
+it('FE-22: starting a direct chat from Share retains the selected meeting', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  const view = renderFeature('/meetings/8f6c2a1e-b2c3-4d4e-8f9a-0b1c2d3e4f5a')
+  clients.push(view.client)
+  const u = userEvent.setup()
+  await u.click(await screen.findByRole('button', { name: 'Chia sẻ' }))
+  await u.click(screen.getByRole('link', { name: 'Gửi vào tin nhắn' }))
+  await u.click(await screen.findByRole('button', { name: 'Tin nhắn mới' }))
+  await u.type(
+    screen.getByRole('textbox', { name: 'Email người nhận' }),
+    'lan@example.com',
+  )
+  await u.click(screen.getByRole('button', { name: 'Mở hội thoại' }))
+  await screen.findByRole('alertdialog', { name: 'Gửi cuộc họp' })
+  const selected = await screen.findByRole('radio', {
+    name: /Họp sprint planning tuần 42/,
+  })
+  expect(selected).toBeChecked()
 })

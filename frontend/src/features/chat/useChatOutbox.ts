@@ -13,7 +13,11 @@ export interface PendingChatMessage {
   status: 'sending' | 'failed'
   error: string
 }
-export function useChatOutbox(id: string) {
+export function useChatOutbox(
+  id: string,
+  enabled = true,
+  canUse: () => boolean = () => true,
+) {
   const client = useQueryClient(),
     active = useRef(new Map<string, AbortController>()),
     alive = useRef(true)
@@ -22,13 +26,17 @@ export function useChatOutbox(id: string) {
     [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const requests = active.current
-    alive.current = true
+    alive.current = enabled
+    if (!enabled) {
+      for (const controller of requests.values()) controller.abort()
+      requests.clear()
+    }
     return () => {
       alive.current = false
       for (const controller of requests.values()) controller.abort()
       requests.clear()
     }
-  }, [])
+  }, [enabled])
   useEffect(() => {
     if (!until) return
     const timer = window.setInterval(() => {
@@ -39,7 +47,8 @@ export function useChatOutbox(id: string) {
     return () => window.clearInterval(timer)
   }, [until])
   async function dispatch(item: PendingChatMessage) {
-    if (active.current.size || Date.now() < until) return false
+    if (!enabled || !canUse() || active.current.size || Date.now() < until)
+      return false
     const controller = new AbortController(),
       key = item.payload.client_message_id
     active.current.set(key, controller)
@@ -57,7 +66,7 @@ export function useChatOutbox(id: string) {
         item.payload,
         controller.signal,
       )
-      if (!alive.current) return false
+      if (!alive.current || !canUse()) return false
       client.setQueryData<MessageWindow>(['chat-messages', id], (previous) => ({
         items: mergeMessages(previous?.items || [], [message]),
         hasOlder: previous?.hasOlder || false,
@@ -66,9 +75,15 @@ export function useChatOutbox(id: string) {
         previous.filter((p) => p.payload.client_message_id !== key),
       )
       void client.invalidateQueries({ queryKey: ['conversations'] })
+      if (item.payload.meeting_id) {
+        void client.invalidateQueries({
+          queryKey: ['shares', item.payload.meeting_id],
+        })
+        void client.invalidateQueries({ queryKey: ['meetings'] })
+      }
       return true
     } catch (cause) {
-      if (!alive.current || controller.signal.aborted) return false
+      if (!alive.current || !canUse() || controller.signal.aborted) return false
       if (cause instanceof ApiError && cause.code === 'RATE_LIMITED') {
         // Fallback 60 giây là cửa sổ rate limit khởi tạo trong hợp đồng FE-22.
         const time = Date.now()
@@ -90,7 +105,8 @@ export function useChatOutbox(id: string) {
     }
   }
   async function send(content: Omit<ChatMessageCreate, 'client_message_id'>) {
-    if (active.current.size || Date.now() < until) return false
+    if (!enabled || !canUse() || active.current.size || Date.now() < until)
+      return false
     const failed = items.find(
       (p) =>
         p.status === 'failed' &&

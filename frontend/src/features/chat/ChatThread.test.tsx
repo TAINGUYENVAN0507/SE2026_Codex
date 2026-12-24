@@ -308,7 +308,9 @@ it('FE-22: sending a meeting warns about audio access and sends only its ID', as
       )
     }),
   )
-  mount()
+  const view = mount()
+  view.client.setQueryDefaults(['shares'], { gcTime: Infinity })
+  view.client.setQueryData(['shares', ownerMeeting.id], { items: [] })
   const u = userEvent.setup(),
     button = await screen.findByRole('button', { name: 'Đính kèm cuộc họp' })
   await waitFor(() => expect(button).toBeEnabled())
@@ -330,4 +332,60 @@ it('FE-22: sending a meeting warns about audio access and sends only its ID', as
     client_message_id: expect.any(String),
   })
   expect(bodies[0]).not.toHaveProperty('body')
+  expect(
+    view.client.getQueryState(['shares', ownerMeeting.id])?.isInvalidated,
+  ).toBe(true)
+})
+
+it('FE-22: a pending send cannot restore private message cache after access is lost', async () => {
+  let release!: (value: Response) => void
+  const response = new Promise<Response>((resolve) => {
+    release = resolve
+  })
+  server.use(http.post('*/api/v1/conversations/:id/messages', () => response))
+  const view = mount()
+  const u = userEvent.setup(),
+    input = await screen.findByRole('textbox', { name: 'Nội dung tin nhắn' })
+  await waitFor(() => expect(input).toBeEnabled())
+  await u.type(input, 'Tin đang gửi tổng hợp')
+  await u.click(screen.getByRole('button', { name: 'Gửi tin' }))
+  await screen.findByText('Đang gửi', { exact: true })
+  server.use(
+    http.get('*/api/v1/conversations/:id/messages', () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: 'CONVERSATION_NOT_FOUND',
+            message: 'PRIVATE_CHAT_CANARY',
+          },
+        },
+        { status: 404 },
+      ),
+    ),
+  )
+  await act(async () => {
+    await view.client.refetchQueries({ queryKey: ['chat-messages', id] })
+  })
+  await screen.findByRole('heading', { name: 'Không tìm thấy hội thoại' })
+  await act(async () => {
+    release(
+      HttpResponse.json(
+        {
+          id: 'late',
+          seq: 6,
+          kind: 'text',
+          sender: { id: 'me', display_name: 'Tôi' },
+          body: 'Tin đang gửi tổng hợp',
+          meeting: null,
+          created_at: '2026-12-24T03:00:00Z',
+        },
+        { status: 201 },
+      ),
+    )
+    await Promise.resolve()
+  })
+  await waitFor(() =>
+    expect(view.client.getQueryData(['chat-messages', id])).toBeUndefined(),
+  )
+  expect(screen.queryByText('Tin đang gửi tổng hợp')).not.toBeInTheDocument()
 })

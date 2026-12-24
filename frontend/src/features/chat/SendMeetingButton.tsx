@@ -50,7 +50,7 @@ export function SendMeetingButton({
     chosen = available.find((m) => m.id === selected)
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (!chosen || busy || retrySeconds) return
+    if (!chosen || busy || retrySeconds || disabled) return
     setError('')
     if (await send(chosen.id)) {
       setOpen(false)
@@ -194,7 +194,7 @@ export function SendMeetingButton({
               </button>
               <button
                 className="button primary"
-                disabled={!chosen || busy || retrySeconds > 0}
+                disabled={!chosen || busy || retrySeconds > 0 || disabled}
               >
                 {busy ? 'Đang gửi…' : 'Gửi cuộc họp'}
               </button>

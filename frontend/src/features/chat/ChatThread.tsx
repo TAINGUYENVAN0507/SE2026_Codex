@@ -22,12 +22,12 @@ export function ChatThread({
   conversation?: ConversationData
   presetMeetingId?: string
 }) {
-  const outbox = useChatOutbox(id),
-    older = useOlderMessages(id)
+  const { lost, canUse } = useChatAccessLoss(id)
+  const outbox = useChatOutbox(id, !lost, canUse),
+    older = useOlderMessages(id, !lost, canUse)
   const [draft, setDraft] = useState('')
   useUnsavedDraft(Boolean(draft.trim()) || outbox.items.length > 0)
-  const lost = useChatAccessLoss(id),
-    query = useMessagesQuery(id, !lost, outbox.busy || older.busy),
+  const query = useMessagesQuery(id, !lost, outbox.busy || older.busy),
     me = useMe()
   const anchor = useRef<{ height: number; top: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null),

@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { createConversation } from '../../api/client'
 import { Dialog } from '../../components/Dialog'
 import { groupError } from '../groups/feedback'
 export function NewConversationButton() {
+  const location = useLocation(),
+    state = location.state as { meetingId?: unknown } | null
   const navigate = useNavigate(),
     client = useQueryClient(),
     trigger = useRef<HTMLButtonElement>(null)
@@ -22,7 +24,12 @@ export function NewConversationButton() {
       await client.invalidateQueries({ queryKey: ['conversations'] })
       setOpen(false)
       setEmail('')
-      navigate('/messages/' + c.id)
+      navigate('/messages/' + c.id, {
+        state:
+          typeof state?.meetingId === 'string'
+            ? { meetingId: state.meetingId }
+            : undefined,
+      })
     } catch (cause) {
       setError(groupError(cause))
     } finally {

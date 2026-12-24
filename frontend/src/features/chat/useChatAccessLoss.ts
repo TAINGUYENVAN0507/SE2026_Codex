@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/errors'
 export function useChatAccessLoss(id: string) {
@@ -28,5 +28,6 @@ export function useChatAccessLoss(id: string) {
       }),
     [client, id],
   )
-  return lost
+  const canUse = useCallback(() => !handled.current, [])
+  return { lost, canUse }
 }
