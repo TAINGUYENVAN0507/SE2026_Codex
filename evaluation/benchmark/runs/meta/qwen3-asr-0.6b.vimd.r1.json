@@ -1,0 +1,44 @@
+{
+  "started_at": "2026-12-24T04:20:18Z",
+  "git": {
+    "sha": "05ad0b6aed7847ceec8470cef4d6208a82832fd6",
+    "dirty": false
+  },
+  "system": {
+    "id": "qwen3-asr-0.6b",
+    "name": "Qwen3-ASR-0.6B",
+    "engine": "llama",
+    "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+    "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+    "files": [
+      "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+    ],
+    "device": "cuda",
+    "params": "938M",
+    "licence": "Apache-2.0",
+    "open_licence": true,
+    "word_timestamps": false,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF"
+  },
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti, 4096 MiB, 580.178.04",
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 0.21,
+    "io_some_avg60": 42.85,
+    "memory_some_avg60": 14.81,
+    "loadavg": [
+      10.56,
+      15.24,
+      13.72
+    ]
+  }
+}

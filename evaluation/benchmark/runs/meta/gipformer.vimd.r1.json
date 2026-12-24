@@ -1,0 +1,46 @@
+{
+  "started_at": "2026-12-24T03:44:51Z",
+  "git": {
+    "sha": "35a78ecdff432d34a649bde0b046df1fa84ddb9a",
+    "dirty": false
+  },
+  "system": {
+    "id": "gipformer",
+    "name": "Gipformer 1.5",
+    "engine": "transducer",
+    "repo": "g-group-ai-lab/gipformer1.5-68M-rnnt",
+    "revision": "c9afce3d7b1920daf60b32685e7aa3dca2c6fe52",
+    "files": [
+      "encoder.int8.onnx",
+      "decoder.int8.onnx",
+      "joiner.int8.onnx",
+      "tokens.txt"
+    ],
+    "device": "cpu",
+    "params": "68M",
+    "licence": "CC BY-NC 4.0",
+    "open_licence": false,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/g-group-ai-lab/gipformer1.5-68M-rnnt"
+  },
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti, 4096 MiB, 580.178.04",
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 0.57,
+    "io_some_avg60": 20.76,
+    "memory_some_avg60": 1.04,
+    "loadavg": [
+      3.27,
+      6.71,
+      6.22
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "started_at": "2026-12-24T06:34:22Z",
+  "git": {
+    "sha": "05ad0b6aed7847ceec8470cef4d6208a82832fd6",
+    "dirty": false
+  },
+  "system": {
+    "id": "phowhisper-large",
+    "name": "PhoWhisper-large",
+    "engine": "whisper_chunks",
+    "repo": "mad1999/pho-whisper-large-ct2",
+    "revision": "917791a9698940000bf0a54878f92ece5bd290a2",
+    "device": "cuda",
+    "params": "1550M",
+    "licence": "BSD-3-Clause",
+    "open_licence": true,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/mad1999/pho-whisper-large-ct2"
+  },
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti, 4096 MiB, 580.178.04",
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 0.08,
+    "io_some_avg60": 12.44,
+    "memory_some_avg60": 0.31,
+    "loadavg": [
+      3.2,
+      2.85,
+      2.51
+    ]
+  }
+}
