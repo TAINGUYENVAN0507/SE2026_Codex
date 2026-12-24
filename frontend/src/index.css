@@ -3803,3 +3803,19 @@ body:not(:has(.demo-strip)) .chat-app {
     gap: 12px;
   }
 }
+
+.chat-load-older {
+  display: block;
+  margin: 0 auto 22px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-history-error {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--accent-text);
+}

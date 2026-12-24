@@ -152,3 +152,83 @@ it('FE-22: rate limit retains draft and retry is locked for Retry-After', async 
   expect(screen.getByText(/Chờ 1 giây/)).toBeInTheDocument()
   await waitFor(() => expect(retry).toBeEnabled(), { timeout: 2500 })
 })
+
+it('FE-22: loading before the first sequence preserves the visible scroll anchor', async () => {
+  const message = (seq: number) => ({
+    id: 'message-' + seq,
+    seq,
+    kind: 'text',
+    sender: { id: 'other', display_name: 'Người thử' },
+    body: 'Tin ' + seq,
+    meeting: null,
+    created_at: '2026-12-24T03:00:00Z',
+  })
+  const cursors: string[] = []
+  server.use(
+    http.get('*/api/v1/conversations/:id/messages', ({ request }) => {
+      const url = new URL(request.url),
+        before = url.searchParams.get('before')
+      if (before) cursors.push(before)
+      return HttpResponse.json({
+        items: Array.from({ length: 50 }, (_, i) =>
+          message((before ? 51 : 101) + i),
+        ),
+      })
+    }),
+  )
+  mount()
+  await screen.findByText('Tin 101')
+  const log = screen.getByRole('log')
+  Object.defineProperty(log, 'scrollHeight', {
+    configurable: true,
+    get: () => within(log).queryAllByRole('listitem').length * 80,
+  })
+  Object.defineProperty(log, 'clientHeight', { configurable: true, value: 300 })
+  log.scrollTop = 80
+  fireEvent.scroll(log)
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Tải tin cũ' }))
+  await screen.findByText('Tin 51')
+  expect(cursors).toEqual(['101'])
+  expect(log.scrollTop).toBe(4080)
+  expect(within(log).getAllByRole('listitem')).toHaveLength(100)
+})
+it('FE-22: new messages while reading older ones do not jump the scroll position', async () => {
+  const view = mount()
+  await screen.findByText(/Em gửi anh biên bản/)
+  const log = screen.getByRole('log')
+  Object.defineProperty(log, 'scrollHeight', {
+    configurable: true,
+    value: 1500,
+  })
+  Object.defineProperty(log, 'clientHeight', { configurable: true, value: 300 })
+  log.scrollTop = 100
+  fireEvent.scroll(log)
+  await act(async () => {
+    view.client.setQueryData(
+      ['chat-messages', id],
+      (current: { items: unknown[]; hasOlder: boolean }) => ({
+        ...current,
+        items: [
+          ...current.items,
+          {
+            id: 'new-message',
+            seq: 6,
+            kind: 'text',
+            sender: { id: 'other', display_name: 'Người thử' },
+            body: 'Tin đến sau',
+            meeting: null,
+            created_at: '2026-12-24T03:00:00Z',
+          },
+        ],
+      }),
+    )
+  })
+  await screen.findByText('Tin đến sau')
+  expect(log.scrollTop).toBe(100)
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Có tin mới' }))
+  expect(log.scrollTop).toBe(1500)
+})

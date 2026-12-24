@@ -1,3 +1,4 @@
+import { useOlderMessages } from './useOlderMessages'
 import { ChatComposer } from './ChatComposer'
 import { useChatOutbox } from './useChatOutbox'
 import { PendingBubble } from './PendingBubble'
@@ -17,12 +18,14 @@ export function ChatThread({
   id: string
   conversation?: ConversationData
 }) {
-  const outbox = useChatOutbox(id)
+  const outbox = useChatOutbox(id),
+    older = useOlderMessages(id)
   const [draft, setDraft] = useState('')
   useUnsavedDraft(Boolean(draft.trim()) || outbox.items.length > 0)
   const lost = useChatAccessLoss(id),
-    query = useMessagesQuery(id, !lost, outbox.busy),
+    query = useMessagesQuery(id, !lost, outbox.busy || older.busy),
     me = useMe()
+  const anchor = useRef<{ height: number; top: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null),
     following = useRef(true)
   const [atBottom, setAtBottom] = useState(true),
@@ -31,8 +34,30 @@ export function ChatThread({
     last = items?.at(-1)?.seq || 0
   useLayoutEffect(() => {
     const element = scroller.current
-    if (element && following.current) element.scrollTop = element.scrollHeight
+    if (!element) return
+    if (anchor.current) {
+      element.scrollTop =
+        anchor.current.top + element.scrollHeight - anchor.current.height
+      anchor.current = null
+    } else if (following.current) element.scrollTop = element.scrollHeight
   }, [items, outbox.items])
+  function loadOlder() {
+    let prepared = false
+    void older
+      .load(() => {
+        const element = scroller.current
+        if (element) {
+          prepared = true
+          anchor.current = {
+            height: element.scrollHeight,
+            top: element.scrollTop,
+          }
+        }
+      })
+      .then((ok) => {
+        if (ok === false && prepared) anchor.current = null
+      })
+  }
   if (lost)
     return (
       <section className="chat-empty" aria-label="Khung hội thoại">
@@ -83,8 +108,24 @@ export function ChatThread({
             following.current = bottom
             setAtBottom(bottom)
             if (bottom || atBottom) setSeen(last)
+            if (element.scrollTop < 40 && query.data?.hasOlder && !older.busy)
+              loadOlder()
           }}
         >
+          {query.data?.hasOlder && (
+            <button
+              className="chat-load-older"
+              disabled={older.busy}
+              onClick={loadOlder}
+            >
+              {older.busy ? 'Đang tải tin cũ…' : 'Tải tin cũ'}
+            </button>
+          )}
+          {older.error && (
+            <p className="chat-history-error" role="alert">
+              {older.error}
+            </p>
+          )}
           {!items?.length && !outbox.items.length ? (
             <p className="chat-state">
               Chưa có tin nhắn. Bắt đầu cuộc trò chuyện tại đây.
