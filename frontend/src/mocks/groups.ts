@@ -204,3 +204,11 @@ export const groupHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 ]
+
+// Chỉ dùng trong MSW để hội thoại nhóm đi theo vòng đời nhóm hiện tại.
+export function listMockGroups() {
+  return [...groups.keys()].flatMap((id) => {
+    const g = own(id)
+    return g ? [data(g)] : []
+  })
+}
