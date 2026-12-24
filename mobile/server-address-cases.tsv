@@ -1,0 +1,29 @@
+# Người dùng gõ<TAB>địa chỉ được lưu (trống = từ chối). Dùng chung cho test của trang kết nối, Android và iOS.
+192.168.1.20:5173	http://192.168.1.20:5173
+  192.168.1.20  	http://192.168.1.20
+http://192.168.1.20:80/login	http://192.168.1.20
+http://10.0.2.2:14173	http://10.0.2.2:14173
+http://172.16.0.5	http://172.16.0.5
+http://172.31.255.1:8080	http://172.31.255.1:8080
+http://127.0.0.1:5173	http://127.0.0.1:5173
+http://localhost:5173	http://localhost:5173
+laptop-tai.local:5173	http://laptop-tai.local:5173
+HTTPS://Hop.Example.VN/meetings?q=1	https://hop.example.vn
+hop.example.vn	https://hop.example.vn
+https://hop.example.vn:8443	https://hop.example.vn:8443
+https://192.168.1.20	https://192.168.1.20
+http://hop.example.vn	
+http://8.8.8.8:5173	
+http://172.32.0.1	
+http://192.169.1.1	
+http://192.168.1.20.example.com	
+http://10.0.0.1.example.com	
+http://local.example.com	
+https://user:pass@hop.example.vn	
+http://192.168.1.20@example.com	
+javascript:alert(1)	
+file:///etc/passwd	
+ftp://192.168.1.20	
+http://	
+	
+khong phai dia chi	

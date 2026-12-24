@@ -1,0 +1,43 @@
+# App thật với máy chủ thật (pipeline giả): kết nối, đăng nhập, ghi âm, tải lên, xuất file, đổi máy chủ.
+appId: vn.se2026t05.bienban
+name: online
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: Kết nối máy chủ
+    timeout: 90000
+- takeScreenshot: 01-ket-noi
+- tapOn: Địa chỉ máy chủ
+- inputText: ${SERVER}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: Chào mừng trở lại
+    timeout: 60000
+- takeScreenshot: 02-dang-nhap
+- tapOn: Email
+- inputText: demo@meeting.local
+- tapOn: Mật khẩu
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: Cuộc họp mới
+    timeout: 60000
+- takeScreenshot: 03-danh-sach
+- tapOn: Cuộc họp mới
+- tapOn: Ghi âm.*
+- scrollUntilVisible:
+    element: Tôi xác nhận đã có sự đồng ý.*
+    centerElement: true
+- tapOn: Tôi xác nhận đã có sự đồng ý.*
+- scrollUntilVisible:
+    element: Bắt đầu ghi âm
+    direction: UP
+    centerElement: true
+- tapOn: Bắt đầu ghi âm
+- extendedWaitUntil:
+    visible: Đang ghi âm · tối đa 60 phút
+    timeout: 20000
+- takeScreenshot: 04-dang-ghi
