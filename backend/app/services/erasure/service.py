@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import APIError
+from app.db.models.conversation import Conversation, ConversationRead, Message
 from app.db.models.edit_event import EditEvent
 from app.db.models.failed_upload import FailedUploadCleanup
 from app.db.models.group import Group, GroupMember
@@ -109,6 +110,7 @@ def erase_meeting(
 
     # 4. Xóa cuộc họp và các bảng liên quan khỏi DB
     if db.get_bind().dialect.name != "postgresql":
+        db.execute(update(Message).where(Message.meeting_id == meeting_id).values(meeting_id=None))
         db.execute(delete(MeetingShare).where(MeetingShare.meeting_id == meeting_id))
     db.delete(meeting)
     db.flush()
@@ -281,6 +283,19 @@ def erase_user(
                 empty_group_ids.append(group.id)
         if empty_group_ids:
             if db.get_bind().dialect.name != "postgresql":
+                empty_conv_ids = list(
+                    db.scalars(
+                        select(Conversation.id).where(Conversation.group_id.in_(empty_group_ids))
+                    ).all()
+                )
+                if empty_conv_ids:
+                    db.execute(
+                        delete(ConversationRead).where(
+                            ConversationRead.conversation_id.in_(empty_conv_ids)
+                        )
+                    )
+                    db.execute(delete(Message).where(Message.conversation_id.in_(empty_conv_ids)))
+                    db.execute(delete(Conversation).where(Conversation.id.in_(empty_conv_ids)))
                 db.execute(delete(MeetingShare).where(MeetingShare.group_id.in_(empty_group_ids)))
                 db.execute(delete(GroupMember).where(GroupMember.group_id.in_(empty_group_ids)))
             db.execute(delete(Group).where(Group.id.in_(empty_group_ids)))
@@ -288,6 +303,23 @@ def erase_user(
         db.flush()
 
     if db.get_bind().dialect.name != "postgresql":
+        direct_conv_ids = list(
+            db.scalars(
+                select(Conversation.id).where(
+                    or_(Conversation.user_a_id == user_id, Conversation.user_b_id == user_id)
+                )
+            ).all()
+        )
+        if direct_conv_ids:
+            db.execute(
+                delete(ConversationRead).where(
+                    ConversationRead.conversation_id.in_(direct_conv_ids)
+                )
+            )
+            db.execute(delete(Message).where(Message.conversation_id.in_(direct_conv_ids)))
+            db.execute(delete(Conversation).where(Conversation.id.in_(direct_conv_ids)))
+        db.execute(delete(ConversationRead).where(ConversationRead.user_id == user_id))
+        db.execute(delete(Message).where(Message.sender_id == user_id))
         db.execute(delete(GroupMember).where(GroupMember.user_id == user_id))
         db.execute(delete(MeetingShare).where(MeetingShare.user_id == user_id))
 

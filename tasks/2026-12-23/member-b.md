@@ -81,7 +81,8 @@ git checkout haquang && git fetch origin && git merge origin/main
 
 Bắt đầu ngay khi PR Đợt 1 của B đã merge, không phải chờ A.
 
-### 5. [ ] Bảng và API tin nhắn (BE-21)
+### 5. [x] Bảng và API tin nhắn (BE-21)
+- **Commit:** `4180769`, `a55d7fb`, `13527c0`, `0331149`.
 - **Việc:** `conversations`, `messages`, `conversation_reads`, migration `0012` (tạo hội thoại cho nhóm đã có), và 5 API của Đợt 2. Xóa dữ liệu tin nhắn nằm trong cùng PR.
 - **Xong khi (PostgreSQL):**
   - 20 lượt gửi song song vào một hội thoại: `seq` liên tục, không trùng.
@@ -97,7 +98,8 @@ Bắt đầu ngay khi PR Đợt 1 của B đã merge, không phải chờ A.
   - `feat(backend): send a meeting card that shares the meeting (BE-21)`
   - `feat(backend): erase messages with the account (BE-21, PRIV-13)`
 
-### 6. [ ] Giới hạn tốc độ gửi và log sạch (BE-21, PRIV-10)
+### 6. [x] Giới hạn tốc độ gửi và log sạch (BE-21, PRIV-10)
+- **Commit:** `fe43742`.
 - **Việc:** quá 20 tin trong 60 giây thì trả 429 `RATE_LIMITED` kèm `Retry-After`. Đếm trong database, vì API chạy nhiều process nên đếm trong bộ nhớ sẽ sai.
 - **Xong khi:** test dùng đồng hồ giả, không chờ thật; gửi lại tin cũ (cùng `client_message_id`) không bị tính; chuỗi canary đặt trong tin nhắn, tên nhóm và email không xuất hiện trong log, kể cả khi API trả 422 hay 500.
 - **Message:** `feat(backend): limit how fast an account can send messages (BE-21, PRIV-10)`
