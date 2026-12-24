@@ -1,3 +1,4 @@
+import { randomId } from '../native/randomId'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -115,7 +116,7 @@ export function useChatOutbox(
     )
     if (failed) return dispatch(failed)
     const item: PendingChatMessage = {
-      payload: { ...content, client_message_id: crypto.randomUUID() },
+      payload: { ...content, client_message_id: randomId() },
       created_at: new Date().toISOString(),
       status: 'sending',
       error: '',

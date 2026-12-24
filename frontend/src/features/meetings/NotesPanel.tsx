@@ -1,3 +1,4 @@
+import { randomId } from '../native/randomId'
 import { useState } from 'react'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle'
@@ -329,7 +330,7 @@ export function NotesPanel({
                   tasks: [
                     ...m.tasks,
                     {
-                      id: crypto.randomUUID(),
+                      id: randomId(),
                       text: taskText.trim(),
                       assignee: '',
                       dueDate: '',

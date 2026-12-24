@@ -72,11 +72,13 @@ export function NewMeetingPage() {
   const record = useRecorder((recordedFile, seconds) => {
     choose(recordedFile, 'recording')
     setDuration(seconds)
-  })
+  }, Boolean(uploadConfig))
   const durationError = uploadConfig
     ? validateAudioDuration(duration, uploadConfig.max_duration_sec)
     : null
   const recording = record.status === 'recording'
+  // App có thể đang ghi từ trước khi trang được nạp lại: hiện ngay phần ghi âm.
+  const shownMode = recording ? 'record' : mode
   const requesting = record.status === 'requesting'
 
   useEffect(() => {
@@ -248,8 +250,8 @@ export function NewMeetingPage() {
             <div className="source-tabs" role="group" aria-label="Nguồn audio">
               <button
                 type="button"
-                aria-pressed={mode === 'upload'}
-                className={mode === 'upload' ? 'selected' : ''}
+                aria-pressed={shownMode === 'upload'}
+                className={shownMode === 'upload' ? 'selected' : ''}
                 onClick={() => setMode('upload')}
                 disabled={recording || requesting || uploading || !uploadConfig}
               >
@@ -258,8 +260,8 @@ export function NewMeetingPage() {
               </button>
               <button
                 type="button"
-                aria-pressed={mode === 'record'}
-                className={mode === 'record' ? 'selected' : ''}
+                aria-pressed={shownMode === 'record'}
+                className={shownMode === 'record' ? 'selected' : ''}
                 onClick={() => setMode('record')}
                 disabled={recording || requesting || uploading || !uploadConfig}
               >
@@ -282,7 +284,7 @@ export function NewMeetingPage() {
                 e.target.value = ''
               }}
             />
-            {mode === 'record' && (
+            {shownMode === 'record' && (
               <section
                 className={`recorder-panel ${recording ? 'recording' : ''}`}
                 aria-label="Ghi âm"
