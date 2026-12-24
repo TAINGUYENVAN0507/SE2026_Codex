@@ -1,3 +1,4 @@
+import { useReadMarker } from './useReadMarker'
 import { SendMeetingButton } from './SendMeetingButton'
 import { useOlderMessages } from './useOlderMessages'
 import { ChatComposer } from './ChatComposer'
@@ -35,6 +36,14 @@ export function ChatThread({
     [seen, setSeen] = useState(0)
   const items = query.data?.items,
     last = items?.at(-1)?.seq || 0
+  const read = useReadMarker({
+    id,
+    seq: last,
+    following: atBottom,
+    region: scroller,
+    enabled: !lost && query.isSuccess,
+    revision: items,
+  })
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element) return
@@ -174,6 +183,14 @@ export function ChatThread({
         >
           Có tin mới
         </button>
+      )}
+      {read.error && (
+        <div className="chat-read-error" role="alert">
+          <p>{read.error}</p>
+          <button className="text-link" onClick={read.retry}>
+            Đánh dấu đã đọc lại
+          </button>
+        </div>
       )}
       <ChatComposer
         value={draft}

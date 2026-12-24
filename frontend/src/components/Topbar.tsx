@@ -1,3 +1,4 @@
+import { MessagesNavItem } from '../features/chat/MessagesNavItem'
 import { NavLink } from 'react-router-dom'
 import { Brand } from './Brand'
 import { useState } from 'react'
@@ -40,9 +41,7 @@ export function Topbar() {
           <NavLink to="/groups" className="nav-item">
             Nhóm
           </NavLink>
-          <NavLink to="/messages" className="nav-item">
-            Tin nhắn
-          </NavLink>
+          <MessagesNavItem />
         </nav>
       </div>
       <div className="top-right">

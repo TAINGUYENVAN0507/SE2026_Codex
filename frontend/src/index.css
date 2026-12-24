@@ -3943,3 +3943,40 @@ body:not(:has(.demo-strip)) .chat-app {
     max-width: 100%;
   }
 }
+
+.chat-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 20px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  background: var(--accent-text);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.nav-item .chat-unread {
+  margin-left: 7px;
+}
+.chat-read-error {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 24px;
+  font-size: 12px;
+  color: var(--accent-text);
+  border-top: 1px solid var(--line);
+}
+.chat-read-error p {
+  margin: 0;
+}
+.chat-read-error button {
+  border: 0;
+  background: transparent;
+  flex: none;
+}

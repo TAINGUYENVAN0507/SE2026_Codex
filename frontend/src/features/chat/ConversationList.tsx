@@ -1,3 +1,4 @@
+import { UnreadBadge } from './UnreadBadge'
 import { NavLink } from 'react-router-dom'
 import type { ConversationData } from '../../api/client'
 import { meetingClock } from '../meetings/dateTime'
@@ -39,6 +40,7 @@ export function ConversationList({
                 {meetingClock(c.last_message_at)}
               </time>
             )}
+            <UnreadBadge count={c.unread_count} />
           </span>
         </NavLink>
       ))}

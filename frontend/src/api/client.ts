@@ -420,11 +420,16 @@ export function sendConversationMessage(
     }),
   )
 }
-export function markConversationRead(id: string, seq: number) {
+export function markConversationRead(
+  id: string,
+  seq: number,
+  signal?: AbortSignal,
+) {
   return noContent(
     client.PUT('/conversations/{conversation_id}/read', {
       params: { path: { conversation_id: id } },
       body: { seq },
+      signal,
     }),
   )
 }
