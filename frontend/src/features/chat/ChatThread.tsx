@@ -61,7 +61,7 @@ export function ChatThread({
   if (lost)
     return (
       <section className="chat-empty" aria-label="Khung hội thoại">
-        <h2>Không tìm thấy hội thoại</h2>
+        <h1>Không tìm thấy hội thoại</h1>
         <p>Hội thoại không còn tồn tại hoặc bạn không còn quyền tham gia.</p>
         <Link className="text-link" to="/messages">
           Về danh sách tin nhắn
@@ -74,7 +74,7 @@ export function ChatThread({
         <Link to="/messages" className="chat-back text-link">
           Tất cả hội thoại
         </Link>
-        <h2>{conversation?.title || 'Hội thoại'}</h2>
+        <h1>{conversation?.title || 'Hội thoại'}</h1>
         <p>
           {conversation?.kind === 'group'
             ? 'Hội thoại nhóm'

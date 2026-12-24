@@ -14,7 +14,7 @@ export function MessagesPage() {
       <main className="chat-page" data-thread={Boolean(conversationId)}>
         <aside className="chat-directory" aria-label="Hội thoại">
           <div className="chat-directory-heading">
-            <h1>Tin nhắn</h1>
+            {conversationId ? <h2>Tin nhắn</h2> : <h1>Tin nhắn</h1>}
             <NewConversationButton />
           </div>
           {query.isPending ? (

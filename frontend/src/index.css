@@ -3463,7 +3463,8 @@ body:not(:has(.demo-strip)) .chat-app {
   gap: 12px;
   border-bottom: 1px solid var(--line);
 }
-.chat-directory-heading h1 {
+.chat-directory-heading h1,
+.chat-directory-heading h2 {
   font-size: 24px;
   line-height: 1.3;
   margin: 0;
@@ -3614,7 +3615,7 @@ body:not(:has(.demo-strip)) .chat-app {
   border-bottom: 1px solid var(--line);
   flex: none;
 }
-.chat-thread-header h2 {
+.chat-thread-header h1 {
   margin: 0;
   font-size: 20px;
   line-height: 1.4;
