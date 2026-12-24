@@ -90,3 +90,46 @@ def test_the_nvidia_card_is_chosen_over_the_integrated_one():
 def test_no_nvidia_card_is_an_error_instead_of_a_slow_run():
     with pytest.raises(RuntimeError, match="NVIDIA"):
         rs.nvidia_device("Available devices:\n  Vulkan0: Intel(R) UHD Graphics\n")
+
+
+@pytest.fixture
+def one_clip_suite(tmp_path, monkeypatch):
+    """Benchmark một clip, một hệ thống; nạp model là lỗi."""
+    monkeypatch.setattr(rs, "RUNS", tmp_path)
+    monkeypatch.setattr(rs.cm, "read_manifest", lambda _path: ([], [{"id": "a"}]))
+
+    def load(_spec):
+        raise AssertionError("đã nạp model")
+
+    monkeypatch.setitem(rs.ENGINES, "fake", load)
+    return {"id": "x", "engine": "fake"}
+
+
+def _finish(system, suite):
+    out = rs.run_file(suite, system, 1)
+    out.parent.mkdir(parents=True)
+    out.write_text(json.dumps({"id": "a", "text": "x"}) + "\n", encoding="utf-8")
+    meta = rs.meta_file(system, suite, 1)
+    meta.parent.mkdir(parents=True, exist_ok=True)
+    meta.write_text("môi trường của lượt đã chạy", encoding="utf-8")
+    return meta
+
+
+def test_a_finished_run_is_not_loaded_again_and_keeps_its_environment(one_clip_suite):
+    meta = _finish("x", "fleurs")
+    rs.quality(one_clip_suite, [("x", "fleurs", 1)])
+    assert meta.read_text(encoding="utf-8") == "môi trường của lượt đã chạy"
+
+
+def test_only_runs_with_clips_left_are_unfinished(one_clip_suite):
+    _finish("x", "fleurs")
+    planned = [("x", "fleurs", 1), ("x", "noisy", 1)]
+    assert rs.unfinished(planned) == [("x", "noisy", 1)]
+
+
+def test_a_measured_speed_is_kept(one_clip_suite, tmp_path):
+    done = tmp_path / "speed" / "x.json"
+    done.parent.mkdir()
+    done.write_text("đã đo", encoding="utf-8")
+    rs.speed(one_clip_suite)
+    assert done.read_text(encoding="utf-8") == "đã đo"

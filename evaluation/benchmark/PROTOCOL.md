@@ -88,3 +88,5 @@ Gipformer không đạt K5. ADR 0005 chấp nhận nó ở vai trò model phụ,
 | Lúc | Thay đổi | Lý do |
 |---|---|---|
 | 2026-12-24, trước khi chạy Qwen3-ASR | llama.cpp dùng bản Vulkan thay cho bản CUDA, cùng phiên bản b13681 | Bản CUDA treo trên GTX 1650 Ti. Thử trên clip ngoài benchmark: bản CPU và bản Vulkan cho cùng một transcript |
+| 2026-12-24, 14:00, khi đã xong 7/12 hệ thống | Tạm dừng và chấm phần đã xong để báo cáo tạm. Tiêu chí, luật kết luận, dữ liệu và danh sách hệ thống giữ nguyên | Máy cần cho việc khác. Kết quả tạm đã được xem trước khi năm hệ thống còn lại chạy xong |
+| 2026-12-24, 14:00 | Chạy tiếp thì bỏ qua hẳn lượt đã xong; thêm `background.sh` | Trước đó, chạy tiếp ghi đè file môi trường của lượt đã xong. `runs/meta/` của `before` và `qwen3-asr-0.6b` trên `fleurs` vì vậy ghi giờ của lần chạy tiếp, không phải lần chạy ra kết quả; transcript không đổi |

@@ -94,6 +94,14 @@ def run_file(suite: str, system: str, repeat: int) -> Path:
     return root / suite / system / f"r{repeat}.jsonl"
 
 
+def meta_file(system: str, suite: str, repeat: int) -> Path:
+    return RUNS / "meta" / f"{system}.{suite}.r{repeat}.json"
+
+
+def speed_file(system: str) -> Path:
+    return RUNS / "speed" / f"{system}.json"
+
+
 def pending(rows: list[dict], out: Path) -> list[dict]:
     """Các dòng chưa có kết quả. Dòng JSON bị cắt giữa chừng thì xóa để chạy lại."""
     if not out.exists():
@@ -107,6 +115,17 @@ def pending(rows: list[dict], out: Path) -> list[dict]:
         lines.append(line + "\n")
     out.write_text("".join(lines), encoding="utf-8")
     return [r for r in rows if r["id"] not in done]
+
+
+def unfinished(planned: list[tuple]) -> list[tuple]:
+    """Các lượt còn việc. Lượt đã xong giữ nguyên file môi trường của lần chạy ra nó."""
+    left = []
+    for system, suite, repeat in planned:
+        _, rows = cm.read_manifest(suites.manifest("vimd" if suite == "long" else suite))
+        clips_left = pending(rows, run_file(suite, system, repeat))
+        if clips_left or not meta_file(system, suite, repeat).exists():
+            left.append((system, suite, repeat))
+    return left
 
 
 # ------------------------------------------------------------------ engine
@@ -426,6 +445,9 @@ def run_long(transcribe: Transcribe, out: Path) -> None:
 
 
 def quality(spec: dict, planned: list[tuple]) -> None:
+    planned = unfinished(planned)
+    if not planned:
+        return
     transcribe = ENGINES[spec["engine"]](spec)
     env = environment(spec)
     for system, suite, repeat in planned:
@@ -435,7 +457,7 @@ def quality(spec: dict, planned: list[tuple]) -> None:
             run_long(transcribe, out)
         else:
             run_clips(transcribe, suite, out)
-        _write_json(RUNS / "meta" / f"{system}.{suite}.r{repeat}.json", env)
+        _write_json(meta_file(system, suite, repeat), env)
         print(f"{system} {suite} r{repeat}: {time.perf_counter() - start:.0f} s", flush=True)
 
 
@@ -469,6 +491,9 @@ def _vram_mb() -> float:
 
 
 def speed(spec: dict) -> None:
+    """Đã đo thì giữ kết quả; muốn đo lại thì xóa file trong `runs/speed/`."""
+    if speed_file(spec["id"]).exists():
+        return
     env = environment(spec)
     start = time.perf_counter()
     transcribe = ENGINES[spec["engine"]](spec)
@@ -499,17 +524,25 @@ def speed(spec: dict) -> None:
         "peak_rss_mb": round(_peak_rss_mb()),
         "errors": [r["error"] for r in results if r["error"]],
     }
-    _write_json(RUNS / "speed" / f"{spec['id']}.json", env)
+    _write_json(speed_file(spec["id"]), env)
     print(f"{spec['id']}: {env['speed']}", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:
     systems = load_systems()
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("mode", choices=("quality", "speed"))
+    parser.add_argument("mode", choices=("quality", "speed", "left"))
     parser.add_argument("--systems", nargs="+", choices=list(systems), default=list(systems))
     parser.add_argument("--suites", nargs="+", choices=SUITES, default=list(SUITES))
     args = parser.parse_args(argv)
+
+    if args.mode == "left":
+        for system, suite, repeat in unfinished(jobs(systems, args.suites, args.systems)):
+            print(f"chưa xong: {system} {suite} r{repeat}")
+        for system in args.systems:
+            if not speed_file(system).exists():
+                print(f"chưa đo tốc độ: {system}")
+        return 0
 
     if len(args.systems) > 1:
         failed = []
