@@ -1,6 +1,6 @@
 # Vietnamese Meeting Minutes Assistant
 
-Hệ thống hỗ trợ ghi âm hoặc tải lên tệp âm thanh cuộc họp tiếng Việt, tự động nhận dạng giọng nói kèm timestamp và phân tách người nói (diarization), tạo bản tóm tắt có cấu trúc và danh sách công việc (action items). Người dùng có thể nghe lại audio, hiệu chỉnh trực tiếp nội dung trên giao diện web và xuất kết quả ra các định dạng TXT, Markdown, JSON, PDF.
+Hệ thống hỗ trợ ghi âm hoặc tải lên tệp âm thanh cuộc họp tiếng Việt, tự động nhận dạng giọng nói kèm timestamp và phân tách người nói (diarization), tạo bản tóm tắt có cấu trúc và danh sách công việc (action items). Người dùng có thể nghe lại audio, hiệu chỉnh trực tiếp nội dung trên giao diện web, xuất kết quả ra TXT, Markdown, JSON, PDF, và chia sẻ cuộc họp cho một người hoặc cả nhóm ở chế độ chỉ xem.
 
 Dự án môn học **SE2026 – Phát triển phần mềm với AI & Kỹ nghệ Kiểm thử**, nhóm 3 thành viên (SE2026-T05).
 
@@ -40,15 +40,16 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
   - REST API trên nền FastAPI + PostgreSQL 16 (Alembic migrations, cookie session auth, optimistic locking với `version`).
   - Đầy đủ các luồng nghiệp vụ: upload file kiểm tra MIME/kích thước và SHA-256; ghi âm có consent; chỉnh sửa transcript, speaker, summary, action items; lịch sử chỉnh sửa (audit events).
   - Xuất dữ liệu đa định dạng (TXT, Markdown, JSON schema 1.1, PDF khổ A4) dựng từ database.
+  - Nhóm, chia sẻ và tin nhắn ([ADR 0006](docs/adr/0006-sharing-and-chat.md)): người nhận chỉ xem, không thấy bản AI gốc và lịch sử sửa; chủ thu hồi được bất cứ lúc nào. API tin nhắn đã có, giao diện chat đang làm (FE-22).
   - Dịch vụ xóa (BE-18) xóa cuộc họp hoặc cả tài khoản (`DELETE /auth/me`) khỏi DB, `idempotency_keys`, audio và artifact ([ADR 0002](docs/adr/0002-adapter-boundary-and-erasure.md)); Retention Reaper (BE-14) dọn dẹp file audio và dữ liệu vận hành quá hạn.
   - JSON structured logging kèm `job_id`, `stage`, `attempt` (BE-19); endpoint Prometheus `/metrics` theo dõi request, độ trễ và trạng thái hàng đợi job.
   - Tính năng tìm kiếm, lọc và phân trang có thứ tự ổn định (VT-017) với tie-breaker `Meeting.id`, đảm bảo tương thích ngược 100% với client cũ.
-  - Hơn 300 test backend, CI xanh, không drift hợp đồng OpenAPI (`contracts/openapi.json`). Kết quả giống nhau dù máy có hay không có `ffprobe`; CI cài ffmpeg và đặt `REQUIRE_FFPROBE=1` để test ffprobe thật (`backend/tests/integration/test_ffprobe_real.py`) không bị skip.
+  - Hơn 1.000 test backend, CI xanh, không drift hợp đồng OpenAPI (`contracts/openapi.json`). Kết quả giống nhau dù máy có hay không có `ffprobe`; CI cài ffmpeg và đặt `REQUIRE_FFPROBE=1` để test ffprobe thật (`backend/tests/integration/test_ffprobe_real.py`) không bị skip.
   - Bằng chứng kiểm thử và đo tải: [`docs/evidence/`](docs/evidence/) (chạy lại: `docs/evidence/vt-018/README.md`). Số đo là một lần chạy trên một máy với pipeline giả, không phải cam kết hiệu năng.
 
 - **Frontend (`frontend/`):**
-  - Ứng dụng React 18 SPA (Vite + TypeScript strict + Tailwind CSS + TanStack Query).
-  - Giao diện hoàn chỉnh: `/login`, danh sách cuộc họp `/meetings` (hỗ trợ tìm kiếm, lọc, phân trang), upload file mới `/meetings/new`, màn hình chi tiết `/meetings/:meetingId` và trang mẫu `/meetings/sprint-42`.
+  - Ứng dụng React 19 SPA (Vite + TypeScript strict + Tailwind CSS + TanStack Query).
+  - Giao diện hoàn chỉnh: `/login`, `/register`, danh sách cuộc họp `/meetings` (tìm kiếm, lọc, phân trang, mục "Được chia sẻ với tôi"), nhóm `/groups`, upload file mới `/meetings/new`, màn hình chi tiết `/meetings/:meetingId` và trang mẫu `/meetings/sprint-42`.
   - Audio player đồng bộ timeline transcript; trình biên tập trực tiếp speaker, segment text, tóm tắt và action items; menu export TXT/MD/JSON/PDF theo bản chỉnh sửa hoặc bản gốc AI.
   - Hỗ trợ chạy với Backend thật (`VITE_API_MOCK=0`) hoặc chế độ Mock Service Worker (`VITE_API_MOCK=1`). Kiểm thử E2E trên stack thật với Playwright.
 
