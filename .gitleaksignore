@@ -1,2 +1,6 @@
 # Báo nhầm: chuỗi canary tự đặt trong test PRIV-10, không phải khóa thật. Hằng số khi đó tên là SECRET.
 ad5ce1b7da7ff7ac2872c142e82e5643e9438c41:backend/tests/privacy/test_priv10_server_error_log.py:generic-api-key:19
+
+# FE-22: báo nhầm SHA-256 của useChatAccessLoss.ts trong source_sha256.
+# Đã tính lại và khớp file nguồn; chỉ miễn đúng commit/file/rule/dòng này.
+117de202527fdc4c3a0772e8bbfd48b536b2840b:docs/evidence/final/fe22-local-2026-12-24.json:generic-api-key:30
