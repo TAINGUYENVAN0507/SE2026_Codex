@@ -13,10 +13,10 @@ App chỉ là giao diện: nhận dạng giọng nói và tóm tắt vẫn chạ
 
 ## 1. Lấy file cài
 
-Mỗi lần mã đổi, workflow [`mobile`](../.github/workflows/mobile.yml) build cả hai bản. Mở lần chạy mới nhất trên GitHub Actions, phần Artifacts:
+Mỗi lần mã đổi, GitHub Actions build lại. Mở lần chạy mới nhất của workflow, phần Artifacts:
 
-- `bien-ban-android`: `bien-ban.apk`.
-- `bien-ban-ios`: `bien-ban-unsigned.ipa`, chưa ký, dùng cho mục 3.
+- [`mobile-android`](../.github/workflows/mobile-android.yml), artifact `bien-ban-android`: `bien-ban.apk`.
+- [`mobile-ios`](../.github/workflows/mobile-ios.yml), artifact `bien-ban-ios`: `bien-ban-unsigned.ipa`, chưa ký, dùng cho mục 3.
 
 ## 2. Cài trên Android (8.0 trở lên)
 

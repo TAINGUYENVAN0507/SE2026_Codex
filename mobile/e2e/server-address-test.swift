@@ -1,4 +1,4 @@
-// Kiểm ServerAddress.swift bằng bảng ca chung. Chạy: xem job ios trong .github/workflows/mobile.yml
+// Kiểm ServerAddress.swift bằng bảng ca chung. Chạy: xem job ios trong .github/workflows/mobile-ios.yml
 import Foundation
 
 @main
