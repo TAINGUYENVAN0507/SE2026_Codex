@@ -42,9 +42,11 @@ export function useNativeRecorder(
     try {
       const done = await meetingApp.stopRecording()
       const file = await readRecording(done.size, done.mime_type)
-      if (!alive.current) return
-      setStatus('stopped')
-      onRecordedRef.current(file, Math.round(done.duration_ms / 1000))
+      if (alive.current) {
+        setStatus('stopped')
+        onRecordedRef.current(file, Math.round(done.duration_ms / 1000))
+      }
+      // Trang đã nhận, hoặc người dùng đã rời trang: bản trên điện thoại không còn cần nữa.
       await meetingApp.discardRecording()
     } catch {
       if (!alive.current) return

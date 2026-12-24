@@ -99,6 +99,25 @@ describe('ghi âm trong app điện thoại', () => {
     await waitFor(() => expect(discard).toHaveBeenCalledTimes(1))
   })
 
+  it('rời trang khi đang lấy bản ghi thì xóa bản trong máy, không đưa file cho trang', async () => {
+    let release = () => {}
+    const reading = new Promise<void>((resolve) => (release = resolve))
+    install({
+      'MeetingApp.readRecording': async () => {
+        await reading
+        return { data: base64(bytes) }
+      },
+    })
+    const recorded = vi.fn()
+    const { result, unmount } = renderHook(() => useRecorder(recorded))
+    await act(() => result.current.start(true))
+    act(() => result.current.stop())
+    unmount()
+    release()
+    await waitFor(() => expect(discard).toHaveBeenCalledTimes(1))
+    expect(recorded).not.toHaveBeenCalled()
+  })
+
   it('từ chối quyền micro thì báo cách xử lý', async () => {
     install({
       'MeetingApp.startRecording': () => {
