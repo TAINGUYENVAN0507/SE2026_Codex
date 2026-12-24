@@ -188,6 +188,11 @@ Bước 0 đã hoàn thành tại `4c3dfd3`; Đợt 1 được phép push/mở P
 - Việc 11 — E2E hai tài khoản: `d5b6bb6`; axe/bàn phím/mobile: `f00d190`.
 - Sửa lỗi phát hiện qua QA: `0d44e5c` (h1 mobile), `a76e950` (cache chia sẻ, router state và response muộn sau mất quyền), `6a75117` (giữ tin cuối khi ô soạn đổi chiều cao, vẫn giữ vị trí đang đọc tin cũ).
 
-Người phụ trách chọn **giữ local đến khi hoàn tất**, thay cho mốc mở PR nháp sớm sau việc 8 của issue #137. Chưa push/mở PR Đợt 2 và không tự merge. Chờ phép công bố; hồ sơ chi tiết và giới hạn nằm ở [FE-22](../../docs/frontend/FE-22.md).
+Người phụ trách chọn **giữ local đến khi hoàn tất**, thay cho mốc mở PR nháp sớm sau việc 8 của issue #137. Sau kiểm tra, đã cho phép push và mở [PR #141](https://github.com/TAINGUYENVAN0507/SE2026_Codex/pull/141); không tự merge. Hồ sơ chi tiết và giới hạn nằm ở [FE-22](../../docs/frontend/FE-22.md).
 
 Kiểm cuối sau sửa cuộn: 577 test / 107 file; coverage 91,39% dòng / 85,36% nhánh; lint/format/typecheck/build/gen API đều đạt, schema không drift. E2E bản cuối 5/5 liên tiếp không retry; 16 ảnh 1440/375 không axe/overflow/page error. [Bằng chứng](../../docs/evidence/final/fe22-local-2026-12-24.json). Đây là kết quả local, chưa xác nhận CI GitHub.
+
+### Sửa CI sau mở PR #141
+
+- Commit `6f8576f`: Gitleaks nhận nhầm SHA-256 của file nguồn trong báo cáo FE-22. Đã tính lại xác nhận khớp; chỉ miễn đúng fingerprint tại commit/file/rule/dòng gốc. Không đổi workflow, không tắt rule hoặc miễn cả file.
+- Tái hiện đúng image CI: red exit 1/1 finding; green cùng 13 commit exit 0/no leaks. Lint frontend và 26 test chat đạt; các job chức năng của CI đầu đã xanh, chỉ scan báo nhầm. Mã chức năng không đổi; không tuyên bố CI sau push đã đạt. [Bằng chứng](../../docs/evidence/final/fe22-gitleaks-2026-12-24.json).
