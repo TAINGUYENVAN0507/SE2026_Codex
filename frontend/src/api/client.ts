@@ -1,3 +1,4 @@
+import { randomId } from '../features/native/randomId'
 import createClient from 'openapi-fetch'
 import { ApiError, parseApiError, toNetworkError } from './errors'
 import type { components, paths } from './schema'
@@ -256,7 +257,7 @@ export function retrySummary(meetingId: string): Promise<Job> {
   return unwrap(
     client.POST('/meetings/{meeting_id}/jobs', {
       params: { path: { meeting_id: meetingId } },
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'Idempotency-Key': randomId() },
       body: { from_stage: 'summarize' },
     }),
   )

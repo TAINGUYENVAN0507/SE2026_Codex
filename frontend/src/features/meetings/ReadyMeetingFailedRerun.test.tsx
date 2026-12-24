@@ -91,7 +91,7 @@ function setup(path: string) {
   )
 }
 it('FE-20/19: ready meeting with failed latest rerun keeps transcript, summary and working export', async () => {
-  const save = vi.spyOn(download, 'saveExport').mockImplementation(() => {})
+  const save = vi.spyOn(download, 'saveExport').mockResolvedValue()
   setup(`/meetings/${meeting.id}`)
   const progress = await screen.findByRole('region', {
     name: 'Tiến độ xử lý cuộc họp',

@@ -1,4 +1,5 @@
 import type { ExportFormat } from '../../api/client'
+import { isNativeApp, saveInApp } from '../native/app'
 
 export function exportFilename(
   disposition: string | null,
@@ -23,7 +24,8 @@ export function exportFilename(
     : `bien-ban.${format}`
 }
 
-export function saveExport(blob: Blob, filename: string) {
+export async function saveExport(blob: Blob, filename: string) {
+  if (isNativeApp()) return saveInApp(blob, filename)
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url

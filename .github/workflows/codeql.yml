@@ -1,10 +1,10 @@
 name: codeql
 
-# Quét bảo mật mã nguồn (SAST) cho backend/pipeline (Python) và frontend (TypeScript).
+# Quét bảo mật mã nguồn (SAST) cho backend/pipeline (Python), frontend (TypeScript) và app Android (Java).
 # Kết quả nằm ở tab Security → Code scanning của repo.
 on:
   pull_request:
-    paths: ["backend/**", "pipeline/**", "frontend/src/**", ".github/workflows/codeql.yml"]
+    paths: ["backend/**", "pipeline/**", "frontend/src/**", "mobile/**", ".github/workflows/codeql.yml"]
   push:
     branches: [main]
   schedule:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [python, javascript-typescript]
+        language: [python, javascript-typescript, java-kotlin]
     steps:
       - uses: actions/checkout@v4
       - uses: github/codeql-action/init@v4

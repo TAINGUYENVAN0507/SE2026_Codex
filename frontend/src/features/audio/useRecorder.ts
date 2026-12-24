@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isNativeApp } from '../native/app'
+import { useNativeRecorder } from '../native/useNativeRecorder'
 import { DEFAULT_UPLOAD_CONFIG } from './validation'
 
 export type RecorderStatus =
@@ -18,7 +20,17 @@ const MIME_TYPES = [
   'audio/mp4',
 ]
 
+/** Trong app điện thoại thì ghi bằng micro của app, trên trình duyệt thì bằng MediaRecorder. */
 export function useRecorder(
+  onRecorded: (file: File, duration: number) => void,
+  ready = true,
+) {
+  const browser = useBrowserRecorder(onRecorded)
+  const native = useNativeRecorder(onRecorded, ready)
+  return isNativeApp() ? native : browser
+}
+
+function useBrowserRecorder(
   onRecorded: (file: File, duration: number) => void,
 ) {
   const [status, setStatus] = useState<RecorderStatus>('idle')

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DemoStore } from '../features/meetings/DemoStore'
+import { installFakeApp } from '../test/fakeApp'
 import { NewMeetingPage } from './NewMeetingPage'
 import userMe from '../../../contracts/fixtures/api/user_me.json'
 import configFixture from '../../../contracts/fixtures/api/config.json'
@@ -272,5 +273,24 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
       screen.getByRole('button', { name: 'Chọn file trên máy' }),
     ).toBeEnabled()
     expect(request).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('trong app điện thoại', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('mở lại trang khi app đang ghi thì hiện ngay phần ghi âm', async () => {
+    installFakeApp({
+      'MeetingApp.recordingStatus': () => ({
+        state: 'recording',
+        elapsed_ms: 65_000,
+      }),
+      'MeetingApp.discardRecording': () => undefined,
+    })
+    renderPage()
+    expect(
+      await screen.findByRole('button', { name: 'Dừng ghi âm' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Kéo file audio vào đây')).not.toBeInTheDocument()
   })
 })

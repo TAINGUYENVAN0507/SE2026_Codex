@@ -27,6 +27,10 @@ Hệ thống phân loại dữ liệu thành 5 nhóm chính:
    - Toàn bộ thông tin tài khoản người dùng (`users`), cuộc họp (`meetings`), tiến trình (`jobs`), kết quả AI gốc (`ai_outputs`), văn bản transcript (`segments`), người nói (`speakers`), tóm tắt (`summaries`), công việc (`action_items`), sự kiện kiểm toán (`edit_events`), nhóm, lượt chia sẻ, tin nhắn, và khóa idempotent (`idempotency_keys`).
 3. **Bộ nhớ tạm thời phía Client (Frontend):**
    - Chỉ lưu phiên làm việc (access token) trong cookie HttpOnly hoặc bộ nhớ ram của trình duyệt. Không lưu cache âm thanh hoặc transcript lâu dài trên LocalStorage.
+4. **App điện thoại (`mobile/`), trong vùng riêng của app, không sao lưu lên đám mây:**
+   - Bản ghi âm tạm (một file): có từ lúc bấm "Bắt đầu ghi âm" tới lúc trang nhận xong bản ghi. Xóa ngay sau đó, khi hủy, khi rời trang, và ở lần mở app kế tiếp nếu app bị tắt giữa chừng.
+   - Biên bản vừa xuất: giữ trong bộ nhớ đệm để ứng dụng người dùng chọn đọc được, xóa ở lần xuất kế tiếp hoặc lần mở app kế tiếp.
+   - Địa chỉ máy chủ đã chọn. App không lưu email, mật khẩu, transcript hay tóm tắt.
 
 ---
 

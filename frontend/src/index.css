@@ -3980,3 +3980,13 @@ body:not(:has(.demo-strip)) .chat-app {
   background: transparent;
   flex: none;
 }
+
+/* iOS tự phóng to trang khi chạm vào ô có chữ dưới 16px rồi giữ nguyên mức phóng, làm mất nút bên lề.
+   !important: phải thắng cỡ chữ riêng của mọi ô, kể cả ô thêm sau này. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

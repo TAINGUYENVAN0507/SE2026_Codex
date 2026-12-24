@@ -1,0 +1,11 @@
+# Máy chủ đã tắt: app mở lại phải giải thích và cho nhập lại địa chỉ, không hiện trang lỗi của trình duyệt.
+appId: vn.se2026t05.bienban
+name: offline
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: Không mở được máy chủ.*
+    timeout: 60000
+- assertVisible: Kết nối máy chủ
+- takeScreenshot: 09-mat-ket-noi

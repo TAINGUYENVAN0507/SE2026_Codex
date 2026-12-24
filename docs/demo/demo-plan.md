@@ -82,7 +82,7 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 
 - [ ] Cắm sạc laptop (GPU chạy chậm khi dùng pin), tắt ứng dụng đang dùng GPU (pipeline cần khoảng 2,8 GB trong 4 GB VRAM).
 - [ ] Kiểm Internet: tóm tắt cần gọi Gemini; ASR và diarization không cần mạng.
-- [ ] `scripts/demo_local.sh start`, đăng nhập sẵn, mở danh sách cuộc họp.
+- [ ] `scripts/demo_local.sh start --lan`, đăng nhập sẵn, mở danh sách cuộc họp.
 - [ ] Mở hai cửa sổ cạnh nhau: cửa sổ thường đăng nhập `demo@example.com`, cửa sổ ẩn danh đăng nhập `lan@example.com`. Hai tab trong cùng một cửa sổ dùng chung phiên đăng nhập nên không thay được.
 - [ ] Chrome: zoom 110–125 %, tắt thông báo, đóng tab khác. Nếu định ghi âm trực tiếp: cho phép micro trước.
 - [ ] Mở sẵn file audio mẫu trong thư mục dễ tìm.
@@ -165,12 +165,23 @@ Bên trái là chủ cuộc họp, bên phải là Lan.
 | 6 | Trái | Chia sẻ → thu hồi cả nhóm và Lan | |
 | 7 | Phải | Tải lại trang cuộc họp, rồi mở lại khung chat | Cuộc họp không còn xem được, thẻ trong chat cũng mất tiêu đề. |
 
-Bản nộp chưa có chat thì bỏ bước 4 và 5, phần còn lại vẫn đủ ý.
+### 5.2. App điện thoại
+
+Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại, rồi mở kết quả trên web. Cài app và nối máy chủ theo [`docs/mobile.md`](../mobile.md) từ hôm trước. Máy chủ chạy bằng `scripts/demo_local.sh start --lan`.
+
+| Bước | Thao tác trên điện thoại | Nói gì |
+|---:|---|---|
+| 1 | Mở app, đăng nhập `demo@example.com` | Cùng một dự án cho Android và iOS, dùng chung giao diện và máy chủ với web. |
+| 2 | Tạo cuộc họp → Ghi âm → tick đồng ý → Bắt đầu; tắt màn hình 10 giây, mở lại | Đồng hồ vẫn chạy. Trình duyệt trên điện thoại không làm được việc này. |
+| 3 | Dừng, nghe thử, Tạo biên bản | Bản ghi tạm trên điện thoại bị xóa ngay khi trang nhận xong. |
+| 4 | Đặt điện thoại xuống, mở cuộc họp đó trên web | Dữ liệu nằm ở máy chủ, thiết bị nào cũng xem được. |
+| 5 | Trong app: Xuất biên bản → Bản in (.pdf) → gửi Zalo | Bảng chia sẻ của điện thoại. |
 
 ## 6. Rủi ro và cách xử lý
 
 | Sự cố | Dấu hiệu | Xử lý |
 |---|---|---|
+| App không nối được máy chủ | Trang "Không mở được máy chủ" | Wi-Fi chặn máy trong mạng gọi nhau: bật điểm phát sóng trên điện thoại, cho laptop vào mạng đó, chạy lại `scripts/demo_local.sh start --lan` để lấy địa chỉ mới. |
 | Gemini hết hạn mức hoặc mất mạng | Bước tóm tắt lỗi, cuộc họp "Một phần" | Transcript vẫn dùng được. Mở bản chuẩn bị. Chạy lại tóm tắt sau. |
 | Không có key | Tab Tóm tắt báo tính năng chưa bật | Kiểm `.env`, `scripts/demo_local.sh check`, rồi `stop` và `start` lại worker. |
 | GPU lỗi, thiếu VRAM | Bước ASR hoặc diarization lỗi | Đóng ứng dụng dùng GPU; hoặc `DEMO_ASR_DEVICE=cpu DEMO_ASR_COMPUTE_TYPE=int8 scripts/demo_local.sh start` (chậm hơn khoảng 6 lần). |

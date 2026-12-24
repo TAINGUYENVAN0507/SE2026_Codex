@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Biên bản</string>
+    <string name="title_activity_main">Biên bản</string>
+    <string name="package_name">vn.se2026t05.bienban</string>
+    <string name="custom_url_scheme">vn.se2026t05.bienban</string>
+    <string name="recording_channel">Ghi âm</string>
+    <string name="recording_title">Đang ghi âm cuộc họp</string>
+    <string name="recording_text">Chạm để quay lại và dừng ghi.</string>
+</resources>
