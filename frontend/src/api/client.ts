@@ -385,3 +385,51 @@ export function revokeShare(id: string, shareId: string) {
     }),
   )
 }
+
+export type ConversationData = components['schemas']['ConversationOut']
+export type ChatMessage = components['schemas']['MessageOut']
+export type ChatMessageCreate = components['schemas']['MessageCreate']
+export function listConversations(signal?: AbortSignal) {
+  return unwrap(client.GET('/conversations', { signal }))
+}
+export function createConversation(email: string) {
+  return unwrap(client.POST('/conversations', { body: { email } }))
+}
+export function listConversationMessages(
+  id: string,
+  query: { after?: number; before?: number; limit?: number } = {},
+  signal?: AbortSignal,
+) {
+  return unwrap(
+    client.GET('/conversations/{conversation_id}/messages', {
+      params: { path: { conversation_id: id }, query },
+      signal,
+    }),
+  )
+}
+export function sendConversationMessage(
+  id: string,
+  body: ChatMessageCreate,
+  signal?: AbortSignal,
+) {
+  return unwrap(
+    client.POST('/conversations/{conversation_id}/messages', {
+      params: { path: { conversation_id: id } },
+      body,
+      signal,
+    }),
+  )
+}
+export function markConversationRead(
+  id: string,
+  seq: number,
+  signal?: AbortSignal,
+) {
+  return noContent(
+    client.PUT('/conversations/{conversation_id}/read', {
+      params: { path: { conversation_id: id } },
+      body: { seq },
+      signal,
+    }),
+  )
+}

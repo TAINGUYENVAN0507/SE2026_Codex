@@ -1,3 +1,4 @@
+import { MessagesPage } from './pages/MessagesPage'
 import { GroupsPage } from './pages/GroupsPage'
 import { GroupDetailPage } from './pages/GroupDetailPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -28,6 +29,11 @@ export default function App() {
             <Route path="/meetings/new" element={<NewMeetingPage />} />
             <Route path="/groups" element={<GroupsPage />} />
             <Route path="/groups/:groupId" element={<GroupDetailPage />} />
+            <Route path="/messages" element={<MessagesPage />} />
+            <Route
+              path="/messages/:conversationId"
+              element={<MessagesPage />}
+            />
             <Route path="/settings" element={<SettingsPage />} />
             <Route
               path="/meetings/:meetingId/processing"

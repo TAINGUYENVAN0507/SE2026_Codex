@@ -1,3 +1,4 @@
+import { OpenGroupConversation } from '../features/chat/OpenGroupConversation'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -150,6 +151,7 @@ export function GroupDetailPage() {
                   {error}
                 </p>
               )}
+              <OpenGroupConversation key={groupId} groupId={groupId} />
               <section className="group-directory" aria-label="Thành viên nhóm">
                 <div className="section-heading">
                   <h2>Thành viên</h2>

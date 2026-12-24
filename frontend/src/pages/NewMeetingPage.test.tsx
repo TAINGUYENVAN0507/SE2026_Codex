@@ -56,6 +56,9 @@ function renderPage(config: typeof configFixture | null = configFixture) {
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['me'], userMe)
+  // FE-22: test upload không giả lập endpoint bộ đếm chat bằng response /config.
+  client.setQueryDefaults(['conversations'], { staleTime: Infinity })
+  client.setQueryData(['conversations'], { items: [] })
   if (config) client.setQueryData(['config'], config)
   return render(
     <QueryClientProvider client={client}>
