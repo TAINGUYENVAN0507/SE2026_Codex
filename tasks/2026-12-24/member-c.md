@@ -11,7 +11,7 @@
 
 ## 2. [ ] Cài lên iPhone thật (FE-23)
 
-- **Việc:** đăng ký Apple Developer Program để dùng TestFlight. Chưa được duyệt kịp thì cài bằng Sideloadly theo mục 3 của `docs/mobile.md`.
+- **Việc:** cài lên iPhone 11 từ máy Ubuntu bằng Apple ID miễn phí, theo mục 3 của `docs/mobile.md`. TestFlight để sau: Apple duyệt tài khoản thường không kịp 26/12.
 - **Xong khi:** đi hết sáu bước ở việc 1 của A trên iPhone; ghi kết quả vào `docs/evidence/mobile-2026-12-25.md`.
 
 ## 3. [ ] Đưa app vào kịch bản demo (FE-23)

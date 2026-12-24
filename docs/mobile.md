@@ -29,7 +29,7 @@ Apple chỉ cho cài app đã ký. Có hai cách:
 
 | | TestFlight | Apple ID miễn phí |
 |---|---|---|
-| Cần | Apple Developer Program, 99 USD mỗi năm, chờ Apple duyệt | Máy Windows hoặc Mac, cáp, một Apple ID |
+| Cần | Apple Developer Program, 99 USD mỗi năm, chờ Apple duyệt (thường vài ngày, có khi vài tuần) | Máy tính Linux, Windows hoặc Mac, cáp, một Apple ID |
 | Người dùng cài | Mở link trong ứng dụng TestFlight | Phải cắm vào máy tính |
 | Hạn dùng | 90 ngày mỗi bản | 7 ngày, rồi cài lại |
 
@@ -45,10 +45,22 @@ Apple chỉ cho cài app đã ký. Có hai cách:
 
 ### Apple ID miễn phí
 
-1. Trên Windows hoặc Mac, cài [Sideloadly](https://sideloadly.io) và nối iPhone bằng cáp.
-2. Kéo `bien-ban-unsigned.ipa` vào Sideloadly, nhập Apple ID, bấm Start. Nên dùng Apple ID phụ.
-3. Trên iPhone: Cài đặt, Cài đặt chung, VPN và Quản lý thiết bị, tin cậy Apple ID đó.
-4. Bật Chế độ nhà phát triển: Cài đặt, Quyền riêng tư và Bảo mật, Chế độ nhà phát triển, rồi khởi động lại máy.
+Nên tạo một Apple ID phụ cho việc này: công cụ cài app cần đăng nhập Apple ID. Không phải đổi Apple ID đang dùng trên iPhone.
+
+1. Cài công cụ trên máy tính:
+   - **Ubuntu:** tải file `.deb` của [iloader](https://github.com/nab138/iloader/releases/latest) (mã nguồn mở), rồi chạy trong thư mục chứa file đó:
+
+     ```bash
+     sudo apt install usbmuxd ./iloader-linux-amd64.deb
+     ```
+
+   - **Windows, Mac:** iloader cũng có bản tương ứng; hoặc dùng [Sideloadly](https://sideloadly.io). Windows cần cài thêm iTunes.
+2. Nối iPhone bằng cáp, mở khóa máy, chọn Tin cậy.
+3. Trong iloader: đăng nhập Apple ID phụ, chọn mục nhập file IPA, chọn `bien-ban-unsigned.ipa`.
+4. Trên iPhone: Cài đặt, Cài đặt chung, VPN và Quản lý thiết bị, tin cậy Apple ID đó.
+5. Bật Chế độ nhà phát triển: Cài đặt, Quyền riêng tư và Bảo mật, Chế độ nhà phát triển, rồi khởi động lại máy. Mục này chỉ hiện sau khi đã cài app ở bước 3.
+
+App hết hạn sau 7 ngày. Cài ngay trước hôm demo một ngày để còn thời gian xử lý lỗi.
 
 ## 4. Kết nối máy chủ
 
