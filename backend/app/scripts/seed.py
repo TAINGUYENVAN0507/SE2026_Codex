@@ -1,12 +1,14 @@
 """Script seed dữ liệu mẫu cho môi trường phát triển và kiểm thử.
 
-Tạo 1 tài khoản người dùng demo, 1 cuộc họp trạng thái ready kèm các speaker,
-phân đoạn transcript, bản tóm tắt summary và 2 action items.
+Tạo 3 tài khoản dùng chung mật khẩu, 1 cuộc họp trạng thái ready kèm các speaker,
+phân đoạn transcript, bản tóm tắt summary và 2 action items; 1 nhóm được chia sẻ cuộc họp đó
+và vài tin nhắn.
 Script đảm bảo tính idempotent: chạy lại nhiều lần không sinh bản ghi trùng.
 """
 
 import json
 import os
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -15,16 +17,27 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.models.action_item import ActionItem
+from app.db.models.group import Group, GroupMember
 from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
 from app.db.session import get_session_factory
+from app.services.conversations_service import (
+    list_user_conversations,
+    open_direct_conversation,
+    send_conversation_message,
+)
+from app.services.groups_service import add_member_by_email, create_user_group
+from app.services.shares_service import create_meeting_share
 
 DEMO_USER_ID = "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"
 DEMO_USER_EMAIL = "demo@meeting.local"
 DEMO_USER_NAME = "Demo User"
 DEMO_MEETING_ID = "8f6c2a1e-b2c3-4d4e-8f9a-0b1c2d3e4f5a"
+LAN_EMAIL = "lan@meeting.local"
+MINH_EMAIL = "minh@meeting.local"
+DEMO_GROUP_NAME = "Nhóm dự án"
 
 
 def _load_json_fixture(fixture_name: str) -> dict[str, Any]:
@@ -36,6 +49,68 @@ def _load_json_fixture(fixture_name: str) -> dict[str, Any]:
         with open(fixture_path, encoding="utf-8") as f:
             return json.load(f)
     return {}
+
+
+def _ensure_user(session: Session, email: str, name: str, user_id: str) -> tuple[User, bool]:
+    """Trả về tài khoản theo email, tạo mới bằng SEED_DEMO_PASSWORD nếu chưa có."""
+    user = session.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if user:
+        return user, False
+    raw_password = os.environ.get("SEED_DEMO_PASSWORD")
+    if not raw_password:
+        raise ValueError(
+            "Thiếu biến môi trường SEED_DEMO_PASSWORD bắt buộc để seed tài khoản demo."
+        )
+    user = User(
+        id=user_id,
+        email=email,
+        display_name=name,
+        password_hash=hash_password(raw_password),
+    )
+    session.add(user)
+    session.flush()
+    return user, True
+
+
+def _seed_sharing(session: Session, owner: User, lan: User, minh: User) -> dict[str, int]:
+    """Tạo nhóm, chia sẻ cuộc họp demo và tin nhắn qua đúng service mà API dùng."""
+    stats = {"groups_created": 0, "shares_created": 0, "messages_created": 0}
+
+    group_id = session.scalar(
+        select(Group.id)
+        .where(Group.owner_id == owner.id, Group.name == DEMO_GROUP_NAME)
+        .order_by(Group.created_at)
+        .limit(1)
+    )
+    if group_id is None:
+        group_id = create_user_group(session, owner.id, DEMO_GROUP_NAME).id
+        stats["groups_created"] += 1
+    for member in (lan, minh):
+        if session.get(GroupMember, (group_id, member.id)) is None:
+            add_member_by_email(session, group_id, owner.id, member.email)
+
+    _, shared = create_meeting_share(session, DEMO_MEETING_ID, owner.id, group_id=group_id)
+    stats["shares_created"] += shared
+
+    group_chat = next(
+        c.id for c in list_user_conversations(session, owner.id).items if c.group_id == group_id
+    )
+    direct_chat = open_direct_conversation(session, owner.id, lan.email)[0].id
+    script: list[tuple[str, User, dict[str, str]]] = [
+        (group_chat, owner, {"body": "Mình gửi biên bản họp sprint 42, mọi người xem giúp nhé."}),
+        (group_chat, owner, {"meeting_id": DEMO_MEETING_ID}),
+        (group_chat, lan, {"body": "Mình đọc rồi, phần công việc ghi đủ."}),
+        (group_chat, minh, {"body": "Phần API upload mình xong đúng hạn."}),
+        (direct_chat, lan, {"body": "Bạn xem lại giúp mình hạn của việc đầu tiên nhé?"}),
+    ]
+    for index, (conversation_id, sender, content) in enumerate(script):
+        # Cùng client_message_id nên chạy lại seed không sinh tin thứ hai.
+        client_id = uuid.uuid5(uuid.NAMESPACE_URL, f"seed:{conversation_id}:{index}")
+        _, created = send_conversation_message(
+            session, conversation_id, sender.id, client_message_id=str(client_id), **content
+        )
+        stats["messages_created"] += created
+    return stats
 
 
 def run_seed(session: Session) -> dict[str, int]:
@@ -52,23 +127,14 @@ def run_seed(session: Session) -> dict[str, int]:
         "action_items_created": 0,
     }
 
-    # 1. Tạo User demo nếu chưa tồn tại
-    user = session.execute(select(User).where(User.email == DEMO_USER_EMAIL)).scalar_one_or_none()
-    if not user:
-        raw_password = os.environ.get("SEED_DEMO_PASSWORD")
-        if not raw_password:
-            raise ValueError(
-                "Thiếu biến môi trường SEED_DEMO_PASSWORD bắt buộc để seed tài khoản demo."
-            )
-        user = User(
-            id=DEMO_USER_ID,
-            email=DEMO_USER_EMAIL,
-            display_name=DEMO_USER_NAME,
-            password_hash=hash_password(raw_password),
-        )
-        session.add(user)
-        session.flush()
-        stats["users_created"] += 1
+    # 1. Tạo ba tài khoản nếu chưa tồn tại
+    accounts = [
+        _ensure_user(session, DEMO_USER_EMAIL, DEMO_USER_NAME, DEMO_USER_ID),
+        _ensure_user(session, LAN_EMAIL, "Lan", "2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e"),
+        _ensure_user(session, MINH_EMAIL, "Minh", "3c4d5e6f-7a8b-4c0d-9e2f-3a4b5c6d7e8f"),
+    ]
+    user, lan, minh = (account for account, _ in accounts)
+    stats["users_created"] = sum(created for _, created in accounts)
 
     # 2. Tạo Meeting demo nếu chưa tồn tại
     meeting = session.execute(
@@ -188,6 +254,9 @@ def run_seed(session: Session) -> dict[str, int]:
     session.flush()
 
     session.commit()
+
+    # 7. Nhóm, lượt chia sẻ và tin nhắn
+    stats.update(_seed_sharing(session, user, lan, minh))
     return stats
 
 
