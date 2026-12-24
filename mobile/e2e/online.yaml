@@ -9,9 +9,10 @@ name: online
 - extendedWaitUntil:
     visible: Kết nối máy chủ
     timeout: 90000
-- takeScreenshot: 01-ket-noi
 - tapOn: Địa chỉ máy chủ
 - inputText: ${SERVER}
+# Chụp sau khi gõ: chữ có trong cây trợ năng trước khi trang vẽ xong, chụp sớm hơn ra màn trắng.
+- takeScreenshot: 01-ket-noi
 - pressKey: Enter
 - extendedWaitUntil:
     visible: Chào mừng trở lại
