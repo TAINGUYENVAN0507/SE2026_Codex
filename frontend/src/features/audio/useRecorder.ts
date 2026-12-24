@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isNativeApp } from '../native/app'
 import { useNativeRecorder } from '../native/useNativeRecorder'
 import { DEFAULT_UPLOAD_CONFIG } from './validation'
+import { recordingFileName } from './recordingName'
 
 export type RecorderStatus =
   | 'idle'
@@ -140,7 +141,7 @@ function useBrowserRecorder(
           : instance.mimeType.includes('ogg')
             ? 'ogg'
             : 'webm'
-        const file = new File(chunks, `Ban_ghi_${Date.now()}.${extension}`, {
+        const file = new File(chunks, recordingFileName(extension), {
           type: instance.mimeType,
         })
         onRecordedRef.current(

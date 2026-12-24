@@ -2523,25 +2523,40 @@ mark {
     opacity: 1;
   }
   .new-page {
-    padding: 0 18px;
-    margin-top: 26px;
+    padding: 0 16px;
+    margin-top: 20px;
+  }
+  .new-page .back-link {
+    font-size: 13px;
+    min-height: 44px;
+    margin-bottom: 12px;
   }
   .new-page h1 {
     font-size: 25px;
   }
   .create-card {
-    padding: 22px 18px;
-    margin-top: 24px;
+    padding: 20px 16px;
+    margin-top: 20px;
   }
   .source-tabs button {
-    font-size: 11px;
+    font-size: 13px;
+    min-height: 44px;
     padding: 10px;
+  }
+  .recorder-status {
+    font-size: 13px;
+  }
+  .recorder-panel .button,
+  .dropzone .button,
+  .create-footer .button {
+    min-height: 44px;
+    font-size: 13px;
   }
   .dropzone {
     padding: 25px 12px;
   }
   .dropzone p {
-    font-size: 9px;
+    font-size: 12px;
   }
   .selected-audio {
     padding: 14px;
@@ -2558,21 +2573,29 @@ mark {
     min-width: 100px;
   }
   .selected-file-heading strong {
-    font-size: 11px;
+    font-size: 13px;
+  }
+  .selected-file-heading p,
+  .local-audio-note {
+    font-size: 12px;
   }
   .selected-file-heading .button {
-    font-size: 9px;
+    font-size: 12px;
+    min-height: 44px;
   }
   .advanced-fields {
     grid-template-columns: 1fr;
     gap: 18px;
   }
   .privacy-description {
-    font-size: 9px;
+    font-size: 12px;
     margin-left: 0;
   }
   .consent-check {
-    font-size: 10px;
+    font-size: 12px;
+  }
+  .form-error {
+    font-size: 12px;
   }
   .login-page {
     display: block;
@@ -2587,7 +2610,7 @@ mark {
     display: none;
   }
   .login-form-zone {
-    padding: 40px 24px;
+    padding: 32px 24px;
     align-items: flex-start;
     min-height: 75dvh;
   }
@@ -2596,6 +2619,16 @@ mark {
   }
   .login-form h2 {
     font-size: 27px;
+  }
+  .login-submit {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .password-field button {
+    min-width: 44px;
+    min-height: 44px;
+    top: 0;
+    right: 0;
   }
 }
 @media (max-width: 360px) {

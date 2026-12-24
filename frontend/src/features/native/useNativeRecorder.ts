@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RecorderStatus } from '../audio/useRecorder'
+import { recordingFileName } from '../audio/recordingName'
 import { isNativeApp, meetingApp, type RecordingStatus } from './app'
 
 export const READ_CHUNK_BYTES = 1024 * 1024
@@ -15,7 +16,7 @@ async function readRecording(size: number, type: string): Promise<File> {
     parts.push(part)
     offset += part.length
   }
-  return new File(parts, `Ban_ghi_${Date.now()}.m4a`, { type })
+  return new File(parts, recordingFileName('m4a'), { type })
 }
 
 /** Ghi âm bằng app: micro do app giữ nên tắt màn hình hoặc chuyển ứng dụng vẫn ghi tiếp.
