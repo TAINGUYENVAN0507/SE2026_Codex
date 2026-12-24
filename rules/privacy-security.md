@@ -40,6 +40,7 @@ Yêu cầu "no secret recording", kiểm chứng bằng PRIV-01…09:
 - Chỉ gọi `getUserMedia` trong handler của nút bấm, sau khi người dùng đã tick consent. Không gọi khi mở trang.
 - Trong lúc ghi: indicator đỏ, đồng hồ đếm, `aria-live` "Đang ghi âm".
 - Dừng hoặc hủy: gọi `track.stop()` cho mọi track. Rời trang thì cleanup.
+- App điện thoại (`mobile/`): cùng các luật trên. Lúc ghi luôn có thông báo của hệ điều hành (Android) hoặc chấm micro (iOS); bản ghi tạm bị xóa ngay khi trang nhận xong. `http` chỉ dùng cho máy chủ trong mạng nội bộ.
 - Không tự upload. Chỉ gửi khi người dùng bấm "Tải lên".
 
 ## Gửi dữ liệu ra ngoài

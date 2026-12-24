@@ -23,6 +23,7 @@ flowchart LR
 | Thành phần | Thư mục | Trách nhiệm | Không làm | Owner | Trạng thái |
 |---|---|---|---|---|---|
 | React SPA | `frontend/` | Upload, recorder có consent, theo dõi xử lý, sửa transcript/speaker/summary/action items, export | Không chạy AI. Không giữ trạng thái xử lý: sau khi refresh, đọc lại từ server. | A | ✓ gọi API thật; E2E Playwright trên stack thật |
+| App điện thoại | `mobile/` | Mở giao diện web của máy chủ đã chọn; ghi âm khi tắt màn hình; lưu và gửi file xuất | Không có giao diện nghiệp vụ riêng, không giữ dữ liệu cuộc họp | C | ✓ Android và iOS, CI chạy trên máy ảo |
 | nginx | `infra/` | Phục vụ file static, reverse proxy `/api`, giới hạn kích thước upload | | B | ✓ `infra/docker/nginx.conf`; chặn `/metrics` |
 | FastAPI | `backend/app/` | Auth, CRUD meeting, upload, chỉnh sửa có audit, lịch sử, export | Không chạy AI | B | ✓ auth, CRUD, upload, chỉnh sửa, export, xóa meeting và tài khoản; `meetings.py` còn lớn (đang tách, BE-12) |
 | Worker | `backend/app/worker/` | Claim job, lease, heartbeat, retry cấp job, gọi `run_job()`, persist kết quả | Không tự xử lý audio | B | ✓ lease, heartbeat, reaper, retry; `/metrics` có thời lượng từng stage |

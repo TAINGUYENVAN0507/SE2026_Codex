@@ -10,6 +10,7 @@ Tài liệu chung của nhóm, **được commit**. Cấu trúc dự án và quy
 | `privacy/` | Chính sách dữ liệu: consent, retention, dữ liệu gửi ra ngoài, quy trình xóa | `data-policy.md` | B, cả nhóm review |
 | `milestones/` | Biên bản các mốc tích hợp | `M0.md` … `M4.md` | Cả nhóm |
 | `demo/` | Kịch bản demo, ảnh chụp, link video | — | Cả nhóm |
+| `mobile.md` | App Android và iOS: cài, kết nối, demo, kiểm thử | `mobile.md` | Nhóm trưởng |
 | `deploy/` | Deploy production, luồng CI/CD, chạy GPU, tunnel | `README.md` | Nhóm trưởng |
 
 Quy tắc:

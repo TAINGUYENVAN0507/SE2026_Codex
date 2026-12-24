@@ -1,0 +1,96 @@
+# App điện thoại (Android và iOS)
+
+Một dự án [Capacitor](https://capacitorjs.com) trong [`mobile/`](../mobile/) tạo ra cả hai bản. App dùng đúng giao diện web của nhóm, thêm phần chỉ điện thoại mới làm được:
+
+| Phần | Trên trình duyệt | Trong app |
+|---|---|---|
+| Ghi âm | Micro của trình duyệt, phải mở bằng HTTPS và giữ tab mở | Micro của máy; tắt màn hình hoặc sang ứng dụng khác vẫn ghi |
+| Xuất biên bản | Tải file về | Mở bảng chia sẻ: lưu vào máy, gửi Zalo, email |
+| Máy chủ | Địa chỉ trên thanh trình duyệt | Nhập một lần, app nhớ; đổi ở Cài đặt, mục Ứng dụng |
+| Mất kết nối | Trang lỗi của trình duyệt | Trang giải thích, cho thử lại hoặc nhập địa chỉ khác |
+
+App chỉ là giao diện: nhận dạng giọng nói và tóm tắt vẫn chạy trên máy chủ, nên điện thoại phải kết nối được máy chủ.
+
+## 1. Lấy file cài
+
+Mỗi lần mã đổi, workflow [`mobile`](../.github/workflows/mobile.yml) build cả hai bản. Mở lần chạy mới nhất trên GitHub Actions, phần Artifacts:
+
+- `bien-ban-android`: `bien-ban.apk`.
+- `bien-ban-ios`: `bien-ban-unsigned.ipa`, chưa ký, dùng cho mục 3.
+
+## 2. Cài trên Android (8.0 trở lên)
+
+1. Chép `bien-ban.apk` vào điện thoại và mở. Lần đầu, Android hỏi quyền cài từ nguồn này, chọn Cho phép.
+2. Cài đè bản cũ báo lỗi thì gỡ bản cũ trước: mỗi lần build ký bằng một khóa thử nghiệm khác nhau.
+
+## 3. Cài trên iPhone (iOS 16 trở lên)
+
+Apple chỉ cho cài app đã ký. Có hai cách:
+
+| | TestFlight | Apple ID miễn phí |
+|---|---|---|
+| Cần | Apple Developer Program, 99 USD mỗi năm, chờ Apple duyệt | Máy Windows hoặc Mac, cáp, một Apple ID |
+| Người dùng cài | Mở link trong ứng dụng TestFlight | Phải cắm vào máy tính |
+| Hạn dùng | 90 ngày mỗi bản | 7 ngày, rồi cài lại |
+
+### TestFlight
+
+1. Đăng ký [Apple Developer Program](https://developer.apple.com/programs/enroll/).
+2. Trên [App Store Connect](https://appstoreconnect.apple.com): tạo app với Bundle ID `vn.se2026t05.bienban`; vào Users and Access, mục Integrations, tạo API key quyền Admin.
+3. Trên GitHub, Settings, Secrets and variables, Actions, thêm bốn secret:
+   - `APPLE_TEAM_ID`: Team ID ở trang Membership.
+   - `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`: hiện cạnh key vừa tạo.
+   - `APP_STORE_CONNECT_KEY`: toàn bộ nội dung file `.p8`.
+4. Chạy workflow [`mobile-testflight`](../.github/workflows/mobile-testflight.yml). Apple xử lý xong thì thêm người thử trong tab TestFlight.
+
+### Apple ID miễn phí
+
+1. Trên Windows hoặc Mac, cài [Sideloadly](https://sideloadly.io) và nối iPhone bằng cáp.
+2. Kéo `bien-ban-unsigned.ipa` vào Sideloadly, nhập Apple ID, bấm Start. Nên dùng Apple ID phụ.
+3. Trên iPhone: Cài đặt, Cài đặt chung, VPN và Quản lý thiết bị, tin cậy Apple ID đó.
+4. Bật Chế độ nhà phát triển: Cài đặt, Quyền riêng tư và Bảo mật, Chế độ nhà phát triển, rồi khởi động lại máy.
+
+## 4. Kết nối máy chủ
+
+Trên máy chạy demo:
+
+```bash
+scripts/demo_local.sh start --lan
+```
+
+Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:5173`. Điện thoại và máy này phải cùng Wi-Fi.
+
+- Wi-Fi của trường thường chặn các máy gọi nhau. Khi đó bật điểm phát sóng trên điện thoại, cho máy chạy demo vào mạng đó, rồi chạy lại lệnh trên để lấy địa chỉ mới.
+- Tường lửa của máy chạy demo phải mở cổng 5173.
+- iPhone hỏi quyền tìm thiết bị trong mạng cục bộ: chọn Cho phép, rồi bấm Kết nối lần nữa.
+- Máy chủ ngoài mạng nội bộ phải dùng `https`; app từ chối `http` ra Internet. Bản Docker Compose chạy chế độ production, cookie đăng nhập chỉ đi qua `https`, nên cũng cần `https`.
+
+## 5. Quyền riêng tư
+
+- Chỉ ghi âm sau khi tích ô đồng ý và bấm nút. Lúc ghi, Android hiện thông báo cố định, iOS hiện chấm màu cam.
+- Bản ghi tạm nằm trong vùng riêng của app, không sao lưu lên đám mây, và bị xóa ngay khi trang nhận xong. Vuốt tắt app lúc đang ghi thì bản ghi bị hủy.
+- Không tự tải lên: chỉ gửi khi bấm Tạo biên bản.
+
+Chi tiết: [`privacy/data-policy.md`](privacy/data-policy.md), mục 2.
+
+## 6. Sửa và kiểm thử
+
+| Phần | File |
+|---|---|
+| Trang nhập máy chủ | `mobile/www/index.html` |
+| Ghi âm, nhớ máy chủ (Android) | `mobile/android/app/src/main/java/vn/se2026t05/bienban/` |
+| Ghi âm, nhớ máy chủ (iOS) | `mobile/ios/App/App/` |
+| Phía web gọi vào app | `frontend/src/features/native/` |
+
+```bash
+cd mobile && npm ci && npm test          # trang nhập máy chủ
+npx cap sync android && cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+CI chạy thêm app thật trên máy ảo Android và iPhone, với backend thật và pipeline giả ([`mobile/e2e/`](../mobile/e2e/)): nhập máy chủ, đăng nhập, ghi âm, tải lên, xuất file, rồi tắt máy chủ để thử mất kết nối. Ảnh chụp từng bước nằm trong artifact `android-e2e` và `ios-e2e`.
+
+## 7. Giới hạn đã biết
+
+- Chưa có trên Google Play và App Store.
+- Không có thông báo đẩy khi xử lý xong.
+- App bị hệ điều hành tắt hẳn thì có thể phải đăng nhập lại, vì cookie phiên không có hạn dài.
