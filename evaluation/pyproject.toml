@@ -24,13 +24,15 @@ asr-spike = [
     "nvidia-cublas-cu12>=12,<13; sys_platform == 'linux'",
     "nvidia-cudnn-cu12>=9,<10; sys_platform == 'linux'",
 ]
+# Dựng bộ vimd của benchmark ASR từ file parquet gốc: uv run --group bench-data. CI không cài.
+bench-data = ["pyarrow>=21"]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["datasets/tests", "normalizer", "wer", "spikes", "diarization", "performance", "summary_rubric", "noisy_audio"]
-pythonpath = ["datasets", "normalizer", "wer", "spikes/asr", "diarization", "performance", "summary_rubric", "noisy_audio"]
+testpaths = ["datasets/tests", "normalizer", "wer", "spikes", "diarization", "performance", "summary_rubric", "noisy_audio", "benchmark"]
+pythonpath = ["datasets", "normalizer", "wer", "spikes/asr", "diarization", "performance", "summary_rubric", "noisy_audio", "benchmark"]
 addopts = "-ra --strict-markers --import-mode=importlib --doctest-modules"
 
 [tool.ruff]

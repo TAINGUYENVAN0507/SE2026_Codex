@@ -49,6 +49,11 @@ def test_valid_rows_pass():
         ({"license": "CC-BY-NC-SA-4.0", "purpose": "wer;demo"}, "phi thương mại"),
         ({"source": "internal", "license": "internal-consent"}, "consent_ref"),
         ({"kind": "noisy_real"}, "condition"),
+        ({"license": "CC-BY-NC-ND-4.0", "purpose": "wer;demo"}, "phi thương mại"),
+        (
+            {"source": "vimd", "ref_path": "refs/v.txt", "ref_reviewed_by": "ViMD"},
+            "phải nằm trong raw/",
+        ),
         ({"duration_sec": "abc"}, "duration_sec"),
         ({"duration_sec": "0"}, "duration_sec"),
         ({"num_speakers": "0"}, "num_speakers"),

@@ -1,0 +1,157 @@
+# Các hệ thống được so. Chốt trước khi chạy; thêm bớt sau đó phải ghi lý do trong PROTOCOL.md.
+#
+# engine:
+#   product     engines.asr_engine() của pipeline, đúng đường mà worker gọi; `env` là cấu hình
+#   whisper     model dạng Whisper chạy bằng faster-whisper, cùng tham số giải mã với sản phẩm
+#   whisper_chunks  như trên, nhưng mỗi đoạn VAD chỉ giải mã một lần: dành cho PhoWhisper, model được
+#               huấn luyện không có token thời gian nên bịa thêm chữ nếu chạy như sản phẩm
+#   transducer  Zipformer RNN-T chạy bằng sherpa-onnx, cùng cách cắt đoạn với Gipformer trong sản phẩm
+#   llama       Qwen3-ASR GGUF Q8 chạy bằng llama.cpp b13681 (CUDA), cùng cách cắt đoạn
+#
+# word_timestamps, licence: theo tài liệu của model và runtime, không phải kết quả đo.
+
+systems:
+  - id: before
+    name: Whisper large-v3-turbo
+    engine: product
+    env: {ASR_SECOND: none}
+    device: cuda
+    params: 809M
+    licence: MIT
+    open_licence: true
+    word_timestamps: true
+    repeats: 3
+    source_url: https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo
+
+  - id: after
+    name: Whisper large-v3-turbo + Gipformer
+    engine: product
+    env: {ASR_SECOND: gipformer}
+    device: cuda
+    params: 809M + 68M
+    licence: MIT + CC BY-NC 4.0
+    open_licence: false
+    word_timestamps: true
+    repeats: 3
+    source_url: ../../docs/adr/0005-dual-asr.md
+
+  - id: whisper-large-v3
+    name: Whisper large-v3
+    engine: whisper
+    repo: Systran/faster-whisper-large-v3
+    revision: edaa852ec7e145841d8ffdb056a99866b5f0a478
+    device: cuda
+    params: 1550M
+    licence: MIT
+    open_licence: true
+    word_timestamps: true
+
+  - id: whisper-medium
+    name: Whisper medium
+    engine: whisper
+    repo: Systran/faster-whisper-medium
+    revision: 08e178d48790749d25932bbc082711ddcfdfbc4f
+    device: cuda
+    params: 769M
+    licence: MIT
+    open_licence: true
+    word_timestamps: true
+
+  - id: whisper-small
+    name: Whisper small
+    engine: whisper
+    repo: Systran/faster-whisper-small
+    revision: 536b0662742c02347bc0e980a01041f333bce120
+    device: cuda
+    params: 244M
+    licence: MIT
+    open_licence: true
+    word_timestamps: true
+
+  - id: phowhisper-large
+    name: PhoWhisper-large
+    engine: whisper_chunks
+    repo: mad1999/pho-whisper-large-ct2
+    revision: 917791a9698940000bf0a54878f92ece5bd290a2
+    device: cuda
+    params: 1550M
+    licence: BSD-3-Clause
+    open_licence: true
+    word_timestamps: true
+
+  - id: phowhisper-medium
+    name: PhoWhisper-medium
+    engine: whisper_chunks
+    repo: mad1999/pho-whisper-medium-ct2
+    revision: 9521a9d19f5481bd886e61539c60f6505e46c1de
+    device: cuda
+    params: 769M
+    licence: BSD-3-Clause
+    open_licence: true
+    word_timestamps: true
+
+  - id: phowhisper-small
+    name: PhoWhisper-small
+    engine: whisper_chunks
+    repo: mad1999/pho-whisper-small-ct2
+    revision: 9b086d1fca43d39efa2fde11f75b3968151d7d09
+    device: cuda
+    params: 244M
+    licence: BSD-3-Clause
+    open_licence: true
+    word_timestamps: true
+
+  - id: gipformer
+    name: Gipformer 1.5
+    engine: transducer
+    repo: g-group-ai-lab/gipformer1.5-68M-rnnt
+    revision: c9afce3d7b1920daf60b32685e7aa3dca2c6fe52
+    files: [encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx, tokens.txt]
+    device: cpu
+    params: 68M
+    licence: CC BY-NC 4.0
+    open_licence: false
+    word_timestamps: true
+
+  - id: zipformer-30m
+    name: Zipformer-30M (hynt)
+    engine: transducer
+    repo: hynt/Zipformer-30M-RNNT-6000h
+    revision: ad6f873b5f5b6ed083821253a88d81afed2505c4
+    # File bảng token của repo này tên là config.json.
+    files:
+      - encoder-epoch-20-avg-10.int8.onnx
+      - decoder-epoch-20-avg-10.int8.onnx
+      - joiner-epoch-20-avg-10.int8.onnx
+      - config.json
+    device: cpu
+    params: 30M
+    licence: CC BY-NC-ND 4.0
+    open_licence: false
+    word_timestamps: true
+
+  - id: qwen3-asr-0.6b
+    name: Qwen3-ASR-0.6B
+    engine: llama
+    repo: ggml-org/Qwen3-ASR-0.6B-GGUF
+    revision: b98bf4381df3b400b929dcaff0dc83b6dafe221b
+    files: [Qwen3-ASR-0.6B-Q8_0.gguf, mmproj-Qwen3-ASR-0.6B-Q8_0.gguf]
+    device: cuda
+    params: 938M
+    licence: Apache-2.0
+    open_licence: true
+    # Mốc thời gian cần thêm Qwen3-ForcedAligner, model này không hỗ trợ tiếng Việt.
+    word_timestamps: false
+
+  - id: qwen3-asr-1.7b
+    name: Qwen3-ASR-1.7B
+    engine: llama
+    repo: ggml-org/Qwen3-ASR-1.7B-GGUF
+    revision: 3b2c29585c2180452ccb14d3b6b58127f352400d
+    files: [Qwen3-ASR-1.7B-Q8_0.gguf, mmproj-Qwen3-ASR-1.7B-Q8_0.gguf]
+    device: cuda
+    params: 2349M
+    licence: Apache-2.0
+    open_licence: true
+    # Mốc thời gian cần thêm Qwen3-ForcedAligner, model này không hỗ trợ tiếng Việt.
+    word_timestamps: false

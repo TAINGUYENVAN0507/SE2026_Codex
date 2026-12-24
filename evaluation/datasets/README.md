@@ -33,8 +33,8 @@ uv run python datasets/check_manifest.py --check-files
 | Cột | Bắt buộc | Giá trị |
 |---|---|---|
 | `id` | Có | Chữ thường, số, `-`, `_`. Không trùng. |
-| `source` | Có | `fleurs`, `common_voice`, `vivos`, `internal`, `musan` |
-| `kind` | Có | `read_speech`, `meeting`, `noisy_real`, `noisy_synthetic`. Report luôn tách riêng từng loại. |
+| `source` | Có | `fleurs`, `common_voice`, `vivos`, `internal`, `musan`, `vimd`, `ggroup` |
+| `kind` | Có | `read_speech`, `spontaneous` (nói tự nhiên, không phải cuộc họp), `meeting`, `noisy_real`, `noisy_synthetic`. Report luôn tách riêng từng loại. |
 | `split` | Không | Ví dụ `test`, `dev`, `pilot` |
 | `audio_path`, `ref_path`, `rttm_path` | `audio_path` bắt buộc | Đường dẫn tương đối từ thư mục `datasets/` |
 | `duration_sec` | Có | Số giây, lớn hơn 0 |

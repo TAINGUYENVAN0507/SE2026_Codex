@@ -1,0 +1,40 @@
+# Benchmark ASR
+
+Trả lời hai câu hỏi, dùng chung dữ liệu và cách chấm:
+
+1. Ghép Gipformer vào Whisper làm WER giảm bao nhiêu?
+2. Trong các model mã nguồn mở chạy được trên máy của nhóm, model nào phù hợp nhất để làm model chính?
+
+Dữ liệu, cách đo, tiêu chí và luật kết luận ở [PROTOCOL.md](PROTOCOL.md), chốt trước khi chạy.
+
+## Chạy lại
+
+```bash
+cd evaluation
+uv run python datasets/download.py fleurs_vi_test_tsv fleurs_vi_test_audio
+# Bộ vimd: tải 14 file gốc (6.2 GB), lệnh đầy đủ in ra khi thiếu file.
+uv run --group bench-data python benchmark/asr_suites.py fleurs vimd ggroup noisy long speed
+
+cd ../pipeline   # môi trường của pipeline, cần extra asr
+uv run python ../evaluation/benchmark/run_systems.py quality   # mọi hệ thống, mọi bộ
+uv run python ../evaluation/benchmark/run_systems.py speed     # chạy riêng, không chạy cùng việc khác
+
+cd ../evaluation
+uv run python benchmark/compare.py
+```
+
+- Model phải có sẵn trong cache Hugging Face, đúng `repo` và `revision` ở `systems.yaml`.
+- Qwen3-ASR cần llama.cpp b13681 bản CUDA, giải nén vào `datasets/raw/bench_tools/llama-b13681/`.
+- Chỉ chạy một phần: `--systems before after --suites fleurs vimd`. Bị ngắt thì chạy lại cùng lệnh.
+
+## Các file
+
+| File | Nội dung |
+|---|---|
+| `PROTOCOL.md` | Dữ liệu, cách đo, tiêu chí, luật kết luận, giới hạn |
+| `systems.yaml` | Các hệ thống được so, phiên bản ghim, giấy phép |
+| `asr_suites.py`, `checksums.csv` | Chọn clip có seed, dựng dữ liệu, sha256 |
+| `run_systems.py` | Chạy từng hệ thống, đo tốc độ và bộ nhớ |
+| `asr_stats.py`, `asr_text.py`, `asr_criteria.py` | Bootstrap ghép cặp, WER nguyên văn, tiêu chí |
+| `compare.py`, `asr_report.py` | Chấm và sinh báo cáo vào `results/<ngày>/` |
+| `runs/` | Output của các hệ thống trên `fleurs` và `noisy`, tốc độ, môi trường |

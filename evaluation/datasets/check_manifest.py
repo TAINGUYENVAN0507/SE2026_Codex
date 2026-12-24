@@ -33,10 +33,12 @@ COLUMNS = [
     "ref_reviewed_by",
     "notes",
 ]
-SOURCES = {"fleurs", "common_voice", "vivos", "internal", "musan"}
-KINDS = {"read_speech", "meeting", "noisy_real", "noisy_synthetic"}
+SOURCES = {"fleurs", "common_voice", "vivos", "internal", "musan", "vimd", "ggroup"}
+KINDS = {"read_speech", "spontaneous", "meeting", "noisy_real", "noisy_synthetic"}
 PURPOSES = {"wer", "der", "noisy", "rubric", "edge", "demo"}
-NON_COMMERCIAL = {"CC-BY-NC-SA-4.0", "CC-BY-NC-4.0"}
+NON_COMMERCIAL = {"CC-BY-NC-SA-4.0", "CC-BY-NC-4.0", "CC-BY-NC-ND-4.0"}
+# Không commit audio hay transcript của các nguồn này: giấy phép không cho phân phối lại.
+RAW_ONLY = {"vimd", "ggroup"}
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 PRIVATE_DIR = "private"
 
@@ -85,6 +87,11 @@ def check_rows(rows: list[dict[str, str]], base: Path | None = None) -> list[str
                 value = row.get(col, "")
                 if value and PurePosixPath(value).parts[:1] != (PRIVATE_DIR,):
                     err(f"{col} của dữ liệu tự ghi phải nằm trong {PRIVATE_DIR}/ (không commit)")
+        if row.get("source") in RAW_ONLY:
+            for col in ("audio_path", "ref_path"):
+                value = row.get(col, "")
+                if value and PurePosixPath(value).parts[:1] != ("raw",):
+                    err(f"{col} của {row['source']} phải nằm trong raw/ (không commit)")
         if row.get("kind") in {"noisy_real", "noisy_synthetic"} and not row.get("condition"):
             err("dữ liệu noisy phải ghi condition")
 

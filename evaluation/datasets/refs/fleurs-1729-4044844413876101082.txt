@@ -1,0 +1,1 @@
+Thí dụ, mỗi năm các sinh viên trường Bennet ở Bắc Carolina sẽ thiết kế một website về chuyến đi của họ tới Thủ phủ của Bang. Mỗi năm website này đều được mô hình hóa lại, tuy nhiên các phiên bản cũ vẫn được duy trì trạng thái trực tuyến để làm lưu niệm.
