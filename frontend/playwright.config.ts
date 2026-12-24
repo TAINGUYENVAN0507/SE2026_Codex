@@ -11,6 +11,7 @@ const cases: Record<string, string[]> = {
     'flows/chat.spec.ts',
     'flows/login.spec.ts',
     'flows/sign-up.spec.ts',
+    'flows/touch-inputs.spec.ts',
     'flows/keyboard.spec.ts',
     'flows/upload.spec.ts',
     'flows/upload-reused-key.spec.ts',
