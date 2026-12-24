@@ -90,8 +90,9 @@ Với PostgreSQL từ `docker-compose.yml` hiện tại, môi trường backend 
 Tạo tài khoản bằng `uv run python -m app.scripts.create_user --email <email> --name <tên>`;
 CLI hỏi mật khẩu, không đưa mật khẩu vào tham số dòng lệnh.
 Nếu seed dữ liệu mẫu, cung cấp `SEED_DEMO_PASSWORD` trong môi trường backend,
-chạy `uv run python -m app.scripts.seed`, rồi bỏ biến đó. Tài khoản seed là
-`demo@meeting.local`. Nếu máy có biến `DEBUG=release`, đặt `DEBUG=false` trong
+chạy `uv run python -m app.scripts.seed`, rồi bỏ biến đó. Seed tạo ba tài khoản cùng
+mật khẩu đó: `demo@meeting.local` (chủ cuộc họp và nhóm), `lan@meeting.local`,
+`minh@meeting.local` (người xem qua nhóm), kèm vài tin nhắn. Nếu máy có biến `DEBUG=release`, đặt `DEBUG=false` trong
 terminal chạy backend vì cấu hình này yêu cầu boolean.
 
 Đăng xuất xóa query cache và dữ liệu xem thử trong bộ nhớ. Tab Lịch sử hỗ trợ

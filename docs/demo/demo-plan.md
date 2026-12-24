@@ -73,7 +73,8 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 
 - [ ] Tập toàn bộ kịch bản ở mục 5 hai lần, bấm giờ.
 - [ ] Tạo tài khoản thứ hai cho Lan bằng trang "Tạo tài khoản" (`lan@example.com`), dùng cho phần chia sẻ.
-- [ ] Đối chiếu tên nút trong mục 5.1 với giao diện thật.
+- [ ] Đối chiếu tên nút trong mục 5.1 với giao diện thật. Phần nhóm và chia sẻ đã khớp ngày 24/12; phần tin nhắn chờ giao diện chat.
+- [ ] Muốn có sẵn nhóm, lượt chia sẻ và tin nhắn để tập: chạy `uv run python -m app.scripts.seed` trong `backend/` với biến `SEED_DEMO_PASSWORD`. Seed tạo `demo@meeting.local`, `lan@meeting.local`, `minh@meeting.local`. Cuộc họp mẫu này không có file âm thanh nên không dùng để diễn phần nghe lại.
 - [ ] Xử lý sẵn một bản của cuộc họp mẫu, đặt tên "Họp nhóm tuần 15 (bản chuẩn bị)". Đây là phương án dự phòng nếu lúc demo xử lý lỗi hoặc chậm.
 - [ ] Hạn mức free tier của Gemini tính theo ngày, reset lúc nửa đêm giờ Thái Bình Dương (15:00 giờ Việt Nam vào tháng 12). Mỗi lần xử lý chỉ gọi LLM một lần, nhưng tránh bấm "chạy lại tóm tắt" nhiều lần trong ngày demo.
 
