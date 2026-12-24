@@ -102,7 +102,7 @@ git checkout vantuong && git fetch origin && git merge origin/main
 
 Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên API giả lập nên không phải chờ B.
 
-### 7. [ ] Danh sách hội thoại (FE-22)
+### 7. [x] Danh sách hội thoại (FE-22)
 
 - **Việc:** route `/messages`, mục "Tin nhắn" trên thanh đầu trang. Mỗi dòng có tên người hoặc nhóm, tin cuối, giờ, số chưa đọc. Nút "Tin nhắn mới" nhập email để mở hội thoại; trang Nhóm có nút mở hội thoại của nhóm.
 - **File:** thư mục mới `src/features/chat/`, trang mới trong `src/pages/`.
@@ -111,7 +111,7 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
   - `feat(frontend): list conversations with their last message (FE-22)`
   - `feat(frontend): start a conversation by email or from a group (FE-22)`
 
-### 8. [ ] Khung chat (FE-22)
+### 8. [x] Khung chat (FE-22)
 
 - **Việc:** route `/messages/:conversationId`. Hiện tin theo `seq`, gửi tin, cuộn lên để tải tin cũ bằng `before`, lấy tin mới bằng `after` mỗi 3 giây.
 - **Xong khi:**
@@ -125,19 +125,19 @@ Bắt đầu ngay khi PR Đợt 1 của A đã merge; việc 7–10 chạy trên
   - `feat(frontend): send messages and retry a failed one without duplicates (FE-22)`
   - `feat(frontend): load older messages and keep the scroll position (FE-22)`
 
-### 9. [ ] Thẻ cuộc họp trong chat (FE-22)
+### 9. [x] Thẻ cuộc họp trong chat (FE-22)
 
 - **Việc:** nút đính kèm trong khung chat mở danh sách cuộc họp của mình để gửi. Hộp thoại Chia sẻ thêm nút "Gửi vào tin nhắn".
 - **Xong khi:** trước khi gửi có câu báo người nhận sẽ xem được cuộc họp; thẻ có tiêu đề, ngày, trạng thái, bấm vào mở cuộc họp; `available=false` thì hiện "Không còn được chia sẻ" và không bấm được.
 - **Message:** `feat(frontend): send a meeting as a card in a conversation (FE-22)`
 
-### 10. [ ] Số tin chưa đọc (FE-22)
+### 10. [x] Số tin chưa đọc (FE-22)
 
 - **Việc:** số trên mục "Tin nhắn" và trên từng hội thoại. Gọi `PUT /conversations/{id}/read` khi đã thấy tin cuối và tab đang hiện.
 - **Xong khi:** tab bị ẩn thì không đánh dấu đã đọc; quá 99 hiện "99+"; trình đọc màn hình đọc "3 tin chưa đọc", không chỉ đọc số.
 - **Message:** `feat(frontend): show unread counts and mark conversations as read (FE-22)`
 
-### 11. [ ] Test trình duyệt và bàn phím cho chat (FE-22, PRIV-19)
+### 11. [x] Test trình duyệt và bàn phím cho chat (FE-22, PRIV-19)
 
 - **Bắt đầu khi:** PR Đợt 2 của B đã vào `main`.
 - **Kịch bản:** hai tài khoản nhắn qua lại; gửi thẻ cuộc họp, người kia mở được; thu hồi thì thẻ thành "Không còn được chia sẻ"; làm hết các bước chỉ bằng bàn phím; khung nhỏ 375 px không tràn ngang.
@@ -176,3 +176,18 @@ Bước 0 đã hoàn thành tại `4c3dfd3`; Đợt 1 được phép push/mở P
 ### Kiểm tra trước PR riêng
 
 Đã đồng bộ main sau PR #123 (`4c3dfd3`) không conflict, source FE-21 không đổi. Kiểm lại 549 test/102 file, lint/format/typecheck/build và API drift đều đạt; coverage 91,22% dòng / 86,86% nhánh. Bộ E2E 5/5 không retry giữ nguyên do source và cấu hình không đổi. [Bằng chứng trước PR](../../docs/evidence/final/fe21-pr-ready-2026-12-23.json). Push/mở PR Đợt 1 theo yêu cầu người phụ trách, không tự merge; 7–11 vẫn chưa bắt đầu.
+
+## Tiến độ Đợt 2 local — 24/12
+
+Đợt 1 đã merge qua PR #135; nhánh đã nhận main `d6ac797` gồm API chat PR #134 và seed PR #138 trước khi làm Đợt 2. Việc 7–11 bên trên được tick theo kết quả triển khai/kiểm chứng local; chưa có nghĩa đã được CI GitHub hay nhóm trưởng merge.
+
+- Việc 7 — Danh sách/mở hội thoại: `04d12d4`, `c733a47`.
+- Việc 8 — Đọc/gửi/lịch sử: `f5510ac`, `cf9f298`, `92ba139`.
+- Việc 9 — Thẻ cuộc họp: `2a91dd1`.
+- Việc 10 — Chưa đọc/đánh dấu: `75a08ca`.
+- Việc 11 — E2E hai tài khoản: `d5b6bb6`; axe/bàn phím/mobile: `f00d190`.
+- Sửa lỗi phát hiện qua QA: `0d44e5c` (h1 mobile), `a76e950` (cache chia sẻ, router state và response muộn sau mất quyền), `6a75117` (giữ tin cuối khi ô soạn đổi chiều cao, vẫn giữ vị trí đang đọc tin cũ).
+
+Người phụ trách chọn **giữ local đến khi hoàn tất**, thay cho mốc mở PR nháp sớm sau việc 8 của issue #137. Chưa push/mở PR Đợt 2 và không tự merge. Chờ phép công bố; hồ sơ chi tiết và giới hạn nằm ở [FE-22](../../docs/frontend/FE-22.md).
+
+Kiểm cuối sau sửa cuộn: 577 test / 107 file; coverage 91,39% dòng / 85,36% nhánh; lint/format/typecheck/build/gen API đều đạt, schema không drift. E2E bản cuối 5/5 liên tiếp không retry; 16 ảnh 1440/375 không axe/overflow/page error. [Bằng chứng](../../docs/evidence/final/fe22-local-2026-12-24.json). Đây là kết quả local, chưa xác nhận CI GitHub.
