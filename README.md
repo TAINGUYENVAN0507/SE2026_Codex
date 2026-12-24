@@ -53,6 +53,18 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
   - Audio player đồng bộ timeline transcript; trình biên tập trực tiếp speaker, segment text, tóm tắt và action items; menu export TXT/MD/JSON/PDF theo bản chỉnh sửa hoặc bản gốc AI.
   - Hỗ trợ chạy với Backend thật (`VITE_API_MOCK=0`) hoặc chế độ Mock Service Worker (`VITE_API_MOCK=1`). Kiểm thử E2E trên stack thật với Playwright.
 
+### Bằng chứng Kiểm thử & Đánh giá (Evidence Checklist)
+
+Toàn bộ bản đồ bằng chứng nằm tại [`docs/evidence/README.md`](docs/evidence/README.md). Các hạng mục trọng tâm:
+
+| Hạng mục | Bằng chứng & Kết quả thật | Ghi chú / Giới hạn |
+|---|---|---|
+| **WER sample** | [`evaluation/spikes/dual_asr/README.md`](evaluation/spikes/dual_asr/README.md), [`evaluation/wer/results/2026-12-23_heldout-dual/report.md`](evaluation/wer/results/2026-12-23_heldout-dual/report.md) | Tập heldout FLEURS tiếng Việt (120 câu / 3.671 từ): Whisper `large-v3-turbo` **8,85 %**, Gipformer 1.5 int8 **6,54 %**, bản ghép **5,39 % WER** (CER 3,23 %, RTF 0,148). Chưa có bản thu họp thật nhiều người nói (SH-01). |
+| **Noisy-audio cases** | [`evaluation/noisy_audio/README.md`](evaluation/noisy_audio/README.md), [`pipeline/tests/edge/README.md`](pipeline/tests/edge/README.md) | 10 clip FLEURS (seed 2026) dưới ồn hồng/trắng (SNR 20→0 dB), ồn quạt, babble 4 giọng, vọng RT60, micro đặt xa (WER 0,195 vs clean 0,033), Opus 16 kbps; VAD chặn im lặng và ồn thuần (`NO_SPEECH_DETECTED`). Chưa có bản thu ồn ngoài đời thật (SH-01). |
+| **Edit audit** | [`docs/evidence/audit.md`](docs/evidence/audit.md) | Bảng `edit_events` append-only kèm trigger PostgreSQL chặn `DELETE` trực tiếp (`0004`, `0005`), API `GET /api/v1/meetings/{id}/edits` chỉ dành cho chủ sở hữu (`18 passed` ngày 2026-12-24). |
+| **Timeout / retry tests** | [`docs/evidence/reliability.md`](docs/evidence/reliability.md), [`pipeline/tests/unit/test_timeout_calibration.py`](pipeline/tests/unit/test_timeout_calibration.py) | Kiểm chứng worker crash + reaper thu hồi lease timeout, retry cạn kiệt chuyển `failed`, replay idempotent không trùng, timeout động theo RTF. |
+| **No secret recording** | [`docs/evidence/privacy.md`](docs/evidence/privacy.md), [`docs/privacy/data-policy.md`](docs/privacy/data-policy.md), [`evaluation/datasets/consent_form.md`](evaluation/datasets/consent_form.md) | Frontend chặn gọi `getUserMedia` khi chưa tích đồng ý (`PRIV-02`), tắt micro ngay khi dừng/hủy/rời trang (`PRIV-04`, `PRIV-05`, `PRIV-09`, `19 passed`); backend bắt buộc `consent_confirmed=true` (`422 CONSENT_REQUIRED`); `207 passed` ở `backend/tests/privacy/` và không gửi audio ra ngoài mặc định. |
+
 ---
 
 ## 4. Hướng dẫn Khởi chạy Nhanh (Quick Start)
