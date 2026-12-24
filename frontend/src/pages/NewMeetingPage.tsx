@@ -368,7 +368,7 @@ export function NewMeetingPage() {
                 </p>
               </div>
             ) : (
-              mode === 'upload' && (
+              shownMode === 'upload' && (
                 <div
                   className={`dropzone ${dragging ? 'dragging' : ''}`}
                   onDragOver={(e) => {
