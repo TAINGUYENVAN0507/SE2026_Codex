@@ -53,6 +53,16 @@ export function ChatThread({
       anchor.current = null
     } else if (following.current) element.scrollTop = element.scrollHeight
   }, [items, outbox.items])
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    // Ô soạn và thông báo có thể đổi chiều cao mà danh sách tin không đổi.
+    const observer = new ResizeObserver(() => {
+      if (following.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [query.isSuccess])
   function loadOlder() {
     let prepared = false
     void older

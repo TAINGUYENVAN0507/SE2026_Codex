@@ -389,3 +389,38 @@ it('FE-22: a pending send cannot restore private message cache after access is l
   )
   expect(screen.queryByText('Tin đang gửi tổng hợp')).not.toBeInTheDocument()
 })
+
+it('FE-22: a resized viewport follows the latest message but preserves an older reading position', async () => {
+  let resized: (() => void) | undefined
+  const disconnected = vi.fn()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized = callback
+      }
+      observe() {}
+      disconnect = disconnected
+    },
+  )
+  try {
+    const view = mount()
+    const log = await screen.findByRole('log')
+    await within(log).findByText(/Em gửi anh biên bản/)
+    Object.defineProperties(log, {
+      scrollHeight: { configurable: true, value: 1000 },
+      clientHeight: { configurable: true, value: 300 },
+    })
+    expect(resized).toBeTypeOf('function')
+    act(() => resized?.())
+    expect(log.scrollTop).toBe(1000)
+    log.scrollTop = 200
+    fireEvent.scroll(log)
+    act(() => resized?.())
+    expect(log.scrollTop).toBe(200)
+    view.unmount()
+    expect(disconnected).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
