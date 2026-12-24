@@ -347,4 +347,21 @@ khi đang gửi. Export theo config của API; thời điểm hiển thị theo 
 
 [Danh sách 19 mục và bằng chứng kiểm tra](../docs/frontend/hardening-2026-12-20.md).
 Nháp vẫn chỉ nằm trong bộ nhớ phiên; guard beforeunload áp dụng khi đóng/tải lại
-tài liệu. Đợt bổ sung này đang ở local trên nhánh vantuong, chưa push/mở PR.
+tài liệu. Đợt bổ sung này đã vào main qua PR #123; nhóm/chia sẻ FE-21 được triển khai ở đợt riêng bên dưới.
+
+## Nhóm và chia sẻ cuộc họp (FE-21)
+
+- `/groups`: xem và tạo nhóm; mở từng nhóm để xem thành viên. Chủ nhóm có thể đổi tên, thêm/xóa thành viên, xóa nhóm; thành viên có thể rời nhóm. Các thao tác xóa/rời đều hỏi lại.
+- Cuộc họp của mình có nút **Chia sẻ**: chọn nhóm hoặc nhập email đã đăng ký, xem quyền đã cấp và thu hồi. Người nhận nghe được audio nên phải có sự đồng ý của người tham gia.
+- `/meetings?scope=shared`: danh sách được chia sẻ, giữ scope khi tải lại trang. Tìm kiếm và phân trang dùng đúng scope, chuyển scope trở về trang 1.
+- Cuộc họp `access=viewer` chỉ cho đọc, nghe, tìm kiếm và xuất bản hiện tại; không có sửa, xóa, lịch sử hoặc bản AI gốc. Khi API báo mất quyền, nội dung và cache cuộc họp được dọn.
+
+Trong MSW, fixture có sẵn một nhóm mình sở hữu, một nhóm mình là thành viên và một cuộc họp được chia sẻ. Mock phục vụ thử hai vai giao diện; không mô phỏng đầy đủ hai tài khoản độc lập. File xuất là dữ liệu mẫu và PDF mẫu; không có xử lý AI mới.
+
+Luồng hai tài khoản thật nằm ở `e2e/flows/sharing.spec.ts`, thuộc nhóm `slow`. Chạy sau khi cấu hình E2E theo [FE-17](../docs/frontend/FE-17.md):
+
+```bash
+npx playwright test e2e/flows/sharing.spec.ts --project=chromium --repeat-each=5 --retries=0
+```
+
+Chi tiết triển khai, kết quả và giới hạn môi trường: [FE-21](../docs/frontend/FE-21.md). Ảnh local nằm trong `.preview-stitch/anh-duyet/fe21-2026-12-23/` ở thư mục gốc repo, được Git bỏ qua. FE-22 chưa triển khai trong đợt này.

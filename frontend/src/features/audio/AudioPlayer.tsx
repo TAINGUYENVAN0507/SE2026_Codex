@@ -21,6 +21,7 @@ export interface PlayerHandle {
   seek: (seconds: number) => void
 }
 interface Props {
+  allowFileSelection?: boolean
   file?: File
   src?: string
   onPlaybackError?: () => void
@@ -33,6 +34,7 @@ interface Props {
 
 export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   {
+    allowFileSelection = true,
     file,
     src,
     onPlaybackError,
@@ -204,27 +206,31 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
                 ? 'Bản ghi cuộc họp trên máy chủ'
                 : 'Chưa chọn file audio · mô phỏng')}
           </small>
-          <button
-            className="button secondary small"
-            aria-label="Chọn audio để nghe thử"
-            title={file?.name || 'Chọn audio để nghe thử'}
-            onClick={() => picker.current?.click()}
-          >
-            <UploadSimpleIcon />
-            <span>Chọn audio</span>
-          </button>
-          <input
-            hidden
-            type="file"
-            accept="audio/*,.webm,.mp4"
-            ref={picker}
-            aria-label="Chọn audio cho player"
-            onChange={(e) => {
-              const chosen = e.target.files?.[0]
-              if (chosen) onFile(chosen)
-              e.target.value = ''
-            }}
-          />
+          {allowFileSelection && (
+            <>
+              <button
+                className="button secondary small"
+                aria-label="Chọn audio để nghe thử"
+                title={file?.name || 'Chọn audio để nghe thử'}
+                onClick={() => picker.current?.click()}
+              >
+                <UploadSimpleIcon />
+                <span>Chọn audio</span>
+              </button>
+              <input
+                hidden
+                type="file"
+                accept="audio/*,.webm,.mp4"
+                ref={picker}
+                aria-label="Chọn audio cho player"
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0]
+                  if (chosen) onFile(chosen)
+                  e.target.value = ''
+                }}
+              />
+            </>
+          )}
         </div>
         <div
           className="waveform"

@@ -1,3 +1,4 @@
+import { ReadOnlyTasks } from './ReadOnlyNotes'
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -72,7 +73,7 @@ function draftFrom(item?: ActionItemData): Draft {
   }
 }
 
-export function RemoteTasks({
+function EditableRemoteTasks({
   meeting,
   onSeek,
 }: {
@@ -583,5 +584,17 @@ export function RemoteTasks({
         </form>
       )}
     </>
+  )
+}
+
+export function RemoteTasks(props: {
+  meeting: Meeting
+  onSeek: (seconds: number) => void
+  readOnly?: boolean
+}) {
+  return props.readOnly ? (
+    <ReadOnlyTasks meeting={props.meeting} onSeek={props.onSeek} />
+  ) : (
+    <EditableRemoteTasks {...props} />
   )
 }

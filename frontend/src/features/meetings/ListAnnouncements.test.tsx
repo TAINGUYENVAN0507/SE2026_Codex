@@ -31,7 +31,7 @@ function setup(items: MeetingList['items']) {
   })
   clients.push(client)
   client.setQueryData(['me'], user)
-  client.setQueryData(['meetings', 1, undefined, ''], {
+  client.setQueryData(['meetings', 1, undefined, '', 'owned'], {
     ...fixture,
     items,
     total: items.length,

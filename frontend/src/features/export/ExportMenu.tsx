@@ -14,9 +14,11 @@ import { exportFilename, saveExport } from './download'
 export function ExportMenu({
   meetingId,
   ready,
+  readOnly = false,
 }: {
   meetingId: string
   ready: boolean
+  readOnly?: boolean
 }) {
   const configuration = useQuery({
     queryKey: ['config'],
@@ -73,7 +75,11 @@ export function ExportMenu({
     setBusy(true)
     setError('')
     try {
-      const result = await getMeetingExport(meetingId, format, variant)
+      const result = await getMeetingExport(
+        meetingId,
+        format,
+        readOnly ? 'current' : variant,
+      )
       saveExport(result.blob, exportFilename(result.disposition, format))
       setOpen(false)
       restoreFocus.current = true
@@ -145,7 +151,7 @@ export function ExportMenu({
               }
             >
               <option value="current">Bản hiện tại</option>
-              <option value="ai_original">Bản AI gốc</option>
+              {!readOnly && <option value="ai_original">Bản AI gốc</option>}
             </select>
           </label>
           {formats.map((format) => (

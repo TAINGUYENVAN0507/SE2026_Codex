@@ -61,9 +61,9 @@ it('shows an error instead of a stale processing card when a meeting cannot be l
     ),
   )
   setup()
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Không tải được cuộc họp',
-  )
+  expect(
+    await screen.findByRole('heading', { name: 'Không tìm thấy cuộc họp' }),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 })
 it('handles a meeting without a job', async () => {

@@ -27,6 +27,7 @@ export function NotesPanel({
   remote?: boolean
 }) {
   // Chỉ mở panel khi cần, rồi giữ state trong phiên khi chuyển tab.
+  const readOnly = meeting.access === 'viewer'
   const [opened, setOpened] = useState({
     summary: tab === 'summary',
     tasks: tab === 'tasks',
@@ -64,28 +65,38 @@ export function NotesPanel({
           Công việc{' '}
           {!remote && <span className="badge">{meeting.tasks.length}</span>}
         </button>
-        <button
-          className={tab === 'history' ? 'selected' : ''}
-          onClick={() => setTab('history')}
-          aria-pressed={tab === 'history'}
-        >
-          Lịch sử
-        </button>
+        {!readOnly && (
+          <button
+            className={tab === 'history' ? 'selected' : ''}
+            onClick={() => setTab('history')}
+            aria-pressed={tab === 'history'}
+          >
+            Lịch sử
+          </button>
+        )}
       </div>
       <div className="notes-scroll">
         {remote ? (
           <>
             {opened.summary && (
               <div hidden={tab !== 'summary'}>
-                <RemoteSummary meeting={meeting} onSeek={onSeek} />
+                <RemoteSummary
+                  meeting={meeting}
+                  onSeek={onSeek}
+                  readOnly={readOnly}
+                />
               </div>
             )}
             {opened.tasks && (
               <div hidden={tab !== 'tasks'}>
-                <RemoteTasks meeting={meeting} onSeek={onSeek} />
+                <RemoteTasks
+                  meeting={meeting}
+                  onSeek={onSeek}
+                  readOnly={readOnly}
+                />
               </div>
             )}
-            {opened.history && (
+            {!readOnly && opened.history && (
               <div hidden={tab !== 'history'}>
                 <HistoryPanel key={meeting.id} meetingId={meeting.id} />
               </div>

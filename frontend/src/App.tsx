@@ -1,3 +1,5 @@
+import { GroupsPage } from './pages/GroupsPage'
+import { GroupDetailPage } from './pages/GroupDetailPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth } from './app/RequireAuth'
 import { AppShell } from './components/AppShell'
@@ -24,6 +26,8 @@ export default function App() {
             <Route index element={<Navigate to="/meetings" replace />} />
             <Route path="/meetings" element={<MeetingListPage />} />
             <Route path="/meetings/new" element={<NewMeetingPage />} />
+            <Route path="/groups" element={<GroupsPage />} />
+            <Route path="/groups/:groupId" element={<GroupDetailPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route
               path="/meetings/:meetingId/processing"

@@ -1,0 +1,219 @@
+{
+  "task": "FE-21",
+  "created_at_utc": "2026-12-23T16:30:40.743018+00:00",
+  "code_commit": "fbf45c6c6275f63bd250a957f451d93bcef5294b",
+  "frontend_tree": "66b450654b435c9c8d0a71d290ff0e7707564218",
+  "main_sync_commit": "a6eb023",
+  "publish_state": "local_only",
+  "checks": [
+    {
+      "check": "lint",
+      "command": ["npm.cmd", "run", "lint"],
+      "exit_code": 0,
+      "seconds": 38.52
+    },
+    {
+      "check": "format",
+      "command": ["npm.cmd", "run", "format:check"],
+      "exit_code": 0,
+      "seconds": 4.49
+    },
+    {
+      "check": "typecheck",
+      "command": ["npm.cmd", "run", "typecheck"],
+      "exit_code": 0,
+      "seconds": 9.48
+    },
+    {
+      "check": "coverage",
+      "command": ["npm.cmd", "run", "test:coverage"],
+      "exit_code": 0,
+      "seconds": 117.69
+    },
+    {
+      "check": "build",
+      "command": ["npm.cmd", "run", "build"],
+      "exit_code": 0,
+      "seconds": 7.59
+    },
+    {
+      "check": "api",
+      "command": ["npm.cmd", "run", "gen:api"],
+      "exit_code": 0,
+      "seconds": 5.41
+    }
+  ],
+  "unit_tests_passed": 549,
+  "coverage": {
+    "lines": {
+      "total": 2028,
+      "covered": 1850,
+      "skipped": 0,
+      "pct": 91.22
+    },
+    "statements": {
+      "total": 2223,
+      "covered": 1980,
+      "skipped": 0,
+      "pct": 89.06
+    },
+    "functions": {
+      "total": 667,
+      "covered": 581,
+      "skipped": 0,
+      "pct": 87.1
+    },
+    "branches": {
+      "total": 2178,
+      "covered": 1892,
+      "skipped": 0,
+      "pct": 86.86
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "e2e": {
+    "command": [
+      "D:\\Nodejs\\node.exe",
+      "D:\\Project\\CNPM\\SE2026_Codex\\frontend\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config=D:\\Project\\CNPM\\SE-local\\fe21-20261223\\playwright.linux-final.config.cjs",
+      "--repeat-each=5",
+      "--retries=0"
+    ],
+    "stack": "Linux containers: nginx, API, PostgreSQL; pipeline fake; synthetic audio/accounts",
+    "stats": {
+      "startTime": "2026-12-23T16:24:31.428Z",
+      "duration": 168301.23200000002,
+      "expected": 5,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "retries": 0,
+    "screens": [1440, 375],
+    "axe_blocking_violations": 0
+  },
+  "mock_browser": {
+    "screens": 12,
+    "widths": [1440, 375],
+    "axe_violations": 0,
+    "page_errors": 0,
+    "horizontal_overflow": false
+  },
+  "cleanup": {
+    "project": "sefe21qa20261223",
+    "ownership_verified": true,
+    "containers_and_volumes_removed": true,
+    "exit_code": 0,
+    "frontend_preview_stopped": true
+  },
+  "commits": [
+    {
+      "number": 1,
+      "hash": "b92a9acdb0f1c31af998919a8770ed23afec6da3",
+      "title": "test(frontend): mock the group and sharing endpoints (FE-21)",
+      "tests": ["src/mocks/groups.test.ts", "src/api/"]
+    },
+    {
+      "number": 2,
+      "hash": "4e5a32ebf3b652d014b885edb655ad3281d9b68a",
+      "title": "feat(frontend): list groups and create one (FE-21)",
+      "tests": ["src/features/groups/GroupsList.test.tsx"]
+    },
+    {
+      "number": 3,
+      "hash": "4f57ddf75eac7b209bf0b9e3244dd6df42b07680",
+      "title": "feat(frontend): show group members and add them by email (FE-21)",
+      "tests": [
+        "src/features/groups/GroupsPage.test.tsx",
+        "src/features/groups/GroupsList.test.tsx"
+      ]
+    },
+    {
+      "number": 4,
+      "hash": "45391554cc6b6b9d55a6b4e686d406febca79e90",
+      "title": "feat(frontend): rename, leave and delete a group (FE-21)",
+      "tests": ["src/features/groups/", "src/mocks/groups.test.ts"]
+    },
+    {
+      "number": 5,
+      "hash": "6ed2502b30c736abb9e96456370934cf987b5e9e",
+      "title": "feat(frontend): share a meeting with a group or a person (FE-21)",
+      "tests": ["src/features/sharing/", "src/components/Dialog.test.tsx"]
+    },
+    {
+      "number": 6,
+      "hash": "f38ab5b0b8a77a30653fd15f2bb450cb2f6c08e3",
+      "title": "feat(frontend): list and revoke the shares of a meeting (FE-21)",
+      "tests": ["src/features/sharing/", "src/mocks/groups.test.ts"]
+    },
+    {
+      "number": 7,
+      "hash": "a6faa803d9965f29a4bbf1e6c720155e075fb445",
+      "title": "feat(frontend): list the meetings shared with me (FE-21)",
+      "tests": [
+        "src/features/sharing/",
+        "src/features/meetings/ListAnnouncements.test.tsx",
+        "src/pages/MeetingListPage.test.tsx"
+      ]
+    },
+    {
+      "number": 8,
+      "hash": "4a5a6f56e99b791f93d1898ee65f44fda9a9caea",
+      "title": "feat(frontend): open a shared meeting in view-only mode (FE-21)",
+      "tests": [
+        "src/features/sharing/",
+        "src/features/meetings/Transcript.test.tsx",
+        "src/features/audio/"
+      ]
+    },
+    {
+      "number": 9,
+      "hash": "2277b018131f75d417f0bdea9fea1039ee70a11a",
+      "title": "feat(frontend): hide history and the AI original from viewers (FE-21)",
+      "tests": [
+        "src/features/sharing/",
+        "src/features/export/",
+        "src/features/meetings/HistoryPanel.test.tsx"
+      ]
+    },
+    {
+      "number": 10,
+      "hash": "cffb9c39dd2b86f8a10e863cc40d603ec3f3399b",
+      "title": "fix(frontend): clear a meeting from the screen once its share is revoked (FE-21)",
+      "tests": [
+        "src/features/sharing/",
+        "src/pages/MeetingProcessingPage.test.tsx",
+        "src/pages/PageStates.test.tsx"
+      ]
+    },
+    {
+      "number": 11,
+      "hash": "4793080bf6cb61bc333c488d7be654385cd850d0",
+      "title": "test(frontend): the group page, share dialog and view-only page pass axe (FE-21)",
+      "tests": [
+        "src/features/sharing/",
+        "src/mocks/sharedMeeting.test.ts",
+        "src/components/Dialog.test.tsx"
+      ]
+    },
+    {
+      "number": 12,
+      "hash": "fbf45c6c6275f63bd250a957f451d93bcef5294b",
+      "title": "test(frontend): e2e, a second account views a shared meeting until it is revoked (FE-21, PRIV-18)",
+      "tests": ["src/features/sharing/", "src/mocks/groups.test.ts"]
+    }
+  ],
+  "limitations": [
+    "Chưa xác nhận chất lượng AI thật; pipeline fake.",
+    "Native Windows worker đã lỗi AttributeError ở preprocess; FE-21 E2E được chạy thành công trên Linux containers.",
+    "Chưa test screen reader và thiết bị di động vật lý.",
+    "FE-22 và 12 nhóm audit cũ chưa triển khai.",
+    "PR #123 vẫn OPEN khi kiểm tra; không push FE-21 vào PR cũ."
+  ]
+}
