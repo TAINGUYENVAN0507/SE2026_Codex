@@ -407,11 +407,16 @@ export function listConversationMessages(
     }),
   )
 }
-export function sendConversationMessage(id: string, body: ChatMessageCreate) {
+export function sendConversationMessage(
+  id: string,
+  body: ChatMessageCreate,
+  signal?: AbortSignal,
+) {
   return unwrap(
     client.POST('/conversations/{conversation_id}/messages', {
       params: { path: { conversation_id: id } },
       body,
+      signal,
     }),
   )
 }

@@ -1,4 +1,12 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  act,
+  fireEvent,
+  cleanup,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -57,4 +65,90 @@ it('FE-22: conversation 404 clears cached text and removes the transcript from t
     expect(view.client.getQueryData(['chat-messages', id])).toBeUndefined(),
   )
   expect(screen.queryByText('PRIVATE_CHAT_CANARY')).not.toBeInTheDocument()
+})
+
+it('FE-22: Enter sends plain text and a failed message retries with the same client ID', async () => {
+  const ids: string[] = [],
+    handler = vi.fn(async ({ request }: { request: Request }) => {
+      const body = await request.json()
+      ids.push(body.client_message_id)
+      if (ids.length === 1)
+        return HttpResponse.json(
+          { error: { code: 'INTERNAL_ERROR', message: 'PRIVATE_CHAT_CANARY' } },
+          { status: 500 },
+        )
+      return HttpResponse.json(
+        {
+          id: 'sent-one',
+          seq: 6,
+          kind: 'text',
+          sender: { id: 'me', display_name: 'Tôi' },
+          body: body.body,
+          meeting: null,
+          created_at: '2026-12-24T03:00:00Z',
+        },
+        { status: 201 },
+      )
+    })
+  server.use(http.post('*/api/v1/conversations/:id/messages', handler))
+  mount()
+  const u = userEvent.setup(),
+    input = await screen.findByRole('textbox', { name: 'Nội dung tin nhắn' })
+  await waitFor(() => expect(input).toBeEnabled())
+  await u.type(input, '<script>alert(1)</script>')
+  await u.keyboard('{Enter}')
+  await screen.findByRole('button', { name: 'Gửi lại' })
+  expect(input).toHaveValue('<script>alert(1)</script>')
+  expect(screen.queryByText('PRIVATE_CHAT_CANARY')).not.toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Gửi lại' }))
+  await waitFor(() => expect(input).toHaveValue(''))
+  expect(ids).toHaveLength(2)
+  expect(ids[0]).toBe(ids[1])
+  expect(screen.getAllByText('<script>alert(1)</script>')).toHaveLength(1)
+  expect(document.querySelector('.chat-scroll script')).toBeNull()
+})
+it('FE-22: composition and Shift+Enter do not send, and 2001 characters are blocked', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('*/api/v1/conversations/:id/messages', () => {
+      posted()
+      return new HttpResponse(null, { status: 500 })
+    }),
+  )
+  mount()
+  const input = await screen.findByRole('textbox', {
+    name: 'Nội dung tin nhắn',
+  })
+  await waitFor(() => expect(input).toBeEnabled())
+  fireEvent.change(input, { target: { value: 'Tiếng Việt' } })
+  fireEvent.compositionStart(input)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.compositionEnd(input)
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+  expect(posted).not.toHaveBeenCalled()
+  fireEvent.change(input, { target: { value: 'x'.repeat(2001) } })
+  expect(screen.getByRole('button', { name: 'Gửi tin' })).toBeDisabled()
+  expect(screen.getByText('Tin nhắn vượt quá 2000 ký tự.')).toBeInTheDocument()
+})
+it('FE-22: rate limit retains draft and retry is locked for Retry-After', async () => {
+  server.use(
+    http.post('*/api/v1/conversations/:id/messages', () =>
+      HttpResponse.json(
+        { error: { code: 'RATE_LIMITED', message: 'PRIVATE_CHAT_CANARY' } },
+        { status: 429, headers: { 'Retry-After': '1' } },
+      ),
+    ),
+  )
+  mount()
+  const u = userEvent.setup(),
+    input = await screen.findByRole('textbox', { name: 'Nội dung tin nhắn' })
+  await waitFor(() => expect(input).toBeEnabled())
+  await u.type(input, 'Giữ bản này')
+  await u.click(screen.getByRole('button', { name: 'Gửi tin' }))
+  const retry = await screen.findByRole('button', { name: 'Gửi lại' })
+  expect(input).toHaveValue('Giữ bản này')
+  expect(retry).toBeDisabled()
+  expect(screen.getByText(/Chờ 1 giây/)).toBeInTheDocument()
+  await waitFor(() => expect(retry).toBeEnabled(), { timeout: 2500 })
 })

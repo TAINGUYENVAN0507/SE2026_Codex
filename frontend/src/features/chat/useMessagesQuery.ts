@@ -7,7 +7,11 @@ import {
 } from './messageWindow'
 import { usePageVisible } from './usePageVisible'
 export const MESSAGE_POLL_MS = 3_000
-export function useMessagesQuery(id: string, enabled = true) {
+export function useMessagesQuery(
+  id: string,
+  enabled = true,
+  pausePolling = false,
+) {
   const client = useQueryClient(),
     visible = usePageVisible()
   return useQuery({
@@ -32,6 +36,6 @@ export function useMessagesQuery(id: string, enabled = true) {
           previous?.hasOlder ?? result.items.length === MESSAGE_PAGE_SIZE,
       }
     },
-    refetchInterval: visible ? MESSAGE_POLL_MS : false,
+    refetchInterval: visible && !pausePolling ? MESSAGE_POLL_MS : false,
   })
 }

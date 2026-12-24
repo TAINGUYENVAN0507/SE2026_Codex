@@ -40,6 +40,9 @@ export function Topbar() {
           <NavLink to="/groups" className="nav-item">
             Nhóm
           </NavLink>
+          <NavLink to="/messages" className="nav-item">
+            Tin nhắn
+          </NavLink>
         </nav>
       </div>
       <div className="top-right">

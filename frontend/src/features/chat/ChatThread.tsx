@@ -1,3 +1,7 @@
+import { ChatComposer } from './ChatComposer'
+import { useChatOutbox } from './useChatOutbox'
+import { PendingBubble } from './PendingBubble'
+import { useUnsavedDraft } from '../meetings/useUnsavedDraft'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ConversationData } from '../../api/client'
@@ -13,8 +17,11 @@ export function ChatThread({
   id: string
   conversation?: ConversationData
 }) {
+  const outbox = useChatOutbox(id)
+  const [draft, setDraft] = useState('')
+  useUnsavedDraft(Boolean(draft.trim()) || outbox.items.length > 0)
   const lost = useChatAccessLoss(id),
-    query = useMessagesQuery(id, !lost),
+    query = useMessagesQuery(id, !lost, outbox.busy),
     me = useMe()
   const scroller = useRef<HTMLDivElement>(null),
     following = useRef(true)
@@ -25,7 +32,7 @@ export function ChatThread({
   useLayoutEffect(() => {
     const element = scroller.current
     if (element && following.current) element.scrollTop = element.scrollHeight
-  }, [items])
+  }, [items, outbox.items])
   if (lost)
     return (
       <section className="chat-empty" aria-label="Khung hội thoại">
@@ -78,17 +85,32 @@ export function ChatThread({
             if (bottom || atBottom) setSeen(last)
           }}
         >
-          {!items?.length ? (
+          {!items?.length && !outbox.items.length ? (
             <p className="chat-state">
               Chưa có tin nhắn. Bắt đầu cuộc trò chuyện tại đây.
             </p>
           ) : (
             <ol className="chat-message-list">
-              {items.map((m) => (
+              {items?.map((m) => (
                 <MessageBubble
                   key={m.id}
                   message={m}
                   mine={m.sender.id === me.data?.user.id}
+                />
+              ))}
+              {outbox.items.map((p) => (
+                <PendingBubble
+                  key={p.payload.client_message_id}
+                  item={p}
+                  disabled={outbox.busy || outbox.retrySeconds > 0}
+                  retry={() =>
+                    void outbox.retry(p).then((ok) => {
+                      if (ok && p.payload.body)
+                        setDraft((value) =>
+                          value.trim() === p.payload.body ? '' : value,
+                        )
+                    })
+                  }
                 />
               ))}
             </ol>
@@ -109,6 +131,19 @@ export function ChatThread({
           Có tin mới
         </button>
       )}
+      <ChatComposer
+        value={draft}
+        onChange={setDraft}
+        busy={outbox.busy}
+        retrySeconds={outbox.retrySeconds}
+        disabled={!query.isSuccess}
+        onSubmit={() => {
+          const body = draft.trim()
+          void outbox.send({ body }).then((ok) => {
+            if (ok) setDraft((value) => (value.trim() === body ? '' : value))
+          })
+        }}
+      />
     </section>
   )
 }

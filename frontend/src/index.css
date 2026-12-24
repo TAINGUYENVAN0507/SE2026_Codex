@@ -3709,3 +3709,97 @@ body:not(:has(.demo-strip)) .chat-app {
     max-width: 90%;
   }
 }
+
+.chat-composer {
+  flex: none;
+  padding: 16px 24px 18px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.chat-composer textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 58px;
+  max-height: 180px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  line-height: 1.6;
+  font-size: 15px;
+}
+.chat-composer textarea:focus {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  background: #fff;
+}
+.chat-composer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+}
+.chat-composer-bottom p {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.5;
+}
+.chat-composer-bottom p.form-error {
+  color: var(--accent-text);
+}
+.chat-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.chat-rate-notice {
+  font-size: 13px;
+  color: var(--accent-text);
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+.chat-send-state {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 6px 0 0;
+  text-align: right;
+}
+.chat-send-state p {
+  margin: 0 0 6px;
+}
+.chat-send-state button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.chat-new-messages {
+  position: static;
+  transform: none;
+  align-self: center;
+  margin: 8px;
+}
+@media (max-width: 700px) {
+  .chat-composer {
+    padding: 12px 16px;
+  }
+  .chat-composer-bottom {
+    align-items: flex-end;
+  }
+  .chat-composer-bottom p {
+    max-width: 22ch;
+  }
+  .chat-composer .button {
+    padding: 10px 14px;
+  }
+  .topbar .top-left {
+    gap: 12px;
+  }
+  .topbar .top-left nav {
+    gap: 12px;
+  }
+}
