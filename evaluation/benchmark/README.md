@@ -28,7 +28,7 @@ uv run python benchmark/compare.py
 - Qwen3-ASR cần llama.cpp b13681 bản Vulkan (`llama-b13681-bin-ubuntu-vulkan-x64.tar.gz`), giải nén vào `datasets/raw/bench_tools/llama-b13681-vulkan/`. Bản CUDA bị treo ở yêu cầu đầu tiên trên GTX 1650 Ti.
 - Chỉ chạy một phần: `--systems before after --suites fleurs vimd`. Bị ngắt thì chạy lại cùng lệnh.
 - Chạy ở nền, đóng terminal không làm dừng: `bash evaluation/benchmark/background.sh start` (hoặc `speed`, `stop`, `status`). Lúc đo tốc độ đừng dùng máy làm việc nặng.
-- Đo WER trên Kaggle: đẩy `kaggle_run.py` thành notebook riêng tư, lượt đầu không GPU để dựng dữ liệu, lượt hai GPU T4 x2; tải output về rồi `python benchmark/kaggle_run.py import <thư mục>`.
+- Đo WER trên Kaggle: đẩy `kaggle_run.py` thành notebook riêng tư, lượt đầu không GPU để dựng dữ liệu, lượt hai GPU T4 x2; tải output về rồi `python benchmark/kaggle_run.py import <thư mục>`. Lần chạy ngày 2026-12-24 không đạt đối chứng nên không được dùng (PROTOCOL.md, mục 8).
 
 ## Các file
 
