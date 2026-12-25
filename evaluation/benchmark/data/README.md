@@ -50,7 +50,7 @@ Script bỏ qua lượt đã có trong `runs/`; muốn chạy lại thì xóa th
 | `suite`, `id` | Bộ và mã clip, giống trong `per_sample.csv` và `runs/` |
 | `duration_sec` | Thời lượng (giây) |
 | `licence` | Giấy phép của clip |
-| `condition`, `notes` | Điều kiện ồn; vùng miền, tỉnh, giới tính (0 là nữ, 1 là nam) hoặc lĩnh vực |
+| `condition`, `notes` | Điều kiện ồn; giới tính, vùng miền, tỉnh hoặc lĩnh vực. `fleurs` và `noisy` toàn giọng nam; ở `vimd`, `gender=0` là nữ, `gender=1` là nam |
 | `file` | File audio trong thư mục này, rỗng nếu không đăng lại |
 | `pcm_sha256` | sha256 của mẫu âm thanh 16 kHz, mono, 16-bit: đúng thứ mọi model nhận được |
 | `transcript` | Transcript gốc, rỗng nếu không đăng lại |

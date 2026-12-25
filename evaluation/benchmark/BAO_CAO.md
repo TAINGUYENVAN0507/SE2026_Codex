@@ -325,7 +325,7 @@ Những chỗ không diễn ra như kế hoạch, ghi đầy đủ ở [PROTOCOL
 1. **Chưa đo trên cuộc họp thật.** Nhóm chưa có bản ghi cuộc họp kèm transcript do người gõ. `vimd` là lời nói tự nhiên gần nhất có được, nhưng là phỏng vấn, mỗi clip một người nói.
 2. **Model có thể đã thấy dữ liệu này khi huấn luyện.** Whisper, Qwen và Gipformer không công bố hết dữ liệu. Zipformer-30M có dùng FLEURS, nên số của nó trên `fleurs` và `noisy` có thể đẹp hơn thực tế.
 3. **Tốc độ đo trên T4, không phải máy demo.** T4 nhanh hơn khoảng 3 lần. Thứ tự nhanh chậm giữa các model dùng được, con số tuyệt đối thì không.
-4. **`noisy` là ồn mô phỏng**, và mỗi nhóm nhỏ chỉ có vài chục clip.
+4. **Bộ giọng đọc toàn giọng nam**, và `noisy` là ồn mô phỏng tạo từ chính bộ đó. Giọng nữ chỉ có ở `vimd`, 39 clip. Mỗi nhóm nhỏ ở mục 8.4 chỉ có vài chục clip.
 5. **Giấy phép.** Gipformer là CC BY-NC 4.0: bản ghép chỉ dùng phi thương mại. Đặt `ASR_SECOND=none` để chỉ dùng Whisper (MIT), khi đó WER trở lại 7,58 % và 11,92 %.
 6. **Chưa thử ghép Gipformer với model khác**, ví dụ `large-v3` hoặc PhoWhisper-large. Có thể còn tổ hợp tốt hơn.
 
