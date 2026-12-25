@@ -9,13 +9,16 @@ Bao gồm:
 
 import json
 import os
+import threading
 import uuid
 from collections.abc import Generator
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -29,6 +32,7 @@ from app.db.models.meeting import Meeting
 from app.db.models.summary import Summary
 from app.db.models.transcript import Segment, Speaker
 from app.db.models.user import User
+from app.services.retention import CleanupResult
 from app.services.storage import Storage
 from app.services.storage.local import LocalStorage
 from app.worker.queue import claim_job, enqueue_job
@@ -455,6 +459,89 @@ def test_run_worker_loop_calls_reaper(monkeypatch: pytest.MonkeyPatch) -> None:
         run_worker_loop(poll_interval_sec=0.01, reaper_interval_sec=0.0)
 
     assert reap_called[0] >= 1
+
+
+def _run_loop_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[dict]:
+    """Chạy vòng lặp worker một lượt, trả các lần gọi nạp sẵn model."""
+    calls: list[dict] = []
+    called = threading.Event()
+
+    def warm_up(**kwargs) -> bool:
+        calls.append({**kwargs, "thread": threading.current_thread()})
+        called.set()
+        return True
+
+    def stop(sec: float) -> None:
+        called.wait(0.3)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("signal.signal", lambda *args: None)
+    monkeypatch.setattr("app.db.session.get_session_factory", lambda: nullcontext)
+    monkeypatch.setattr("app.services.storage.get_storage", lambda: LocalStorage(base_dir=tmp_path))
+    monkeypatch.setattr("app.worker.runner.reap_expired_jobs", lambda db: [])
+    monkeypatch.setattr(
+        "app.worker.runner.run_retention_cleanup", lambda *a, **kw: CleanupResult(0, 0, False)
+    )
+    monkeypatch.setattr("app.worker.runner.run_worker_once", lambda *a, **kw: False)
+    monkeypatch.setattr("app.worker.runner.warm_up", warm_up)
+    monkeypatch.setattr("app.worker.runner.time.sleep", stop)
+    with pytest.raises(KeyboardInterrupt):
+        run_worker_loop(worker_id="test-worker")
+    return calls
+
+
+def test_worker_loads_models_in_the_background_when_asked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """PIPELINE_WARM_UP=1: nạp model ngay lúc khởi động, không chặn vòng nhận job."""
+    monkeypatch.setenv("PIPELINE_WARM_UP", "1")
+    monkeypatch.setenv("PIPELINE_BACKEND", "real")
+    (call,) = _run_loop_once(monkeypatch, tmp_path)
+    assert call["thread"] is not threading.main_thread()
+    assert call["thread"].daemon
+    assert call["backend"] == "real"
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"PIPELINE_BACKEND": "real"},
+        {"PIPELINE_BACKEND": "real", "PIPELINE_WARM_UP": "0"},
+        {"PIPELINE_BACKEND": "fake", "PIPELINE_WARM_UP": "1"},
+    ],
+)
+def test_worker_does_not_load_models_by_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, env: dict[str, str]
+) -> None:
+    monkeypatch.delenv("PIPELINE_WARM_UP", raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert _run_loop_once(monkeypatch, tmp_path) == []
+
+
+def test_first_job_uses_the_same_env_as_the_warm_up(
+    test_db: Session,
+    sample_meeting_with_audio: Meeting,
+    test_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Env khác nhau thì host thường trú bị thay, model vừa nạp sẵn thành vô ích."""
+    monkeypatch.setenv("PIPELINE_WARM_UP", "1")
+    monkeypatch.setenv("PIPELINE_BACKEND", "real")
+    seen: list[dict] = []
+
+    def fake_run_job(spec, **kwargs):
+        seen.append(kwargs)
+        raise PermanentPipelineError(ErrorCode.INTERNAL_ERROR, None, "dừng ở đây")
+
+    monkeypatch.setattr("app.worker.runner.run_job", fake_run_job)
+    enqueue_job(test_db, sample_meeting_with_audio.id)
+    test_db.commit()
+    assert run_worker_once(test_db, test_storage)
+
+    (warm,) = _run_loop_once(monkeypatch, tmp_path)
+    assert (warm["env"], warm["backend"]) == (seen[0]["env"], seen[0]["backend"])
 
 
 def test_process_job_stops_when_lease_lost_without_writing_results(

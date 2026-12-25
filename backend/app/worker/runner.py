@@ -2,7 +2,7 @@
 
 Tuân thủ nghiêm ngặt ranh giới module:
 - Chỉ worker được import `meeting_pipeline`.
-- Chỉ sử dụng `run_job`, `JobSpec`, `Stage`, `overall_progress`
+- Chỉ sử dụng `run_job`, `warm_up`, `JobSpec`, `Stage`, `overall_progress`
   và các exception từ `meeting_pipeline.errors`.
 - Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling).
 """
@@ -11,6 +11,7 @@ import contextlib
 import logging
 import os
 import shutil
+import threading
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
@@ -22,7 +23,7 @@ from meeting_pipeline.errors import (
     PipelineError,
     TransientPipelineError,
 )
-from meeting_pipeline.runner import Stage, overall_progress, run_job
+from meeting_pipeline.runner import Stage, overall_progress, run_job, warm_up
 from meeting_pipeline.schemas import JobSpec, Transcript
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -61,6 +62,15 @@ logger = logging.getLogger("backend.worker")
 
 PROGRESS_THROTTLE_SEC = 1.0
 DEFAULT_CLEANUP_INTERVAL_SEC = 3600.0
+
+
+def _pipeline_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Biến môi trường gửi cho pipeline.
+
+    Nạp sẵn model và chạy job phải dùng cùng một bộ: env khác nhau thì pipeline mở host mới,
+    model vừa nạp bị bỏ.
+    """
+    return {"PIPELINE_MAX_DURATION_SEC": str(get_settings().MAX_DURATION_SEC), **(env or {})}
 
 
 def export_transcript_override(db: Session, meeting: Meeting, workdir: Path) -> Path:
@@ -388,9 +398,7 @@ def _process_job(
         max_attempts=job.max_attempts,
     )
 
-    pipeline_env = dict(env or {})
-    if "PIPELINE_MAX_DURATION_SEC" not in pipeline_env:
-        pipeline_env["PIPELINE_MAX_DURATION_SEC"] = str(settings.MAX_DURATION_SEC)
+    pipeline_env = _pipeline_env(env)
 
     last_db_update = 0.0
 
@@ -705,6 +713,15 @@ def run_worker_loop(
     signal.signal(signal.SIGINT, _handle_signal)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_signal)
+
+    # Nạp ở nền: job tới trước khi nạp xong vẫn được nhận, chờ trong pipeline và giữ lease.
+    if os.getenv("PIPELINE_WARM_UP", "0").strip() == "1" and configured_backend == "real":
+        threading.Thread(
+            target=warm_up,
+            kwargs={"backend": backend or os.getenv("PIPELINE_BACKEND"), "env": _pipeline_env()},
+            daemon=True,
+            name="model-warm-up",
+        ).start()
 
     last_reaper_run = 0.0
     last_cleanup_run = 0.0

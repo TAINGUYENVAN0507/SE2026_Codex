@@ -82,7 +82,7 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 
 - [ ] Cắm sạc laptop (GPU chạy chậm khi dùng pin), tắt ứng dụng đang dùng GPU (pipeline cần khoảng 2,8 GB trong 4 GB VRAM).
 - [ ] Kiểm Internet: tóm tắt cần gọi Gemini; ASR và diarization không cần mạng.
-- [ ] `scripts/demo_local.sh start --lan`, đăng nhập sẵn, mở danh sách cuộc họp.
+- [ ] `scripts/demo_local.sh start --lan`, chờ `scripts/demo_local.sh status` báo "model: sẵn sàng", rồi đăng nhập sẵn, mở danh sách cuộc họp.
 - [ ] Mở hai cửa sổ cạnh nhau: cửa sổ thường đăng nhập `demo@example.com`, cửa sổ ẩn danh đăng nhập `lan@example.com`. Hai tab trong cùng một cửa sổ dùng chung phiên đăng nhập nên không thay được.
 - [ ] Chrome: zoom 110–125 %, tắt thông báo, đóng tab khác. Nếu định ghi âm trực tiếp: cho phép micro trước.
 - [ ] Mở sẵn file audio mẫu trong thư mục dễ tìm.
@@ -185,7 +185,7 @@ Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại,
 |---|---|---|
 | App không nối được máy chủ | Trang "Không mở được máy chủ" | Wi-Fi chặn máy trong mạng gọi nhau: bật điểm phát sóng trên điện thoại, cho laptop vào mạng đó, chạy lại `scripts/demo_local.sh start --lan` để lấy địa chỉ mới. |
 | Gemini hết hạn mức hoặc mất mạng | Bước tóm tắt lỗi, cuộc họp "Một phần" | Transcript vẫn dùng được. Mở bản chuẩn bị. Chạy lại tóm tắt sau. |
-| Lượt đầu quá chậm | Bước nhận dạng giọng nói đứng vài phút | Chưa ghi nháp, hoặc vừa bật lại hệ thống. Chờ xong lượt này; các lượt sau nhanh lại. Trong lúc chờ, mở cuộc họp chuẩn bị sẵn. |
+| Lượt đầu quá chậm | Cuộc họp đứng ở bước đầu vài phút | Model chưa nạp xong vì vừa bật lại hệ thống. Chờ `scripts/demo_local.sh status` báo "model: sẵn sàng"; các lượt sau nhanh lại. Trong lúc chờ, mở cuộc họp chuẩn bị sẵn. |
 | Không có key | Tab Tóm tắt báo tính năng chưa bật | Kiểm `.env`, `scripts/demo_local.sh check`, rồi `stop` và `start` lại worker. |
 | GPU lỗi, thiếu VRAM | Bước ASR hoặc diarization lỗi | Đóng ứng dụng dùng GPU; hoặc `DEMO_ASR_DEVICE=cpu DEMO_ASR_COMPUTE_TYPE=int8 scripts/demo_local.sh start` (chậm hơn khoảng 6 lần). |
 | Cổng 5432 đã dùng | `start` báo lỗi khi bật Postgres | Đặt `POSTGRES_PORT=55433` trong `.env`. |
