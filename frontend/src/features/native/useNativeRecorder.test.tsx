@@ -131,14 +131,76 @@ describe('ghi âm trong app điện thoại', () => {
     expect(result.current.error).toMatch(/quyền micro/)
   })
 
-  it('đọc thiếu dữ liệu thì báo lỗi, không đưa file hỏng và giữ bản trong máy', async () => {
+  it('hướng dẫn bật thông báo khi Android không thể hiển thị nút dừng ghi', async () => {
+    install({
+      'MeetingApp.startRecording': () => {
+        throw Object.assign(new Error('x'), { code: 'NOTIFICATIONS_DENIED' })
+      },
+    })
+    const { result } = renderHook(() => useRecorder(vi.fn()))
+    await act(() => result.current.start(true))
+    expect(result.current.status).toBe('denied')
+    expect(result.current.error).toMatch(/thông báo/i)
+    expect(result.current.error).not.toMatch(/quyền micro/)
+  })
+
+  it('đọc thiếu dữ liệu thì chỉ giữ bản tạm đến khi rời trang', async () => {
     install({ 'MeetingApp.readRecording': () => ({ data: '' }) })
+    const recorded = vi.fn()
+    const { result, unmount } = renderHook(() => useRecorder(recorded))
+    await act(() => result.current.start(true))
+    act(() => result.current.stop())
+    await waitFor(() => expect(result.current.status).toBe('read-error'))
+    expect(recorded).not.toHaveBeenCalled()
+    expect(discard).not.toHaveBeenCalled()
+    unmount()
+    expect(discard).toHaveBeenCalledTimes(1)
+    expect(state).toBe('idle')
+  })
+
+  it('không chuyển bản ghi đã dừng từ phiên cũ sang trang mới', async () => {
+    state = 'finished'
+    const recorded = vi.fn()
+    renderHook(() => useRecorder(recorded))
+    await waitFor(() => expect(discard).toHaveBeenCalledTimes(1))
+    expect(recorded).not.toHaveBeenCalled()
+    expect(calls.map(([name]) => name)).not.toContain(
+      'MeetingApp.readRecording',
+    )
+  })
+
+  it('rời trang lúc đọc bị treo thì xóa ngay, không dọn nhầm phiên sau', async () => {
+    let fail = () => {}
+    const pending = new Promise<never>((_, reject) => {
+      fail = () => reject(new Error('mất kết nối'))
+    })
+    install({ 'MeetingApp.readRecording': () => pending })
+    const { result, unmount } = renderHook(() => useRecorder(vi.fn()))
+    await act(() => result.current.start(true))
+    await act(async () => result.current.stop())
+    unmount()
+    expect(discard).toHaveBeenCalledTimes(1)
+    state = 'recording'
+    await act(async () => fail())
+    expect(state).toBe('recording')
+  })
+
+  it('giữ phần đã ghi và cảnh báo khi iOS không ghi tiếp được', async () => {
+    bytes = new Uint8Array(4)
+    install({
+      'MeetingApp.stopRecording': () => ({
+        size: 4,
+        duration_ms: 12_000,
+        mime_type: 'audio/mp4',
+        interrupted: true,
+      }),
+    })
     const recorded = vi.fn()
     const { result } = renderHook(() => useRecorder(recorded))
     await act(() => result.current.start(true))
-    act(() => result.current.stop())
-    await waitFor(() => expect(result.current.status).toBe('error'))
-    expect(recorded).not.toHaveBeenCalled()
-    expect(discard).not.toHaveBeenCalled()
+    await act(async () => result.current.stop())
+    expect(recorded).toHaveBeenCalledTimes(1)
+    expect(result.current.error).toMatch(/gián đoạn/)
+    expect(discard).toHaveBeenCalledTimes(1)
   })
 })

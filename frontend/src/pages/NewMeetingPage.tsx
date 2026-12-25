@@ -1,4 +1,4 @@
-import { meetingDay, meetingClock } from '../features/meetings/dateTime'
+import { meetingDay } from '../features/meetings/dateTime'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
@@ -20,12 +20,13 @@ import {
   validateAudio,
   validateAudioDuration,
 } from '../features/audio/validation'
-import { useMeetings } from '../features/meetings/DemoStore'
+import { isNativeApp } from '../features/native/app'
+import { RecordingTopbar } from '../features/native/RecordingTopbar'
 import { formatTime } from '../features/meetings/model'
 import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
 
 export function NewMeetingPage() {
-  const { add } = useMeetings()
+  const saved = useRef(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const configuration = useQuery({
@@ -71,17 +72,45 @@ export function NewMeetingPage() {
       keyGeneration,
     }),
   )
-  const record = useRecorder((recordedFile, seconds) => {
-    choose(recordedFile, 'recording')
-    setDuration(seconds)
-  }, Boolean(uploadConfig))
+  const record = useRecorder(
+    (recordedFile, seconds) => {
+      choose(recordedFile, 'recording')
+      setDuration(seconds)
+    },
+    Boolean(uploadConfig),
+    uploadConfig?.max_duration_sec,
+    uploadConfig?.max_upload_mb,
+  )
   const durationError = uploadConfig
     ? validateAudioDuration(duration, uploadConfig.max_duration_sec)
     : null
   const recording = record.status === 'recording'
+  const reading = record.status === 'reading'
+  const readFailed = record.status === 'read-error'
+  const recordingPending = recording || reading || readFailed
+  const unsavedRecording =
+    recordingPending || (fileOrigin === 'recording' && !!file)
   // App có thể đang ghi từ trước khi trang được nạp lại: hiện ngay phần ghi âm.
-  const shownMode = recording ? 'record' : mode
+  const shownMode = recordingPending ? 'record' : mode
   const requesting = record.status === 'requesting'
+  const sourceLocked =
+    recordingPending || requesting || uploading || !uploadConfig
+
+  function recorderMessage() {
+    if (reading) return 'Đang lấy bản ghi từ điện thoại…'
+    if (readFailed) return 'Bạn có thể thử lấy lại bản ghi hoặc hủy.'
+    if (recording && uploadConfig) {
+      const seconds = uploadConfig.max_duration_sec
+      const limit =
+        seconds % 60 === 0 ? `${seconds / 60} phút` : `${seconds} giây`
+      return `Đang ghi âm · tối đa ${limit}`
+    }
+    if (requesting) return 'Đang chờ quyền micro…'
+    if (!file) return 'Xác nhận sự đồng ý rồi bấm bắt đầu.'
+    return fileOrigin === 'recording'
+      ? 'Đã ghi xong. Nghe thử bên dưới hoặc bấm Ghi lại.'
+      : 'Đã chọn file audio. Bấm Ghi lại để ghi bản mới.'
+  }
 
   useEffect(() => {
     alive.current = true
@@ -90,7 +119,7 @@ export function NewMeetingPage() {
       activeUpload.current?.abort()
     }
   }, [])
-  useUnsavedDraft(recording || uploading)
+  useUnsavedDraft(unsavedRecording || uploading)
 
   function choose(selected: File, source: 'upload' | 'recording' = 'upload') {
     if (uploading || !uploadConfig) return
@@ -119,7 +148,7 @@ export function NewMeetingPage() {
       !uploadConfig ||
       !consent ||
       !idempotencyKey ||
-      recording ||
+      recordingPending ||
       requesting ||
       uploading
     )
@@ -157,24 +186,10 @@ export function NewMeetingPage() {
     activeUpload.current = upload
     try {
       const result = await upload.promise
-      add(
-        {
-          id: result.meeting.id,
-          title: result.meeting.title,
-          date: result.meeting.meeting_date || date,
-          time: meetingClock(new Date()),
-          duration: result.meeting.duration_sec || duration,
-          status: 'pending',
-          speakers: [],
-          segments: [],
-          overview: '',
-          points: [],
-          decisions: [],
-          tasks: [],
-          fileName: file.name,
-        },
-        file,
-      )
+      if (!alive.current) return
+      // Trang chi tiết nghe từ máy chủ. Không giữ file trong bộ nhớ dùng chung.
+      saved.current = true
+      setFile(undefined)
       void queryClient.invalidateQueries({ queryKey: ['meetings'] })
       if (fileOrigin === 'recording') record.finishUpload()
       navigate(`/meetings/${result.meeting.id}`)
@@ -232,7 +247,15 @@ export function NewMeetingPage() {
   }
   return (
     <>
-      <Topbar />
+      {isNativeApp() ? (
+        <RecordingTopbar
+          dirty={unsavedRecording}
+          recording={recording}
+          saved={saved}
+        />
+      ) : (
+        <Topbar />
+      )}
       <main className="new-page">
         <Link to="/meetings" className="back-link">
           <ArrowLeftIcon />
@@ -256,7 +279,7 @@ export function NewMeetingPage() {
                 aria-pressed={shownMode === 'upload'}
                 className={shownMode === 'upload' ? 'selected' : ''}
                 onClick={() => setMode('upload')}
-                disabled={recording || requesting || uploading || !uploadConfig}
+                disabled={sourceLocked}
               >
                 <UploadSimpleIcon />
                 Tải file audio
@@ -266,7 +289,7 @@ export function NewMeetingPage() {
                 aria-pressed={shownMode === 'record'}
                 className={shownMode === 'record' ? 'selected' : ''}
                 onClick={() => setMode('record')}
-                disabled={recording || requesting || uploading || !uploadConfig}
+                disabled={sourceLocked}
               >
                 <MicrophoneIcon />
                 Ghi âm
@@ -299,17 +322,26 @@ export function NewMeetingPage() {
                   {formatTime(record.elapsed)}
                 </p>
                 <p className="recorder-status" role="status">
-                  {recording
-                    ? 'Đang ghi âm · tối đa 60 phút'
-                    : requesting
-                      ? 'Đang chờ quyền micro…'
-                      : file
-                        ? fileOrigin === 'recording'
-                          ? 'Đã ghi xong. Nghe thử bên dưới hoặc bấm Ghi lại.'
-                          : 'Đã chọn file audio. Bấm Ghi lại để ghi bản mới.'
-                        : 'Xác nhận sự đồng ý rồi bấm bắt đầu.'}
+                  {recorderMessage()}
                 </p>
-                {recording ? (
+                {readFailed ? (
+                  <>
+                    <button
+                      className="button primary"
+                      type="button"
+                      onClick={record.stop}
+                    >
+                      Thử lấy lại bản ghi
+                    </button>
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={record.cancel}
+                    >
+                      Hủy bản ghi
+                    </button>
+                  </>
+                ) : reading ? null : recording ? (
                   <button
                     className="button primary"
                     type="button"
@@ -333,7 +365,7 @@ export function NewMeetingPage() {
                 )}
               </section>
             )}
-            {file && !recording ? (
+            {file && !recordingPending ? (
               <div className="selected-audio">
                 <div className="selected-file-heading">
                   <span className="file-audio-icon">
@@ -502,7 +534,7 @@ export function NewMeetingPage() {
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
                 required
-                disabled={recording || requesting || uploading || !uploadConfig}
+                disabled={sourceLocked}
               />
               <span>
                 Tôi xác nhận đã có sự đồng ý cần thiết của người tham gia để tải
@@ -556,7 +588,7 @@ export function NewMeetingPage() {
                 !consent ||
                 !title.trim() ||
                 Boolean(durationError) ||
-                recording ||
+                recordingPending ||
                 requesting ||
                 uploading
               }

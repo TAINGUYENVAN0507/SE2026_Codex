@@ -8,13 +8,14 @@ export type RecorderStatus =
   | 'idle'
   | 'requesting'
   | 'recording'
+  | 'reading'
+  | 'read-error'
   | 'stopped'
   | 'uploading'
   | 'done'
   | 'denied'
   | 'error'
 
-const MAX_RECORD_SECONDS = 3600
 const MIME_TYPES = [
   'audio/webm;codecs=opus',
   'audio/ogg;codecs=opus',
@@ -25,14 +26,18 @@ const MIME_TYPES = [
 export function useRecorder(
   onRecorded: (file: File, duration: number) => void,
   ready = true,
+  maxDurationSec = 3600,
+  maxUploadMb = DEFAULT_UPLOAD_CONFIG.max_upload_mb,
 ) {
-  const browser = useBrowserRecorder(onRecorded)
-  const native = useNativeRecorder(onRecorded, ready)
+  const browser = useBrowserRecorder(onRecorded, maxDurationSec, maxUploadMb)
+  const native = useNativeRecorder(onRecorded, ready, maxDurationSec)
   return isNativeApp() ? native : browser
 }
 
 function useBrowserRecorder(
   onRecorded: (file: File, duration: number) => void,
+  maxDurationSec: number,
+  maxUploadMb: number,
 ) {
   const [status, setStatus] = useState<RecorderStatus>('idle')
   const [elapsed, setElapsed] = useState(0)
@@ -118,10 +123,7 @@ function useBrowserRecorder(
         if (!event.data.size) return
         chunks.push(event.data)
         size += event.data.size
-        if (
-          size >= DEFAULT_UPLOAD_CONFIG.max_upload_mb * 1024 * 1024 &&
-          instance.state === 'recording'
-        )
+        if (size >= maxUploadMb * 1024 * 1024 && instance.state === 'recording')
           instance.stop()
       }
       instance.onerror = () => {
@@ -156,7 +158,7 @@ function useBrowserRecorder(
       timer.current = setInterval(() => {
         const seconds = Math.floor((Date.now() - started.current) / 1000)
         setElapsed(seconds)
-        if (seconds >= MAX_RECORD_SECONDS && instance.state === 'recording')
+        if (seconds >= maxDurationSec && instance.state === 'recording')
           instance.stop()
       }, 250)
     } catch {

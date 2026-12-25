@@ -22,6 +22,7 @@ export interface FinishedRecording {
   size: number
   duration_ms: number
   mime_type: string
+  interrupted?: boolean
 }
 
 function bridge() {
@@ -41,7 +42,10 @@ async function call<T>(plugin: string, method: string, options: object = {}) {
 export const meetingApp = {
   info: () => call<AppInfo>('MeetingApp', 'info'),
   clearServer: () => call<void>('MeetingApp', 'clearServer'),
-  startRecording: () => call<void>('MeetingApp', 'startRecording'),
+  startRecording: (maxDurationSec: number) =>
+    call<void>('MeetingApp', 'startRecording', {
+      max_duration_sec: Math.floor(maxDurationSec),
+    }),
   recordingStatus: () => call<RecordingStatus>('MeetingApp', 'recordingStatus'),
   stopRecording: () => call<FinishedRecording>('MeetingApp', 'stopRecording'),
   readRecording: (offset: number, length: number) =>
@@ -74,8 +78,11 @@ export async function saveInApp(blob: Blob, filename: string): Promise<void> {
     data: await toBase64(blob),
     recursive: true,
   })
-  // Người dùng đóng bảng chia sẻ thì plugin cũng báo lỗi.
-  await call('Share', 'share', { title: filename, files: [uri] }).catch(
-    () => undefined,
-  )
+  try {
+    await call('Share', 'share', { title: filename, files: [uri] })
+  } catch (cause) {
+    // Capacitor cũng từ chối Promise khi người dùng chủ động đóng bảng chia sẻ.
+    if ((cause as { message?: string } | null)?.message !== 'Share canceled')
+      throw cause
+  }
 }
