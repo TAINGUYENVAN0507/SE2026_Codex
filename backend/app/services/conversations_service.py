@@ -79,7 +79,7 @@ def _lock_card_receiver_before_conversation(
     """Khóa hàng bên nhận (groups/users) trước conversations khi gửi thẻ cuộc họp.
 
     Thứ tự khóa `groups` (FOR UPDATE) -> `conversations` (FOR UPDATE) đồng bộ với
-    các API quản lý nhóm; `users` (FOR KEY SHARE) -> `conversations` (FOR UPDATE)
+    các API quản lý nhóm; `users` (FOR NO KEY UPDATE) -> `conversations` (FOR UPDATE)
     đồng bộ với `erase_user`, tránh deadlock và ngăn thành viên vừa rời nhóm để lại
     lượt chia sẻ.
     """
