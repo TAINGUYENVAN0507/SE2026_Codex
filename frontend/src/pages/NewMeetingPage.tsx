@@ -195,12 +195,14 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
         setUploadStatus(
           `Máy chủ đang bận. Thử lại sau ${Math.ceil(wait / 1000)} giây (lượt ${retry}/3).`,
         ),
-      isAndroidApp() && ownerId
+      ownerId
         ? {
-            waiting: () =>
-              setUploadStatus(
-                'Mất kết nối. App sẽ thử gửi lại một lần trong 30 giây.',
-              ),
+            waiting: isAndroidApp()
+              ? () =>
+                  setUploadStatus(
+                    'Mất kết nối. App sẽ thử gửi lại một lần trong 30 giây.',
+                  )
+              : undefined,
             sameAccount: async () => (await getMe()).user.id === ownerId,
           }
         : undefined,

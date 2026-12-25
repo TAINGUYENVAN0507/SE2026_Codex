@@ -19,7 +19,7 @@ export function uploadMeeting(
   key: string,
   onProgress: (percent: number) => void,
   onBusy?: (retry: number, waitMs: number) => void,
-  reconnect?: { waiting: () => void; sameAccount: () => Promise<boolean> },
+  retryPolicy?: { waiting?: () => void; sameAccount: () => Promise<boolean> },
 ) {
   let current: XMLHttpRequest | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -36,42 +36,61 @@ export function uploadMeeting(
       finished = true
       reject(error)
     }
+    // Cookie phiên có thể thay đổi khi đang chờ mạng hoặc chờ Retry-After.
+    async function retry(deadline = Infinity) {
+      if (finished || !retryPolicy) return
+      if (Date.now() >= deadline) return fail(toNetworkError())
+      let sameAccount: boolean
+      try {
+        sameAccount = await retryPolicy.sameAccount()
+      } catch {
+        if (finished) return
+        return fail(
+          new ApiError(
+            'UPLOAD_ACCOUNT_UNVERIFIED',
+            'Chưa xác minh được tài khoản. Đã dừng gửi lại.',
+          ),
+        )
+      }
+      if (finished) return
+      if (!sameAccount) {
+        fail(
+          new ApiError(
+            'UPLOAD_ACCOUNT_CHANGED',
+            'Tài khoản đã thay đổi. Đã dừng gửi lại.',
+          ),
+        )
+        notifySessionExpired()
+        return
+      }
+      if (Date.now() >= deadline) return fail(toNetworkError())
+      stopWaiting?.()
+      onProgress(0)
+      send()
+    }
     function networkError() {
       if (finished) return
-      if (!reconnect || waitedForNetwork) return fail(toNetworkError())
+      if (!retryPolicy?.waiting || waitedForNetwork)
+        return fail(toNetworkError())
       waitedForNetwork = true
-      reconnect.waiting()
+      retryPolicy.waiting()
       const deadline = Date.now() + 30_000
       const timeout = setTimeout(() => fail(toNetworkError()), 30_000)
-      const check = reconnect.sameAccount
-      async function retry() {
+      function reconnect() {
         if (finished) return
-        window.removeEventListener('online', retry)
+        window.removeEventListener('online', reconnect)
         clearTimeout(timer)
-        try {
-          if (
-            Date.now() >= deadline ||
-            !(await check()) ||
-            Date.now() >= deadline
-          )
-            return fail(toNetworkError())
-        } catch {
-          return fail(toNetworkError())
-        }
-        if (finished) return
-        stopWaiting?.()
-        onProgress(0)
-        send()
+        void retry(deadline)
       }
       stopWaiting = () => {
-        window.removeEventListener('online', retry)
+        window.removeEventListener('online', reconnect)
         clearTimeout(timeout)
         clearTimeout(timer)
         stopWaiting = undefined
       }
       // Chỉ thử lại một lần cho yêu cầu người dùng đã gửi, giữ nguyên khóa chống trùng.
-      window.addEventListener('online', retry)
-      if (navigator.onLine) timer = setTimeout(retry, 2_000)
+      window.addEventListener('online', reconnect)
+      if (navigator.onLine) timer = setTimeout(reconnect, 2_000)
     }
     function send() {
       if (finished) return
@@ -120,15 +139,13 @@ export function uploadMeeting(
         if (
           error.status === 503 &&
           error.code === 'SERVICE_UNAVAILABLE' &&
+          retryPolicy &&
           retries < MAX_BUSY_RETRIES
         ) {
           const wait = error.retryAfterMs ?? DEFAULT_BUSY_WAIT_MS
           retries++
           onBusy?.(retries, wait)
-          timer = setTimeout(() => {
-            onProgress(0)
-            send()
-          }, wait)
+          timer = setTimeout(() => void retry(), wait)
         } else fail(error)
       }
       const body = new FormData()
