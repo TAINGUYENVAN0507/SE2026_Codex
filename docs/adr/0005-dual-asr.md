@@ -49,7 +49,7 @@ Trên file dài có nhiều người nói, Whisper đôi khi bỏ nguyên một 
 
 ### Cập nhật 2026-12-25: benchmark đầy đủ
 
-Clip mới, 3 lượt chạy. Các ngưỡng không chỉnh theo hai bộ này; bản sửa ở mục trên chỉ đổi chữ ở một clip ngắn ([`evaluation/benchmark/`](../../evaluation/benchmark/README.md)):
+Clip mới, 3 lượt chạy. Các ngưỡng không chỉnh theo hai bộ này; bản sửa ở mục trên chỉ đổi chữ ở một clip ngắn ([báo cáo](../../evaluation/benchmark/BAO_CAO.md)):
 
 | Bộ | Whisper một mình | Ghép | Số lỗi giảm (khoảng tin cậy 95 %) |
 |---|---|---|---|

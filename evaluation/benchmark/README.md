@@ -5,7 +5,12 @@ Trả lời hai câu hỏi, dùng chung dữ liệu và cách chấm:
 1. Ghép Gipformer vào Whisper làm WER giảm bao nhiêu?
 2. Trong các model mã nguồn mở chạy được trên máy của nhóm, model nào phù hợp nhất để làm model chính?
 
-Dữ liệu, cách đo, tiêu chí và luật kết luận ở [PROTOCOL.md](PROTOCOL.md), chốt trước khi chạy.
+| Cần xem | Ở đâu |
+|---|---|
+| **Báo cáo đầy đủ**: vì sao chọn turbo, ghép cải thiện điều gì | [BAO_CAO.md](BAO_CAO.md) |
+| Notebook đã chạy trên Kaggle, notebook phân tích | [notebooks/](notebooks/README.md) |
+| Audio, transcript, danh sách clip | [data/](data/README.md) |
+| Dữ liệu, cách đo, tiêu chí, luật kết luận, chốt trước khi chạy | [PROTOCOL.md](PROTOCOL.md) |
 
 ## Kết quả (2026-12-25, GPU T4 trên Kaggle)
 
@@ -33,12 +38,16 @@ Dữ liệu, cách đo, tiêu chí và luật kết luận ở [PROTOCOL.md](PRO
 - Luật ghép được sửa sau khi xem bộ `long` (PROTOCOL.md, mục 8), nên mức giảm 61.5 % trên bộ đó không phải số trên dữ liệu chưa thấy. `long` ghép từ chính các clip `vimd`, nhưng trên clip ngắn bản sửa chỉ đổi chữ ở một clip, bớt 3 lỗi.
 - Chưa có cuộc họp thật kèm transcript do người gõ.
 
-**Độ lặp lại.** Mười hệ thống được chạy hai lượt, trong hai notebook Kaggle. Trên hai bộ chính, transcript giống hệt ở chín hệ thống, chỉ Whisper small khác một clip trên 126. Lệch WER lớn nhất trên mọi bộ là 0.38 điểm (Whisper medium, `ggroup`). Dùng lượt nào kết luận cũng như nhau.
+**Độ lặp lại.** Mười hệ thống được chạy hai lượt, trong hai notebook Kaggle. Trên hai bộ chính, transcript giống hệt ở chín hệ thống, chỉ Whisper small khác một clip trên 126. Lệch WER lớn nhất trên mọi bộ là 0.38 điểm (Whisper medium, `ggroup`). Số lỗi từng clip của cả hai lượt: [second_run.csv](results/2026-12-25/second_run.csv). Dùng lượt nào kết luận cũng như nhau.
 
 ## Chạy lại
 
 ```bash
 cd evaluation
+# Chỉ cần fleurs và noisy: trải audio có sẵn trong repo ra, bỏ qua hai lệnh tải bên dưới.
+uv run python benchmark/published_data.py unpack
+
+# Đủ năm bộ, dựng từ nguồn:
 uv run python datasets/download.py fleurs_vi_test_tsv fleurs_vi_test_audio
 # Bộ vimd: tải 14 file gốc (6.2 GB), lệnh đầy đủ in ra khi thiếu file.
 uv run --group bench-data python benchmark/asr_suites.py fleurs vimd ggroup noisy long speed
@@ -71,4 +80,8 @@ uv run python benchmark/compare.py
 | `asr_stats.py`, `asr_text.py`, `asr_criteria.py` | Bootstrap ghép cặp, WER nguyên văn, tiêu chí |
 | `compare.py`, `asr_report.py` | Chấm và sinh báo cáo vào `results/<ngày>/` |
 | `charts.py` | Vẽ hai biểu đồ từ `summary.json` |
+| `word_analysis.py` | Ghép sửa từ nào, làm hỏng từ nào: `words.json` |
+| `repeatability.py` | So hai lượt chạy độc lập: `second_run.csv` |
+| `published_data.py`, `data/` | Đóng gói, kiểm, trải audio CC BY 4.0 trong repo |
+| `build_notebooks.py`, `notebooks/` | Dựng notebook từ script và log của Kaggle; notebook phân tích |
 | `runs/` | Output của các hệ thống trên `fleurs` và `noisy`, tốc độ, môi trường |
