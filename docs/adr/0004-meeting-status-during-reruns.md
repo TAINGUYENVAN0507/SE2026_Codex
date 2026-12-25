@@ -105,3 +105,12 @@ giữ khóa trên cả hai loại hàng và kiểm rollback, checkpoint.
 - UI có thể tiếp tục hiển thị kết quả đã có trong lúc chạy lại, đồng thời biết summary đang chờ.
 - Khóa hàng meeting tuần tự hóa các thao tác sửa transcript/người nói với việc nhận job chạy lại; request đến sau có thể phải đợi transaction trước.
 - Job từ pipeline không thể bắt đầu nếu đã có chỉnh sửa transcript do người dùng, trừ job chỉ tạo lại summary.
+
+## Bổ sung ngày 2026-12-25: lần chạy đầu
+
+Cuộc họp chưa có kết quả chuyển từ `queued` sang `processing` khi worker bắt đầu chạy job, và
+giữ `processing` trong lúc chờ lần thử lại. Trước đó worker chỉ ghi trạng thái cuối, nên cuộc họp
+đang chạy vẫn là `queued`: danh sách ghi "Chờ xử lý", bộ lọc "Đang xử lý" không thấy nó, và
+transcript đã ghi xong vẫn bị giấu tới khi tóm tắt xong. Quy định cho cuộc họp đã có kết quả ở
+trên không đổi. Test: `test_meeting_without_results_is_processing_while_its_job_runs` và
+`test_job_and_meeting_terminal_states_are_committed_together`.

@@ -11,14 +11,18 @@
 - **Xong khi:** mục 4 của `docs/mobile.md` ghi rõ cách nào chạy được và lệnh mở tường lửa đã dùng. Kiểm thêm: từ điện thoại mở `http://<IP>:8000` phải **không** vào được, vì API chỉ nghe ở 127.0.0.1.
 - **Message:** `docs(mobile): record which networks let the phone reach the server (FE-23)`
 
-## 2. [ ] Giữ đăng nhập khi app bị tắt (FE-23)
+## 2. [x] Giữ đăng nhập khi app bị tắt (FE-23)
+
+- **Kết quả 25/12:** C làm thay để kịp hạn, commit `84cfbc0`. Test trên máy ảo đòi app mở lại vào thẳng danh sách cuộc họp.
 
 - **Hiện trạng:** cookie phiên ở `backend/app/api/v1/auth.py` không có `max_age`, nên điện thoại xóa nó khi app bị tắt hẳn và người dùng phải đăng nhập lại.
 - **Việc:** đặt `max_age` bằng thời hạn của JWT ở mọi chỗ đặt cookie (đăng nhập, đăng ký). Đăng xuất vẫn xóa cookie ngay.
 - **Xong khi:** test kiểm `Max-Age` bằng đúng thời hạn token; `HttpOnly`, `SameSite=Lax` và `Secure` ở production giữ nguyên (đã có test trong `tests/api/test_auth.py`). Xóa dòng giới hạn tương ứng ở mục 7 của `docs/mobile.md`.
 - **Message:** `feat(backend): keep the session cookie until the token expires (FE-23)`
 
-## 3. [ ] Đọc lại phần bảo mật của app (FE-23)
+## 3. [x] Đọc lại phần bảo mật của app (FE-23)
+
+- **Kết quả 25/12 (C đọc thay):** quy tắc địa chỉ: không có địa chỉ ngoài mạng nội bộ nào được nhận qua `http`. Chính sách dữ liệu thiếu cookie phiên trên điện thoại, đã thêm ở mục 2.
 
 - **Việc:** xem `mobile/server-address-cases.tsv`, `ServerAddress.java`, `ServerAddress.swift` và mục 2 của `docs/privacy/data-policy.md`. Tìm địa chỉ nào ngoài mạng nội bộ mà vẫn được nhận qua `http`, hoặc dữ liệu cuộc họp nào còn lại trên điện thoại mà chính sách chưa ghi.
 - **Xong khi:** mỗi chỗ thiếu là một dòng mới trong bảng ca test hoặc trong chính sách. Không thấy gì thì ghi "không có" vào file này.

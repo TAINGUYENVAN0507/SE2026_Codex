@@ -6,6 +6,8 @@ export type UploadForm = {
   title: string
   meetingDate: string
   source: 'upload' | 'recording'
+  /** Để trống thì pipeline tự đếm. */
+  numSpeakers?: string
 }
 export type UploadResult = components['schemas']['MeetingCreateOut']
 const MAX_BUSY_RETRIES = 3
@@ -93,6 +95,7 @@ export function uploadMeeting(
       body.append('title', form.title)
       body.append('meeting_date', form.meetingDate)
       body.append('source', form.source)
+      if (form.numSpeakers) body.append('num_speakers', form.numSpeakers)
       body.append('consent_confirmed', 'true')
       xhr.send(body)
     }

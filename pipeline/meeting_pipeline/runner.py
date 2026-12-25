@@ -84,6 +84,8 @@ INVALIDATION_MARKER = ".from_stage_applied"
 # Khoảng thời gian tối thiểu giữa hai lần gọi `is_cancelled` khi stage đang chạy, để
 # worker không phải query DB mỗi 0.1 s.
 CANCEL_POLL_SEC = 1.0
+# Đọc model từ ổ HDD khi máy vừa bật mất khoảng 4 phút (đo 2026-12-24); quá hạn này coi là treo.
+WARM_UP_TIMEOUT_SEC = 900.0
 
 # Tỉ trọng ước lượng của từng stage trong tổng thời gian, dùng cho thanh progress.
 STAGE_WEIGHTS: dict[Stage, float] = {
@@ -396,6 +398,35 @@ def run_job(
         warnings=_collect_warnings(workdir, plan),
         timings=timings,
     )
+
+
+def warm_up(*, backend: str | None = None, env: Mapping[str, str] | None = None) -> bool:
+    """Nạp sẵn model vào host thường trú, để cuộc họp đầu tiên không phải chờ đọc model từ đĩa.
+
+    `backend` và `env` phải giống lúc gọi `run_job()`, nếu không host sẽ bị thay bằng host mới.
+    Chờ tới khi nạp xong, trả True nếu mọi model đã sẵn sàng. Không ném lỗi: nạp sẵn không được
+    thì job vẫn tự nạp như cũ.
+    """
+    if not stage_host.resident_enabled(env):
+        return False
+    started = time.monotonic()
+    log.info("model_warm_up", extra={"event": "model_warm_up", "status": "loading"})
+    try:
+        host = stage_host.shared_host(stage_python(), {**os.environ, **(env or {})})
+        error = host.warm_up(backend=backend, timeout_sec=WARM_UP_TIMEOUT_SEC)
+    except PipelineError as e:
+        error = e.code.value
+    except Exception as e:
+        error = type(e).__name__
+    fields: dict[str, object] = {
+        "event": "model_warm_up",
+        "status": "failed" if error else "ready",
+        "duration_sec": round(time.monotonic() - started, 1),
+    }
+    if error:
+        fields["error_code"] = error
+    log.log(logging.WARNING if error else logging.INFO, "model_warm_up", extra=fields)
+    return error is None
 
 
 def _plan(spec: JobSpec, workdir: Path) -> list[Stage]:

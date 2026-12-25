@@ -40,6 +40,8 @@ export PIPELINE_PYTHON="$ROOT/pipeline/.venv/bin/python"
 export ASR_DEVICE=${DEMO_ASR_DEVICE:-cuda}
 export ASR_COMPUTE_TYPE=${DEMO_ASR_COMPUTE_TYPE:-int8_float16}
 export LLM_PROVIDER=${LLM_PROVIDER:-disabled}
+# Worker nạp model ngay khi bật, để bản ghi đầu tiên không phải chờ đọc model từ đĩa.
+export PIPELINE_WARM_UP=${PIPELINE_WARM_UP:-1}
 # Model đã có trong cache thì không gọi mạng tới Hugging Face lúc chạy.
 export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
 
@@ -200,6 +202,18 @@ start() {
         echo "== Trong app điện thoại (cùng Wi-Fi), nhập máy chủ: $(lan_ip):$WEB_PORT"
         echo "   Điện thoại không mở được: tường lửa của máy này phải cho cổng $WEB_PORT, và Wi-Fi không chặn máy trong mạng gọi nhau."
     fi
+    if [ "$PIPELINE_WARM_UP" = 1 ]; then
+        echo "== Model đang được nạp ở nền, lần đầu sau khi bật máy có thể mất vài phút."
+        echo "   Chờ '$0 status' báo \"model: sẵn sàng\" rồi hãy demo."
+    fi
+}
+
+model_state() {  # Worker đã nạp xong model chưa, theo dòng model_warm_up cuối trong log
+    case "$(grep -a '"event": "model_warm_up"' "$STATE/worker.log" 2>/dev/null | tail -n 1)" in
+        *'"status": "ready"'*) echo "model: sẵn sàng" ;;
+        *'"status": "loading"'*) echo "model: đang nạp" ;;
+        *'"status": "failed"'*) echo "model: chưa nạp sẵn được, sẽ nạp khi có cuộc họp đầu tiên" ;;
+    esac
 }
 
 stop_one() {
@@ -216,6 +230,7 @@ status() {
         if running "$name"; then echo "$name: chạy (pid $(cat "$STATE/$name.pid"))"; else echo "$name: dừng"; fi
         [ -f "$STATE/$name.log" ] && tail -n 3 "$STATE/$name.log" | sed 's/^/    /'
     done
+    if running worker; then model_state; fi
 }
 
 case "${1:-}" in

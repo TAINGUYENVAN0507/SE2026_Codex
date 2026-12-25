@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { Dialog } from './Dialog'
@@ -37,5 +37,16 @@ describe('FE-16 dialog focus', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+  })
+
+  it('still closes on Escape after the focused button was disabled', async () => {
+    // Nút vừa bấm bị khóa trong lúc gửi thì trình duyệt đưa focus về body.
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Mở hộp thoại' }))
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(document.body).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

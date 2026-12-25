@@ -21,6 +21,11 @@
   --accent-text: #b63816;
   --soft: #fff4ef;
   --green: #238368;
+  --strip: 0px;
+}
+/* Dải "Bản xem thử" chỉ có khi chạy với dữ liệu mẫu; trang cao kín màn hình trừ dải này. */
+body:has(.demo-strip) {
+  --strip: 27px;
 }
 * {
   box-sizing: border-box;
@@ -529,7 +534,7 @@ input[type='checkbox'] {
   width: 100%;
   max-width: 1600px;
   margin-inline: auto;
-  height: calc(100dvh - 27px);
+  height: calc(100dvh - var(--strip));
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -1093,6 +1098,30 @@ input[type='checkbox'] {
 .segment.speaker-color-1:not(.active) {
   border-left-color: #6784b1;
 }
+.segment.speaker-color-2:not(.active) {
+  border-left-color: #3f8f6b;
+}
+.segment.speaker-color-3:not(.active) {
+  border-left-color: #8e6bb3;
+}
+.segment.speaker-color-4:not(.active) {
+  border-left-color: #a5801f;
+}
+.segment.speaker-color-5:not(.active) {
+  border-left-color: #2f8c99;
+}
+.segment.speaker-color-6:not(.active) {
+  border-left-color: #c2588a;
+}
+.segment.speaker-color-7:not(.active) {
+  border-left-color: #85644b;
+}
+.segment.speaker-color-8:not(.active) {
+  border-left-color: #4f55a5;
+}
+.segment.speaker-color-9:not(.active) {
+  border-left-color: #6f7d2e;
+}
 .segment.speaker-color-unknown:not(.active) {
   border-left-color: #b8bec8;
 }
@@ -1303,6 +1332,7 @@ mark {
 }
 .history-list pre {
   font: inherit;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 0;
@@ -1754,7 +1784,7 @@ mark {
 .login-page {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: calc(100dvh - 27px);
+  min-height: calc(100dvh - var(--strip));
   background: #fff;
 }
 .login-story {
@@ -2119,6 +2149,9 @@ mark {
   }
 }
 @media (max-width: 760px) {
+  body:has(.demo-strip) {
+    --strip: 25px;
+  }
   .demo-strip {
     padding: 0 16px;
     font-size: 9px;
@@ -2458,7 +2491,7 @@ mark {
   .task-body form {
     grid-template-columns: 1fr;
   }
-  .task-body > button {
+  .task-body > .button.small {
     min-height: 40px;
     padding: 6px 10px;
     margin-right: 6px;
@@ -2630,7 +2663,7 @@ mark {
   }
   .login-page {
     display: block;
-    min-height: calc(100dvh - 25px);
+    min-height: calc(100dvh - var(--strip));
   }
   .login-story {
     padding: 24px;
@@ -3128,8 +3161,8 @@ mark {
   .job-inline-progress .job-progress {
     max-width: 72px;
   }
-  .job-inline-progress .job-elapsed {
-    font-size: 11px;
+  .job-inline-progress .job-times {
+    font-size: 12px;
   }
   .job-status-inline [role='timer'],
   .job-inline-error {
@@ -3427,9 +3460,15 @@ a.resource-row:hover {
 }
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 16px;
+  align-items: stretch;
+  gap: 12px;
   margin-top: 24px;
+}
+.app-dialog .dialog-actions > * {
+  margin: 0;
+  padding: 12px 16px;
 }
 .collaboration-page .form-error {
   margin: 12px 0;
@@ -3519,14 +3558,11 @@ a.resource-row:hover {
 
 /* FE-22: giữ hệ chữ/màu hiện tại, chia danh sách và nội dung theo thiết kế đã duyệt. */
 .chat-app {
-  height: calc(100dvh - 28px);
+  height: calc(100dvh - var(--strip));
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--white, #fff);
-}
-body:not(:has(.demo-strip)) .chat-app {
-  height: 100dvh;
 }
 .chat-page {
   flex: 1;

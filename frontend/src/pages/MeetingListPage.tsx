@@ -252,8 +252,8 @@ export function MeetingListPage() {
                     ? 'Đang xử lý lại'
                     : {
                         ready: 'Đã hoàn thành',
-                        processing: 'Đang tạo tóm tắt',
-                        failed: 'Lỗi âm thanh',
+                        processing: 'Đang xử lý',
+                        failed: 'Xử lý lỗi',
                         queued: 'Chờ xử lý',
                         partial: 'Hoàn thành một phần',
                       }[m.status]}

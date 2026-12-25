@@ -43,6 +43,12 @@ test('Đăng ký trên web, vào thẳng danh sách, đăng nhập lại bằng 
 
   await page.goto('/login')
   await expect(page.getByRole('link', { name: 'Tạo tài khoản' })).toBeVisible()
+  // Không còn trừ hao cho dải "Bản xem thử", vốn chỉ có khi chạy với dữ liệu mẫu.
+  expect(
+    await page
+      .locator('.login-page')
+      .evaluate((e) => e.getBoundingClientRect().bottom >= innerHeight),
+  ).toBe(true)
   await expectAccessible(page, info, 'login')
   await page.getByRole('link', { name: 'Tạo tài khoản' }).click()
   await expect(page).toHaveURL(/\/register$/)

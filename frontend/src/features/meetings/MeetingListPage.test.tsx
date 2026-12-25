@@ -179,7 +179,7 @@ describe('FE-04 meeting list', () => {
     expect(statuses).toContain('failed')
   })
 
-  it('polls while processing and stops after ready', async () => {
+  it('polls quickly while processing and slowly once everything is ready', async () => {
     let requests = 0
     server.use(
       http.get('*/api/v1/meetings', () => {
@@ -204,6 +204,11 @@ describe('FE-04 meeting list', () => {
       await vi.advanceTimersByTimeAsync(10_000)
     })
     expect(requests).toBe(2)
+    // Cuộc họp mới có thể tới từ app điện thoại của cùng tài khoản.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+    expect(requests).toBe(3)
   })
 })
 

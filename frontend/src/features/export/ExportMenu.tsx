@@ -99,7 +99,7 @@ export function ExportMenu({
   }
   return (
     <div className="dropdown" ref={root}>
-      <span title={!ready ? 'Transcript chưa sẵn sàng để xuất.' : undefined}>
+      <span title={!ready ? 'Chờ xử lý xong mới xuất được.' : undefined}>
         <button
           ref={trigger}
           className="button primary"
@@ -110,7 +110,7 @@ export function ExportMenu({
           }
           title={
             !ready
-              ? 'Transcript chưa sẵn sàng để xuất.'
+              ? 'Chờ xử lý xong mới xuất được.'
               : configMessage || 'Xuất dữ liệu đã lưu trên máy chủ'
           }
           onClick={() => setOpen((value) => !value)}

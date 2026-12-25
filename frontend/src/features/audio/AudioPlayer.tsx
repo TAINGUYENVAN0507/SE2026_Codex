@@ -309,8 +309,12 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
             <span>/ {formatTime(duration)}</span>
           </div>
           <span className="current-speaker">
-            <span className="playing-dot" />
-            <span>{file ? 'Audio trên máy' : speaker || 'Chưa xác định'}</span>
+            {(file || speaker) && (
+              <>
+                <span className="playing-dot" />
+                <span>{file ? 'Audio trên máy' : speaker}</span>
+              </>
+            )}
           </span>
           <div className="playback-options">
             <select

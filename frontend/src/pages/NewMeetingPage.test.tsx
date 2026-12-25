@@ -18,6 +18,7 @@ class FakeXHR {
   status = 0
   responseText = ''
   headers: Record<string, string> = {}
+  body: FormData | null = null
   aborted = false
 
   constructor() {
@@ -28,7 +29,9 @@ class FakeXHR {
   setRequestHeader(name: string, value: string) {
     this.headers[name] = value
   }
-  send() {}
+  send(body: FormData) {
+    this.body = body
+  }
   abort() {
     this.aborted = true
     this.onabort?.()
@@ -57,9 +60,6 @@ function renderPage(config: typeof configFixture | null = configFixture) {
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['me'], userMe)
-  // FE-22: test upload không giả lập endpoint bộ đếm chat bằng response /config.
-  client.setQueryDefaults(['conversations'], { staleTime: Infinity })
-  client.setQueryData(['conversations'], { items: [] })
   if (config) client.setQueryData(['config'], config)
   return render(
     <QueryClientProvider client={client}>
@@ -95,6 +95,10 @@ async function submitFile() {
 
 beforeEach(() => {
   vi.stubGlobal('XMLHttpRequest', FakeXHR)
+  // FE-22: thanh trên cùng hỏi số tin chưa đọc mỗi lần mở trang.
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ items: [] }),
+  )
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 })
@@ -103,6 +107,11 @@ afterEach(() => {
   FakeXHR.instances = []
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('FE-05: talks to users, not to developers', () => {
+  renderPage()
+  expect(document.body).not.toHaveTextContent(/API|mô phỏng/)
 })
 
 describe('SH-06 consent', () => {
@@ -158,6 +167,27 @@ describe('FE-05 upload page', () => {
       )
     },
   )
+})
+
+describe('FE-05: số người nói dự kiến', () => {
+  it('sends nothing by default, so the pipeline counts the speakers', async () => {
+    renderPage()
+    await submitFile()
+    expect(FakeXHR.instances[0].body?.has('num_speakers')).toBe(false)
+  })
+  it('sends the chosen number and locks it while uploading', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByText('Tùy chọn cuộc họp'))
+    const select = screen.getByRole('combobox', {
+      name: 'Số người nói dự kiến',
+    })
+    expect(select).toHaveDisplayValue('Tự động')
+    await user.selectOptions(select, '3 người')
+    await submitFile()
+    expect(FakeXHR.instances[0].body?.get('num_speakers')).toBe('3')
+    expect(select).toBeDisabled()
+  })
 })
 
 describe('FE-16: bàn phím và tiến độ upload', () => {
@@ -249,15 +279,15 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
   })
   it('blocks selection while config is unavailable and lets the user retry', async () => {
     const user = userEvent.setup()
-    const request = vi
-      .spyOn(globalThis, 'fetch')
+    const loadConfig = vi
+      .fn<() => Promise<Response>>()
       .mockRejectedValueOnce(new TypeError('offline'))
-      .mockResolvedValue(
-        new Response(JSON.stringify(configFixture), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+      .mockResolvedValue(Response.json(configFixture))
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) =>
+      (input as Request).url.endsWith('/config')
+        ? loadConfig()
+        : Response.json({ items: [] }),
+    )
     renderPage(null)
     expect(
       screen.getByRole('button', { name: 'Chọn file trên máy' }),
@@ -272,7 +302,7 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
     expect(
       screen.getByRole('button', { name: 'Chọn file trên máy' }),
     ).toBeEnabled()
-    expect(request).toHaveBeenCalledTimes(2)
+    expect(loadConfig).toHaveBeenCalledTimes(2)
   })
 })
 
