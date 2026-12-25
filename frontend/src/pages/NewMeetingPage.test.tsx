@@ -18,6 +18,7 @@ class FakeXHR {
   status = 0
   responseText = ''
   headers: Record<string, string> = {}
+  body: FormData | null = null
   aborted = false
 
   constructor() {
@@ -28,7 +29,9 @@ class FakeXHR {
   setRequestHeader(name: string, value: string) {
     this.headers[name] = value
   }
-  send() {}
+  send(body: FormData) {
+    this.body = body
+  }
   abort() {
     this.aborted = true
     this.onabort?.()
@@ -106,6 +109,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('FE-05: talks to users, not to developers', () => {
+  renderPage()
+  expect(document.body).not.toHaveTextContent(/API|mô phỏng/)
+})
+
 describe('SH-06 consent', () => {
   it('says that the recording may be shared with other people', () => {
     renderPage()
@@ -159,6 +167,27 @@ describe('FE-05 upload page', () => {
       )
     },
   )
+})
+
+describe('FE-05: số người nói dự kiến', () => {
+  it('sends nothing by default, so the pipeline counts the speakers', async () => {
+    renderPage()
+    await submitFile()
+    expect(FakeXHR.instances[0].body?.has('num_speakers')).toBe(false)
+  })
+  it('sends the chosen number and locks it while uploading', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByText('Tùy chọn cuộc họp'))
+    const select = screen.getByRole('combobox', {
+      name: 'Số người nói dự kiến',
+    })
+    expect(select).toHaveDisplayValue('Tự động')
+    await user.selectOptions(select, '3 người')
+    await submitFile()
+    expect(FakeXHR.instances[0].body?.get('num_speakers')).toBe('3')
+    expect(select).toBeDisabled()
+  })
 })
 
 describe('FE-16: bàn phím và tiến độ upload', () => {
