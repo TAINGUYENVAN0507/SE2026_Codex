@@ -27,9 +27,11 @@ import java.io.IOException;
 public class MeetingAppPlugin extends Plugin {
 
     private final MeetingRecorder recorder = MeetingRecorder.get();
+    private int taskId;
 
     @Override
     public void load() {
+        taskId = getActivity().getTaskId();
         // Tiến trình mới: bản ghi còn sót từ lần app bị tắt giữa chừng.
         if ("idle".equals(recorder.state())) recorder.discard(getContext());
         // Biên bản đã xuất lần trước (saveInApp trong frontend/src/features/native/app.ts).
@@ -101,14 +103,55 @@ public class MeetingAppPlugin extends Plugin {
 
     @PluginMethod
     public void recordingStatus(PluginCall call) {
+        String owner = ownerOf(call);
+        if (!recorder.accepts(owner)) {
+            if (owner != null) recorder.discard(getContext());
+            else {
+                call.reject("Phiên ghi âm đã thay đổi", "SESSION_CHANGED");
+                return;
+            }
+        }
         JSObject status = new JSObject();
         status.put("state", recorder.state());
         status.put("elapsed_ms", recorder.elapsed());
+        status.put("recoverable", recorder.recoverableBy(owner));
+        status.put("can_pause", true);
+        status.put("paused", recorder.isPaused());
         call.resolve(status);
     }
 
     @PluginMethod
+    public void setRecordingPaused(PluginCall call) {
+        if (!checkOwner(call)) return;
+        Boolean paused = call.getBoolean("paused");
+        if (Boolean.FALSE.equals(paused) && !RecordingService.notificationsEnabled(getContext())) {
+            call.reject("Cần bật thông báo ghi âm", "NOTIFICATIONS_DENIED");
+            return;
+        }
+        if (paused == null || !recorder.setPaused(paused)) {
+            call.reject("Không đổi được trạng thái ghi âm", "RECORDING_CHANGED");
+            return;
+        }
+        recordingStatus(call);
+    }
+
+    /** Chỉ so khớp trong RAM với tài khoản của trang đã đăng nhập trên đúng máy chủ. */
+    private String ownerOf(PluginCall call) {
+        String user = call.getString("owner_id");
+        String server = ServerAddress.saved(getContext());
+        // Một tác vụ mới từ màn hình chính không được nhận lại file khi tiến trình cũ vẫn còn.
+        return server == null || user == null || user.isEmpty() ? null : taskId + "/" + server + "/" + user;
+    }
+
+    private boolean checkOwner(PluginCall call) {
+        if (recorder.accepts(ownerOf(call))) return true;
+        call.reject("Phiên ghi âm đã thay đổi", "SESSION_CHANGED");
+        return false;
+    }
+
+    @PluginMethod
     public void stopRecording(PluginCall call) {
+        if (!checkOwner(call)) return;
         recorder.finish();
         if (!recorder.isFinished()) {
             call.reject("Không có bản ghi", "NO_RECORDING");
@@ -119,11 +162,13 @@ public class MeetingAppPlugin extends Plugin {
         recording.put("duration_ms", recorder.elapsed());
         recording.put("mime_type", MeetingRecorder.MIME_TYPE);
         recording.put("interrupted", recorder.wasInterrupted());
+        recording.put("size_limit_reached", recorder.sizeLimitReached());
         call.resolve(recording);
     }
 
     @PluginMethod
     public void readRecording(PluginCall call) {
+        if (!checkOwner(call)) return;
         Integer offset = call.getInt("offset");
         Integer length = call.getInt("length");
         if (offset == null || length == null || offset < 0 || length <= 0) {
@@ -141,6 +186,7 @@ public class MeetingAppPlugin extends Plugin {
 
     @PluginMethod
     public void discardRecording(PluginCall call) {
+        if (!checkOwner(call)) return;
         recorder.discard(getContext());
         call.resolve();
     }
@@ -151,8 +197,9 @@ public class MeetingAppPlugin extends Plugin {
             return;
         }
         try {
-            recorder.start(getContext(), call.getInt("max_duration_sec", 3_600));
-            call.resolve();
+            recorder.start(getContext(), call.getInt("max_duration_sec", 3_600),
+                call.getInt("max_upload_mb", 200), ownerOf(call));
+            recordingStatus(call);
         } catch (IOException | RuntimeException error) {
             call.reject("Không bắt đầu ghi âm được", error);
         }

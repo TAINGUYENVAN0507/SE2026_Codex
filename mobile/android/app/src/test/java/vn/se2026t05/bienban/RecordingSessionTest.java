@@ -11,6 +11,60 @@ public class RecordingSessionTest {
     private final RecordingSession session = new RecordingSession();
 
     @Test
+    public void pauseAndResumeCountOnlyRecordedTime() {
+        session.start(100);
+        session.setPaused(true, 500);
+        session.setPaused(true, 600);
+        assertTrue(session.isPaused());
+        assertEquals(400, session.elapsed(1_000));
+        session.setPaused(false, 1_100);
+        session.setPaused(false, 1_200);
+        assertEquals(900, session.elapsed(1_600));
+        session.setPaused(true, 1_700);
+        session.finish(3_000);
+        assertEquals(1_000, session.elapsed(4_000));
+        assertFalse(session.isPaused());
+        assertFalse(session.expired(3_000 + RecordingSession.MAX_PENDING_MS - 1));
+        assertTrue(session.expired(3_000 + RecordingSession.MAX_PENDING_MS));
+        session.start(9_000);
+        assertFalse(session.isPaused());
+        assertFalse(session.expired(9_000 + RecordingSession.MAX_PENDING_MS));
+    }
+
+    @Test
+    public void reservesContainerSpaceWithoutIntegerOverflow() {
+        assertEquals(996_148L, RecordingSession.fileLimitBytes(1));
+        assertEquals(199 * 1_048_576L, RecordingSession.fileLimitBytes(200));
+        assertEquals(4095 * 1_048_576L, RecordingSession.fileLimitBytes(4096));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnlimitedFileSize() {
+        RecordingSession.fileLimitBytes(0);
+    }
+
+    @Test
+    public void onlyOwnerOnSameServerCanRecoverAnUnclaimedRecording() {
+        session.start(0, "server-a/user-a");
+        assertFalse(session.accepts(null));
+        assertFalse(session.recoverableBy("server-a/user-a"));
+        session.finish(1_000, false, true);
+        assertTrue(session.sizeLimitReached());
+        assertTrue(session.recoverableBy("server-a/user-a"));
+        assertFalse(session.recoverableBy("server-a/user-b"));
+        assertFalse(session.recoverableBy("server-b/user-a"));
+        assertFalse(session.recoverableBy(null));
+        session.reset();
+        assertFalse(session.recoverableBy("server-a/user-a"));
+        assertFalse(session.sizeLimitReached());
+        session.start(2_000);
+        session.finish(3_000);
+        assertFalse(session.recoverableBy(null));
+        assertTrue(session.accepts(null));
+        assertFalse(session.accepts("server-a/user-a"));
+    }
+
+    @Test
     public void durationTracksServerLimitWithSmallMargin() {
         assertEquals(3_595_000, RecordingSession.durationLimitMs(3_600));
         assertEquals(895_000, RecordingSession.durationLimitMs(900));

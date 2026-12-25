@@ -6,6 +6,7 @@
     <string name="custom_url_scheme">vn.se2026t05.bienban</string>
     <string name="recording_channel">Ghi âm</string>
     <string name="recording_title">Đang ghi âm cuộc họp</string>
+    <string name="recording_paused">Đã tạm dừng ghi âm</string>
     <string name="recording_text">Chạm để quay lại. Dừng ghi sẽ không tự tải lên.</string>
     <string name="recording_stop">Dừng ghi âm</string>
 </resources>

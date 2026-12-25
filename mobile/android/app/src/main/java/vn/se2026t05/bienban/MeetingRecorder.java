@@ -5,6 +5,8 @@ import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +28,7 @@ final class MeetingRecorder {
     private File file;
     private RandomAccessFile reader;
     private AudioManager.AudioRecordingCallback audioCallback;
+    private final Handler cleanup = new Handler(Looper.getMainLooper());
 
     private MeetingRecorder() {}
 
@@ -33,9 +36,10 @@ final class MeetingRecorder {
         return INSTANCE;
     }
 
-    synchronized void start(Context context, int maxDurationSec) throws IOException {
+    synchronized void start(Context context, int maxDurationSec, int maxUploadMb, String owner) throws IOException {
         if (isRecording()) throw new IllegalStateException("Đang ghi âm");
         int limitMs = RecordingSession.durationLimitMs(maxDurationSec);
+        long limitBytes = RecordingSession.fileLimitBytes(maxUploadMb);
         discard(context);
         file = fileIn(context);
         Context app = context.getApplicationContext();
@@ -48,9 +52,13 @@ final class MeetingRecorder {
             next.setAudioSamplingRate(44_100);
             next.setAudioEncodingBitRate(64_000);
             next.setMaxDuration(limitMs);
+            next.setMaxFileSize(limitBytes);
             next.setOutputFile(file.getAbsolutePath());
             next.setOnInfoListener((source, what, extra) -> {
-                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish(source, true, false);
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED ||
+                    what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                    finish(source, true, false, what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED);
+                }
             });
             next.setOnErrorListener((source, what, extra) -> fail(source));
             next.prepare();
@@ -61,7 +69,7 @@ final class MeetingRecorder {
                     public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
                         for (AudioRecordingConfiguration config : configs) {
                             if (config.isClientSilenced()) {
-                                finish(next, false, true);
+                                finish(next, false, true, false);
                                 return;
                             }
                         }
@@ -76,7 +84,7 @@ final class MeetingRecorder {
             throw error;
         }
         recorder = next;
-        session.start(SystemClock.elapsedRealtime());
+        session.start(SystemClock.elapsedRealtime(), owner);
         try {
             RecordingService.start(app, session.id(), limitMs);
         } catch (RuntimeException error) {
@@ -87,11 +95,11 @@ final class MeetingRecorder {
 
     /** Dừng ghi và giữ bản ghi để trang đọc. Gọi lại khi đã dừng thì không làm gì. */
     synchronized void finish() {
-        finish(recorder, false, false);
+        finish(recorder, false, false, false);
     }
 
     synchronized void finishIfCurrent(long id, boolean interrupted) {
-        if (session.isCurrent(id)) finish(recorder, false, interrupted);
+        if (session.isCurrent(id)) finish(recorder, false, interrupted, false);
     }
 
     synchronized boolean isCurrent(long id) {
@@ -102,21 +110,65 @@ final class MeetingRecorder {
         return session.wasInterrupted();
     }
 
-    private synchronized void finish(MediaRecorder source, boolean atLimit, boolean interrupted) {
+    synchronized boolean accepts(String caller) {
+        // Bộ hẹn giờ Android có thể chạy muộn sau khi điện thoại ngủ sâu.
+        if (session.expired(SystemClock.elapsedRealtime())) expire(session.id());
+        return session.accepts(caller);
+    }
+
+    synchronized boolean isPaused() {
+        return session.isPaused();
+    }
+
+    synchronized boolean setPaused(boolean paused) {
+        if (!session.isRecording()) return false;
+        if (session.isPaused() == paused) return true;
+        try {
+            if (paused) recorder.pause();
+            else recorder.resume();
+        } catch (RuntimeException error) {
+            // Không để micro chạy khi người dùng đã yêu cầu tạm dừng.
+            finish(recorder, false, true, false);
+            return false;
+        }
+        session.setPaused(paused, SystemClock.elapsedRealtime());
+        RecordingService.refresh(session.id());
+        return true;
+    }
+
+    synchronized boolean recoverableBy(String caller) {
+        return session.recoverableBy(caller);
+    }
+
+    synchronized boolean sizeLimitReached() {
+        return session.sizeLimitReached();
+    }
+
+    private synchronized void finish(MediaRecorder source, boolean atLimit, boolean interrupted, boolean sizeLimit) {
         if (source != recorder || !session.isRecording()) return;
         boolean saved = true;
         try {
             recorder.stop();
         } catch (RuntimeException error) {
-            // Chưa ghi được khung âm thanh nào. Riêng khi đủ giờ, MediaRecorder đã tự đóng file trước đó.
+            // Khi đạt giới hạn, MediaRecorder có thể đã tự đóng file trước đó.
             saved = atLimit && file.length() > 0;
         }
-        if (saved && file.length() > 0) session.finish(SystemClock.elapsedRealtime(), interrupted);
-        else {
+        if (saved && file.length() > 0) {
+            session.finish(SystemClock.elapsedRealtime(), interrupted, sizeLimit);
+            long id = session.id();
+            cleanup.postDelayed(() -> expire(id), RecordingSession.MAX_PENDING_MS);
+        } else {
             session.fail();
             deleteFile();
         }
         release();
+    }
+
+    private synchronized void expire(long id) {
+        if (session.id() == id && session.isFinished()) {
+            session.reset();
+            deleteFile();
+        }
     }
 
     synchronized void discard(Context context) {
@@ -186,6 +238,7 @@ final class MeetingRecorder {
     }
 
     private void deleteFile() {
+        cleanup.removeCallbacksAndMessages(null);
         if (reader != null) {
             try {
                 reader.close();

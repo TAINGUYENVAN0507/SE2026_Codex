@@ -36,6 +36,7 @@ public class RecordingService extends Service {
 
     private PowerManager.WakeLock wakeLock;
     private volatile long sessionId;
+    private int durationMs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable checkCall = new Runnable() {
         @Override
@@ -69,6 +70,16 @@ public class RecordingService extends Service {
         if (service != null && service.sessionId == id) service.stopSelf();
     }
 
+    static void refresh(long id) {
+        RecordingService service = running;
+        if (service == null) return;
+        service.handler.post(() -> {
+            if (running == service && service.sessionId == id && MeetingRecorder.get().isCurrent(id)) {
+                service.showRecording();
+            }
+        });
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         MeetingRecorder recorder = MeetingRecorder.get();
@@ -83,22 +94,29 @@ public class RecordingService extends Service {
             return START_NOT_STICKY;
         }
         sessionId = id;
+        durationMs = intent.getIntExtra(DURATION, 0);
+        running = this;
+        showRecording();
+        if (!recorder.isCurrent(id)) stopSelf(startId);
+        return START_NOT_STICKY;
+    }
+
+    private void showRecording() {
+        MeetingRecorder recorder = MeetingRecorder.get();
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0;
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type);
-            running = this;
             releaseResources();
+            if (recorder.isPaused()) return;
             wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bienban:recording");
-            wakeLock.acquire(intent.getIntExtra(DURATION, 0) + WAKE_LOCK_MARGIN_MS);
+            wakeLock.acquire(Math.max(0, durationMs - recorder.elapsed()) + WAKE_LOCK_MARGIN_MS);
             // Android 8 và 9 chưa báo khi hệ thống ngắt tiếng micro cho cuộc gọi.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) handler.post(checkCall);
         } catch (RuntimeException error) {
             // Android có thể từ chối dịch vụ nếu app vừa chuyển nền hoặc quyền bị thu hồi.
-            recorder.finishIfCurrent(id, true);
-            stopSelf(startId);
+            recorder.finishIfCurrent(sessionId, true);
+            stopSelf();
         }
-        if (!recorder.isCurrent(id)) stopSelf(startId);
-        return START_NOT_STICKY;
     }
 
     @Override
@@ -129,9 +147,14 @@ public class RecordingService extends Service {
         Intent stop = new Intent(this, RecordingService.class).setAction(STOP).putExtra(SESSION_ID, sessionId);
         PendingIntent stopAction = PendingIntent.getService(this, 1, stop,
             PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean paused = MeetingRecorder.get().isPaused();
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_microphone)
-            .setContentTitle(getString(R.string.recording_title))
+            .setWhen(System.currentTimeMillis() - MeetingRecorder.get().elapsed())
+            .setUsesChronometer(!paused)
+            .setShowWhen(!paused)
+            .setOnlyAlertOnce(true)
+            .setContentTitle(getString(paused ? R.string.recording_paused : R.string.recording_title))
             .setContentText(getString(R.string.recording_text))
             .addAction(R.drawable.ic_microphone, getString(R.string.recording_stop), stopAction)
             .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
