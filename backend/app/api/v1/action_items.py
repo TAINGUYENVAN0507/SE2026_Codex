@@ -248,6 +248,14 @@ def patch_meeting_action_item(
     ):
         return serialize_action_item(item)
 
+    # Chụp trước lệnh UPDATE: chạy xong thì `item` đã mang giá trị mới.
+    before_state = {
+        "description": item.description,
+        "status": item.status,
+        "assignee_name": item.assignee_name,
+        "assignee_speaker_id": item.assignee_speaker_id,
+        "due_date": item.due_date,
+    }
     now = datetime.now(UTC)
     new_version = payload.version + 1
 
@@ -298,13 +306,7 @@ def patch_meeting_action_item(
         action="update",
         actor_id=current_user.id,
         field=None,
-        before={
-            "description": item.description,
-            "status": item.status,
-            "assignee_name": item.assignee_name,
-            "assignee_speaker_id": item.assignee_speaker_id,
-            "due_date": item.due_date,
-        },
+        before=before_state,
         after={
             "description": new_desc,
             "status": new_status,

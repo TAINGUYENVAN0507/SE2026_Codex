@@ -452,6 +452,36 @@ def test_patch_action_item_happy_path_and_preserves_ai_original(
     assert events[0].entity_version_after == 2
 
 
+def test_patch_action_item_records_the_values_before_the_edit(
+    test_db: Session,
+    client_owner: TestClient,
+    sample_meeting: Meeting,
+):
+    """Lịch sử giữ giá trị cũ, không phải giá trị vừa ghi đè."""
+    url = f"/api/v1/meetings/{sample_meeting.id}/action-items"
+    created = client_owner.post(url, json={"description": "Gửi email"}).json()
+    new = {
+        "description": "Gửi email báo thầy",
+        "status": "done",
+        "assignee_name": "Lan",
+        "due_date": "2026-12-31",
+    }
+    res = client_owner.patch(f"{url}/{created['id']}", json={**new, "version": 1})
+    assert res.status_code == 200
+
+    event = test_db.scalars(
+        select(EditEvent).where(EditEvent.entity_id == created["id"], EditEvent.action == "update")
+    ).one()
+    assert event.before == {
+        "description": "Gửi email",
+        "status": "open",
+        "assignee_name": None,
+        "assignee_speaker_id": None,
+        "due_date": None,
+    }
+    assert event.after == {**new, "assignee_speaker_id": None}
+
+
 def test_patch_action_item_no_op(
     test_db: Session,
     client_owner: TestClient,
