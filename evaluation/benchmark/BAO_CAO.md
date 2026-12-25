@@ -211,7 +211,7 @@ flowchart LR
 4. **Whisper bỏ sót cả quãng, hoặc bịa câu trên tiếng ồn.** Thay bằng lời Gipformer nghe được ở đúng thời điểm đó, nếu có từ 3 từ và xác suất trung bình từ 0,6.
 5. **Gipformer lỗi hoặc quá giờ.** Dùng riêng kết quả Whisper, cuộc họp không bị hỏng.
 
-Các ngưỡng được chỉnh trên 40 câu FLEURS khác, khóa lại trước khi đo. Code: [`fusion.py`](../../pipeline/meeting_pipeline/engines/fusion.py), [`dual.py`](../../pipeline/meeting_pipeline/engines/dual.py). Quyết định: [ADR 0005](../../docs/adr/0005-dual-asr.md).
+Các ngưỡng được chỉnh trên 40 câu FLEURS khác và khóa lại trước khi đo. Riêng cách đặt lời bị bỏ sót (luật 4) được sửa ngày 25/12, trước lượt chạy này; ảnh hưởng của việc đó ở mục 8.1. Code: [`fusion.py`](../../pipeline/meeting_pipeline/engines/fusion.py), [`dual.py`](../../pipeline/meeting_pipeline/engines/dual.py). Quyết định: [ADR 0005](../../docs/adr/0005-dual-asr.md).
 
 ## 8. Ghép cải thiện điều gì
 
@@ -248,7 +248,7 @@ Con số 61,5 % ở `long` không nên dùng làm con số chính: một lỗi c
 | Khi chỉ Gipformer đúng, ghép chọn đúng | 205/221 | 670/703 | 176/183 |
 | Khi chỉ Whisper đúng, ghép giữ được | 74/99 | 10/85 | 34/73 |
 
-Hai dòng cuối cho thấy bản chất của luật ghép: nó gần như luôn tin Gipformer với từ tiếng Việt. Cái giá là mất phần lớn trường hợp hiếm hoi mà chỉ Whisper đúng. Đổi lại, trên giọng nói tự nhiên, trường hợp chỉ Gipformer đúng nhiều gấp 8 lần (703 so với 85), nên tính chung vẫn lãi lớn.
+Hai dòng cuối cho thấy bản chất của luật ghép: nó gần như luôn tin Gipformer với từ tiếng Việt. Trên giọng đọc vẫn giữ được 74/99 từ mà chỉ Whisper đúng, nhưng trên giọng nói tự nhiên chỉ giữ được 10/85. Đổi lại, ở đó số từ chỉ Gipformer đúng nhiều gấp 8 lần (703 so với 85), nên tính chung vẫn lãi lớn. Đây là chỗ còn cải thiện được.
 
 Ví dụ thật trên bộ giọng đọc (chỗ in đậm là chỗ sai):
 
