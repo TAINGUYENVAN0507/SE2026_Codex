@@ -12,7 +12,7 @@ Whisper `large-v3-turbo` hay sai từ tiếng Việt thường gặp trong cuộ
 
 - Stage `asr` chạy Whisper (GPU) và Gipformer int8 (CPU, sherpa-onnx) cùng lúc, rồi ghép từng từ bằng luật cố định trong `engines/fusion.py`. Mặc định bật; `ASR_SECOND=none` để tắt.
 - Whisper giữ mốc thời gian, dấu câu, chữ hoa, chữ số và từ nước ngoài. Gipformer sửa các từ còn lại.
-- Đoạn Whisper bịa ra ("Hãy subscribe cho kênh…") mà bộ lọc sẽ bỏ: thay bằng lời Gipformer nghe được ở đó, nếu nó đủ chắc.
+- Đoạn Whisper bịa ra ("Hãy subscribe cho kênh…") mà bộ lọc sẽ bỏ, hoặc quãng Whisper bỏ hẳn không sinh chữ: dùng lời Gipformer nghe được ở đó, nếu nó đủ chắc.
 - Gipformer lỗi, chưa tải được hoặc quá hạn: dùng riêng kết quả Whisper, cuộc họp không hỏng. Tên model lưu cùng transcript cho biết lần đó có ghép hay không.
 
 ## Số liệu
@@ -32,6 +32,21 @@ FLEURS `vi_vn` test, giọng đọc. Luật ghép được chỉnh trên 40 câu
 
 Chạy lại: `evaluation/spikes/dual_asr/README.md`.
 
+### Cập nhật 2026-12-25: lời Whisper bỏ hẳn
+
+Trên file dài có nhiều người nói, Whisper đôi khi bỏ nguyên một câu hoặc một lượt nói. Trước bản sửa này, lời Gipformer nghe được ở đó bị dồn vào từ kế tiếp của Whisper: sai thứ tự, sai giờ, sai người nói. Nay nó thành đoạn riêng đúng lúc được nói. Ngưỡng tin cậy giữ như đoạn bịa: từ 3 từ, xác suất trung bình từ 0.6.
+
+Đo trên 5 file dài của benchmark (40 phút, các clip ViMD nối nhau, 8425 từ). Hai model chỉ chạy một lượt, chỉ luật ghép thay đổi:
+
+| Cách nhận dạng | WER |
+|---|---|
+| Whisper `large-v3-turbo` | 17.52 % |
+| Ghép, luật cũ | 12.52 % |
+| **Ghép, luật mới** | **7.77 %** |
+
+- Whisper bỏ 7 quãng, dài từ 7 đến 28 giây, tổng 139 giây; Gipformer nghe được 472 từ ở đó.
+- Clip ngắn hầu như không đổi. Trong 59 clip benchmark mà Gipformer nghe thêm từ 3 từ liền nhau, chữ chỉ đổi ở một clip và bớt 3 lỗi. Trong 160 câu FLEURS ở bảng trên chỉ một câu như vậy, chữ không đổi, nên bảng vẫn đúng.
+
 ## Phương án đã cân nhắc
 
 | Phương án | Vì sao không chọn |
@@ -42,7 +57,7 @@ Chạy lại: `evaluation/spikes/dual_asr/README.md`.
 
 ## Hệ quả
 
-- **Được:** ít lỗi từ tiếng Việt hơn, không mất lời nói ở chỗ Whisper bịa, không cần thêm GPU.
+- **Được:** ít lỗi từ tiếng Việt hơn, không mất lời nói ở chỗ Whisper bịa hoặc bỏ sót, không cần thêm GPU.
 - **Mất:** thêm một dependency (`sherpa-onnx`) và khoảng 75 MB model tải lần đầu; CPU bận 4 luồng trong lúc nhận dạng (`GIPFORMER_THREADS`).
 - **Giấy phép:** model là CC BY-NC 4.0, © G-Group AI Lab. Chỉ dùng phi thương mại và phải ghi nguồn. Model không nằm trong image phát hành. Muốn dùng thương mại thì đặt `ASR_SECOND=none`.
 
@@ -50,5 +65,4 @@ Chạy lại: `evaluation/spikes/dual_asr/README.md`.
 
 - FLEURS là giọng đọc, toàn giọng nam. Không biết FLEURS có nằm trong dữ liệu huấn luyện của Gipformer hay không; nếu có thì mức giảm trên cuộc họp thật sẽ thấp hơn.
 - Bản ghép vẫn có thể thay một từ đúng bằng từ sai ("hút" thành "thuốc" ở một câu FLEURS).
-- Lời khôi phục từ đoạn bịa không có dấu câu.
-- Chỗ Whisper bỏ hẳn, không sinh đoạn nào, thì chỉ chèn được từ cách một từ của Whisper không quá 3 giây.
+- Lời khôi phục từ đoạn Whisper bịa hoặc bỏ sót không có dấu câu, và thiếu từ nước ngoài vì không có Whisper đối chiếu.
