@@ -1,6 +1,6 @@
 # Kế hoạch demo
 
-> Cập nhật 2026-12-23. Dành cho người chạy demo (C) và các bạn tham gia ghi âm cuộc họp mẫu. Tổng duyệt ngày 25/12, nộp dự án ngày 26/12.
+> Cập nhật 2026-12-25. Dành cho người chạy demo (C) và các bạn tham gia ghi âm cuộc họp mẫu. Tổng duyệt ngày 25/12, nộp dự án ngày 26/12.
 
 ## 1. Demo cần cho thấy gì
 
@@ -21,10 +21,12 @@
 | Dùng khi | Demo trực tiếp trên laptop GTX 1650 Ti | Cho thấy triển khai một lệnh; máy không cài Python/Node | Mọi thứ khác đều hỏng |
 | Lệnh | `scripts/demo_local.sh start` | `docker compose -f docker-compose.yml -f docker-compose.real.yml up --build -d` | `cd frontend && npm run dev` |
 | AI | Thật, ASR và diarization trên GPU | Thật, chạy CPU (Docker máy này chưa có nvidia-container-toolkit) | Dữ liệu mẫu, có dải "Bản xem thử" |
-| Cuộc họp 2–3 phút xử lý mất | Khoảng 1,5–2 phút | Khoảng 8–10 phút | Ngay lập tức |
+| Cuộc họp 2–3 phút xử lý mất | Khoảng 30 giây khi model đã sẵn sàng | Khoảng 8–10 phút | Ngay lập tức |
 | Địa chỉ | http://localhost:5173 | http://localhost | http://localhost:5173 |
 
-Đo ngày 2026-12-10 trên laptop của C với cùng một file 87 giây (6 câu FLEURS, 3 người đọc), tính từ lúc tải lên tới khi xong, gồm cả thời gian nạp model: cách A 70 giây, cách B khoảng 290 giây. Cả hai đều cho 3 người nói và cùng transcript. Cách B quá chậm để chờ trước khán giả: nếu dùng B, xử lý cuộc họp từ trước và chỉ mở kết quả.
+Đo ngày 2026-12-25 trên laptop của C, cách A, model đã nạp xong, tính từ lúc tải lên tới khi có tóm tắt: file 1 phút mất 11–19 giây, file 2 phút 42 giây mất 31 giây.
+
+Đo ngày 2026-12-10 trên cùng máy với cùng một file 87 giây (6 câu FLEURS, 3 người đọc), tính từ lúc tải lên tới khi xong, gồm cả thời gian nạp model: cách A 70 giây, cách B khoảng 290 giây. Cả hai đều cho 3 người nói và cùng transcript. Cách B quá chậm để chờ trước khán giả: nếu dùng B, xử lý cuộc họp từ trước và chỉ mở kết quả.
 
 ### Cách A: trên máy
 
@@ -73,7 +75,7 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 
 - [ ] Tập toàn bộ kịch bản ở mục 5 hai lần, bấm giờ.
 - [ ] Tạo tài khoản thứ hai cho Lan bằng trang "Tạo tài khoản" (`lan@example.com`), dùng cho phần chia sẻ.
-- [ ] Đối chiếu tên nút trong mục 5.1 với giao diện thật. Phần nhóm và chia sẻ đã khớp ngày 24/12; phần tin nhắn chờ giao diện chat.
+- [x] Đối chiếu tên nút trong mục 5.1 với giao diện thật: đã đi hết bảy bước bằng hai tài khoản trên trình duyệt ngày 25/12.
 - [ ] Muốn có sẵn nhóm, lượt chia sẻ và tin nhắn để tập: chạy `uv run python -m app.scripts.seed` trong `backend/` với biến `SEED_DEMO_PASSWORD`. Seed tạo `demo@meeting.local`, `lan@meeting.local`, `minh@meeting.local`. Cuộc họp mẫu này không có file âm thanh nên không dùng để diễn phần nghe lại.
 - [ ] Xử lý sẵn một bản của cuộc họp mẫu, đặt tên "Họp nhóm tuần 15 (bản chuẩn bị)". Đây là phương án dự phòng nếu lúc demo xử lý lỗi hoặc chậm.
 - [ ] Hạn mức free tier của Gemini tính theo ngày, reset lúc nửa đêm giờ Thái Bình Dương (15:00 giờ Việt Nam vào tháng 12). Mỗi lần xử lý chỉ gọi LLM một lần, nhưng tránh bấm "chạy lại tóm tắt" nhiều lần trong ngày demo.
@@ -139,14 +141,14 @@ Phần chính khoảng 11 phút. Phần chia sẻ và chat (mục 5.1) chen vào
 | 0:00 | Slide hoặc trang đăng nhập | | Vấn đề: ghi biên bản họp mất thời gian, hay sót việc và hạn. Hệ thống nghe audio cuộc họp tiếng Việt và viết biên bản có căn cứ. |
 | 1:00 | Đăng nhập | Đăng nhập `demo@example.com` | Người dùng tự đăng ký bằng link "Tạo tài khoản" rồi vào thẳng, hoặc quản trị viên tạo hộ; phiên đăng nhập bằng cookie HttpOnly. |
 | 1:30 | Danh sách → Tạo cuộc họp mới | Chọn file cuộc họp mẫu, đặt tên, Ngày họp, Số người nói dự kiến 3, tick xác nhận đồng ý | Phải có xác nhận đồng ý mới tải lên được. Audio lưu trên máy chủ của mình, tự xóa sau 14 ngày. |
-| 2:30 | Màn tiến độ 6 bước | Chờ, chỉ vào từng bước khi nó chạy | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu (chỉ nói câu này khi không bật `INFERENCE_URL`). Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
-| 3:30 | Trang chi tiết: transcript | Bấm phát audio; bấm một đoạn transcript | Mỗi đoạn có người nói và thời gian, audio và transcript chạy theo nhau. |
+| 2:30 | Màn tiến độ 6 bước | Bấm "Xem tiến độ", chỉ vào từng bước khi nó chạy. Transcript có thể hiện trước tóm tắt vài giây | Giải thích pipeline. Whisper và pyannote chạy trên GPU của máy, không gửi audio đi đâu (chỉ nói câu này khi không bật `INFERENCE_URL`). Chỉ bước tóm tắt gửi **text** transcript cho Gemini. |
+| 3:30 | Trang chi tiết: transcript | Bấm phát audio; bấm mốc giờ của một đoạn | Mỗi đoạn có người nói và thời gian, audio và transcript chạy theo nhau. |
 | 4:30 | Người nói | Đổi "Người nói 1" thành "Lan", tương tự hai người còn lại | Hệ thống chỉ biết có ba giọng khác nhau; tên do người dùng đặt. |
 | 5:30 | Tab Tóm tắt | Đọc tổng quan, quyết định; bấm một căn cứ | Mỗi ý có căn cứ là đoạn transcript; bấm là nghe lại đúng chỗ. "Đăng nhập Google" không nằm trong quyết định vì chưa chốt. |
 | 7:00 | Tab Công việc | Chỉ người nhận, hạn; sửa hạn của một việc, lưu | Hạn "thứ Sáu tuần này" được đổi thành ngày cụ thể từ ngày họp. Việc thiếu căn cứ bị đánh dấu cần xem lại. |
 | 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất PDF, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON, PDF. |
 | 9:00 | Cài đặt, nút Xóa cuộc họp | Chỉ, không cần bấm | Xóa cuộc họp xóa audio, transcript, biên bản. Không có key LLM thì tóm tắt tắt hẳn, không gửi gì ra ngoài. |
-| 9:30 | Slide chất lượng | | Hơn 1.400 test tự động (backend, frontend, pipeline), CI chạy cho mỗi PR. WER 5,39 % trên 120 câu giọng đọc FLEURS, so với 8,85 % khi chỉ dùng Whisper (cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
+| 9:30 | Slide chất lượng | | Hơn 2.300 test tự động (backend, frontend, pipeline), CI chạy cho mỗi PR. WER 5,39 % trên 120 câu giọng đọc FLEURS, so với 8,85 % khi chỉ dùng Whisper (cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
 | 10:30 | | | Hỏi đáp |
 
 Nếu bước xử lý chậm hơn 2 phút: nói tiếp phần pipeline, rồi mở "Họp nhóm tuần 15 (bản chuẩn bị)" để trình bày kết quả, quay lại cuộc họp vừa tải khi nó xong.
@@ -160,16 +162,16 @@ Bên trái là chủ cuộc họp, bên phải là Lan.
 | 1 | Trái | Nhóm → tạo "Nhóm dự án" → thêm `lan@example.com` | Thêm người bằng đúng email đã đăng ký, không có danh bạ để dò người dùng. |
 | 2 | Trái | Mở cuộc họp → Chia sẻ → chọn "Nhóm dự án" | Hộp thoại nhắc người nhận nghe được cả bản ghi. |
 | 3 | Phải | Cuộc họp → "Được chia sẻ với tôi" → mở, bấm một căn cứ để nghe | Lan xem, nghe và xuất được. Không có nút sửa, xóa hay lịch sử sửa. |
-| 4 | Trái | Tin nhắn → mở hội thoại với Lan → gửi một câu và gửi thẻ cuộc họp | Gửi thẻ cũng là cấp quyền xem, có báo trước khi gửi. |
+| 4 | Trái | "← Cuộc họp" → Tin nhắn → mở hội thoại với Lan → gửi một câu và gửi thẻ cuộc họp | Gửi thẻ cũng là cấp quyền xem, có báo trước khi gửi. |
 | 5 | Phải | Đợi tin hiện, bấm thẻ, trả lời | Tin tới sau vài giây, trang hỏi máy chủ theo chu kỳ. |
 | 6 | Trái | Chia sẻ → thu hồi cả nhóm và Lan | |
-| 7 | Phải | Tải lại trang cuộc họp, rồi mở lại khung chat | Cuộc họp không còn xem được, thẻ trong chat cũng mất tiêu đề. |
+| 7 | Phải | Chờ vài giây, hoặc bấm vào cuộc họp | Cuộc họp không còn xem được, thẻ trong chat chỉ còn dòng "Không còn được chia sẻ". |
 
 ### 5.2. App điện thoại
 
 Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại, rồi mở kết quả trên web. Cài app và nối máy chủ theo [`docs/mobile.md`](../mobile.md) từ hôm trước. Máy chủ chạy bằng `scripts/demo_local.sh start --lan`.
 
-**Ghi nháp một lần trước khi thầy tới, rồi để hệ thống chạy nguyên.** Đo ngày 2026-12-24 trên laptop của C với file 1 phút, cách A, tính từ lúc tải lên: lượt đầu 233 giây vì phải đọc model từ ổ HDD, lượt sau 17 giây. Lúc đo máy còn mở VS Code và trình duyệt, RAM gần đầy; đóng bớt trước khi demo.
+**Bật hệ thống sớm ít nhất 5 phút, chờ `scripts/demo_local.sh status` báo "model: sẵn sàng", ghi nháp một lần rồi để chạy nguyên.** Đo ngày 2026-12-25 trên laptop của C ngay sau khi khởi động lại máy: nạp model từ ổ HDD mất 171 giây, sau đó file 1 phút đầu tiên mất 29 giây, các lượt sau 11–19 giây. RAM gần đầy thì chậm hơn; đóng bớt ứng dụng trước khi demo.
 
 | Bước | Thao tác trên điện thoại | Nói gì |
 |---:|---|---|

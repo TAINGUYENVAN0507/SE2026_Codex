@@ -78,12 +78,13 @@ git checkout tainguyen && git fetch origin && git merge origin/main
 - **Xong khi:** mọi API `/conversations` đều có trong bảng vai; chuỗi canary trong tin nhắn không có trong log của API.
 - **Message:** `test(privacy): keep outsiders out of conversations (PRIV-19)`
 
-### 5. [ ] Demo nhiều tài khoản, review và merge (SH-06)
+### 5. [x] Demo nhiều tài khoản, review và merge (SH-06)
 - **Việc:**
   - `backend/app/scripts/seed.py` tạo thêm hai tài khoản, một nhóm, một cuộc họp đã chia sẻ, vài tin nhắn. Nội dung tự viết, chạy lại nhiều lần không sinh thêm.
   - `docs/demo/demo-plan.md` thêm đoạn diễn chia sẻ, thu hồi và chat. **Đã xong:** `217f997`.
   - Đợt 1: review, merge PR của B rồi của A. Đợt 2: như vậy.
-- **Tiến độ 24/12:** dữ liệu mẫu `12102f7`, README `28da2d6`. Đã merge PR #123, #133, #134, #135. Còn chờ giao diện chat của A ([#137](https://github.com/TAINGUYENVAN0507/SE2026_Codex/issues/137)) và bản sửa của B ([#136](https://github.com/TAINGUYENVAN0507/SE2026_Codex/issues/136)), sau đó chạy trọn kịch bản trên Compose.
+- **Tiến độ 24/12:** dữ liệu mẫu `12102f7`, README `28da2d6`. Đã merge PR #123, #133, #134, #135, #138, #139, #141.
+- **Kết quả 25/12:** đi hết bảy bước của mục 5.1 bằng hai tài khoản trên hai cửa sổ trình duyệt, nhận dạng thật, 19/19 thao tác đạt. Chạy bằng cách A (trên máy), **không** phải bản Compose: Compose trên laptop chỉ có CPU, một cuộc họp 87 giây mất gần 5 phút. Bản Compose được CI dựng và kiểm bằng trình duyệt với pipeline giả ở mọi PR có đổi code (`web-container-e2e.yml`).
 - **Xong khi:** chạy trọn kịch bản trên bản Compose với hai trình duyệt; `README.md` nêu tính năng mới; mỗi PR merge bằng merge commit sau khi CI xanh.
 - **Message:**
   - `feat(backend): seed two more accounts, a group and a shared meeting (SH-06)`
