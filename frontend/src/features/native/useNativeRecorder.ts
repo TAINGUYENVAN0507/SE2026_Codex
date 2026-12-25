@@ -3,6 +3,7 @@ import type { RecorderStatus } from '../audio/useRecorder'
 import { recordingFileName } from '../audio/recordingName'
 import { DEFAULT_UPLOAD_CONFIG } from '../audio/validation'
 import {
+  isAndroidApp,
   isNativeApp,
   meetingApp,
   type FinishedRecording,
@@ -60,6 +61,8 @@ export function useNativeRecorder(
   const overLimit =
     status === 'read-error' && oversizeBytes > maxUploadMb * 1024 * 1024
   const recording = useRef(false)
+  // Mỗi thao tác đổi phiên hoặc trạng thái làm mất hiệu lực phản hồi đang chờ.
+  const revision = useRef(0)
   const collecting = useRef<AbortController | null>(null)
   const pending = useRef<FinishedRecording | null>(null)
   const alive = useRef(true)
@@ -69,6 +72,7 @@ export function useNativeRecorder(
   }, [onRecorded])
 
   const discard = useCallback(() => {
+    revision.current++
     collecting.current?.abort()
     collecting.current = null
     pending.current = null
@@ -76,14 +80,41 @@ export function useNativeRecorder(
     void meetingApp.discardRecording(ownerId).catch(() => undefined)
   }, [ownerId])
 
+  const checkPending = useCallback(async () => {
+    const file = pending.current
+    if (!file) return
+    const version = revision.current
+    const now = await meetingApp.recordingStatus(ownerId).catch(() => null)
+    if (
+      !alive.current ||
+      version !== revision.current ||
+      pending.current !== file
+    )
+      return
+    // Lỗi kết nối tạm thời không đủ để kết luận file đã mất.
+    if (now?.state !== 'idle' && now?.state !== 'failed') return
+    pending.current = null
+    setOversizeBytes(0)
+    setStatus('error')
+    setError(
+      'Bản ghi tạm đã hết hạn hoặc không còn trên điện thoại. Hãy ghi lại.',
+    )
+  }, [ownerId])
+
   const collect = useCallback(async () => {
     if (collecting.current || (!recording.current && !pending.current)) return
+    revision.current++
+    setChangingPause(false)
     const controller = new AbortController()
     collecting.current = controller
     setOversizeBytes(0)
     setStatus('reading')
     setError('')
     try {
+      if (pending.current) {
+        await checkPending()
+        if (controller.signal.aborted || !pending.current) return
+      }
       const done = pending.current ?? (await meetingApp.stopRecording(ownerId))
       if (controller.signal.aborted) return
       recording.current = false
@@ -126,6 +157,7 @@ export function useNativeRecorder(
         setError(
           'Chưa lấy được bản ghi từ điện thoại. Rời trang sẽ xóa bản ghi này.',
         )
+        void checkPending()
       } else {
         discard()
         setStatus('error')
@@ -134,7 +166,7 @@ export function useNativeRecorder(
     } finally {
       if (collecting.current === controller) collecting.current = null
     }
-  }, [discard, maxUploadMb, ownerId])
+  }, [checkPending, discard, maxUploadMb, ownerId])
 
   const follow = useCallback(
     (now: RecordingStatus) => {
@@ -170,12 +202,14 @@ export function useNativeRecorder(
 
   // App có thể đang ghi từ trước khi trang được nạp lại.
   useEffect(() => {
-    if (!isNativeApp() || !ready) return
+    if (!isNativeApp() || !ready || revision.current !== 0) return
+    const version = revision.current
     let active = true
     meetingApp
       .recordingStatus(ownerId)
       .then((now) => {
-        if (active && !recording.current) follow(now)
+        if (active && version === revision.current && !recording.current)
+          follow(now)
       })
       .catch(() => undefined)
     return () => {
@@ -184,19 +218,36 @@ export function useNativeRecorder(
   }, [follow, ready, ownerId])
 
   useEffect(() => {
-    if (status !== 'recording') return
-    const timer = setInterval(
-      () =>
-        void meetingApp
-          .recordingStatus(ownerId)
-          .then((now) => {
-            if (recording.current) follow(now)
-          })
-          .catch(() => undefined),
-      POLL_MS,
-    )
-    return () => clearInterval(timer)
-  }, [follow, status, ownerId])
+    if (status !== 'recording' || changingPause) return
+    let active = true
+    const timer = setInterval(() => {
+      const version = revision.current
+      void meetingApp
+        .recordingStatus(ownerId)
+        .then((now) => {
+          if (active && version === revision.current && recording.current)
+            follow(now)
+        })
+        .catch(() => undefined)
+    }, POLL_MS)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [follow, status, ownerId, changingPause])
+
+  useEffect(() => {
+    if (!isAndroidApp() || status !== 'read-error') return
+    const check = () => {
+      if (!document.hidden && !collecting.current) void checkPending()
+    }
+    const timer = setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [checkPending, status])
 
   async function start(consent: boolean) {
     if (!consent) {
@@ -210,6 +261,7 @@ export function useNativeRecorder(
       collecting.current
     )
       return
+    revision.current++
     setStatus('requesting')
     setError('')
     try {
@@ -248,13 +300,14 @@ export function useNativeRecorder(
   async function togglePause() {
     if (!recording.current || !canPause || changingPause || collecting.current)
       return
+    const version = ++revision.current
     setChangingPause(true)
     setError('')
     try {
       const now = await meetingApp.setRecordingPaused(!paused, ownerId)
-      if (recording.current) follow(now)
+      if (version === revision.current && recording.current) follow(now)
     } catch (cause) {
-      if (alive.current && recording.current) {
+      if (alive.current && version === revision.current && recording.current) {
         const code = (cause as { code?: string } | null)?.code
         setError(
           code === 'NOTIFICATIONS_DENIED'
@@ -263,7 +316,7 @@ export function useNativeRecorder(
         )
       }
     } finally {
-      if (alive.current) setChangingPause(false)
+      if (alive.current && version === revision.current) setChangingPause(false)
     }
   }
 

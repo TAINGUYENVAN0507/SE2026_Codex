@@ -48,6 +48,138 @@ afterEach(() => {
 })
 
 describe('ghi âm trong app điện thoại', () => {
+  it('phản hồi trạng thái cũ không được dừng phiên ghi mới', async () => {
+    vi.useFakeTimers()
+    bytes = new Uint8Array(1)
+    let resolveOld!: (status: object) => void
+    const old = new Promise((resolve) => {
+      resolveOld = resolve
+    })
+    const status = vi
+      .fn()
+      .mockResolvedValueOnce({ state: 'idle', elapsed_ms: 0 })
+      .mockReturnValueOnce(old)
+    install({ 'MeetingApp.recordingStatus': status })
+    const recorded = vi.fn()
+    const { result } = renderHook(() =>
+      useRecorder(recorded, true, 3600, 200, 'user-a'),
+    )
+    await act(() => result.current.start(true))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(status).toHaveBeenCalledTimes(2)
+    await act(async () => result.current.stop())
+    expect(result.current.status).toBe('stopped')
+    await act(() => result.current.start(true))
+    await act(async () => {
+      resolveOld({ state: 'finished', elapsed_ms: 1000, recoverable: true })
+    })
+    expect(result.current.status).toBe('recording')
+    expect(recorded).toHaveBeenCalledOnce()
+    expect(
+      calls.filter(([name]) => name === 'MeetingApp.stopRecording'),
+    ).toHaveLength(1)
+  })
+
+  it('hết hạn bản tạm phải thoát khỏi vòng lặp thử đọc lại', async () => {
+    install({
+      'MeetingApp.readRecording': () => {
+        throw new Error('Lỗi đọc')
+      },
+    })
+    const { result } = renderHook(() => useRecorder(vi.fn()))
+    await act(() => result.current.start(true))
+    await act(async () => result.current.stop())
+    expect(result.current.status).toBe('read-error')
+    state = 'idle'
+    await act(async () => result.current.stop())
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toMatch(/hết hạn/)
+    expect(discard).not.toHaveBeenCalled()
+    await act(() => result.current.start(true))
+    expect(result.current.status).toBe('recording')
+  })
+
+  it('phản hồi tạm dừng đến muộn không đổi trạng thái phiên mới', async () => {
+    bytes = new Uint8Array(1)
+    let complete!: (status: object) => void
+    const paused = new Promise((resolve) => {
+      complete = resolve
+    })
+    install({
+      'MeetingApp.startRecording': () => {
+        state = 'recording'
+        return { state, elapsed_ms: 0, can_pause: true }
+      },
+      'MeetingApp.setRecordingPaused': () => paused,
+    })
+    const { result } = renderHook(() => useRecorder(vi.fn()))
+    await act(() => result.current.start(true))
+    act(() => {
+      void result.current.pauseControl?.togglePause()
+    })
+    expect(result.current.pauseControl?.changingPause).toBe(true)
+    await act(async () => result.current.stop())
+    await act(() => result.current.start(true))
+    await act(async () => {
+      complete({
+        state: 'recording',
+        elapsed_ms: 9000,
+        paused: true,
+        can_pause: true,
+      })
+    })
+    expect(result.current.pauseControl?.paused).toBe(false)
+    expect(result.current.pauseControl?.changingPause).toBe(false)
+    expect(result.current.elapsed).toBe(0)
+  })
+
+  it('không coi lỗi truy vấn trạng thái là bản tạm hết hạn', async () => {
+    const recorded = vi.fn()
+    bytes = new Uint8Array(1)
+    install({
+      'MeetingApp.recordingStatus': () => {
+        throw new Error('Mất kết nối tạm thời')
+      },
+      'MeetingApp.readRecording': vi
+        .fn()
+        .mockRejectedValueOnce(new Error())
+        .mockResolvedValue({ data: 'YQ==' }),
+    })
+    const { result } = renderHook(() => useRecorder(recorded))
+    await act(() => result.current.start(true))
+    await act(async () => result.current.stop())
+    expect(result.current.status).toBe('read-error')
+    expect(discard).not.toHaveBeenCalled()
+    await act(async () => result.current.stop())
+    expect(recorded).toHaveBeenCalledOnce()
+    expect(discard).toHaveBeenCalledOnce()
+  })
+
+  it('kiểm tra bản tạm đã hết hạn khi quay lại ứng dụng dù file vượt giới hạn', async () => {
+    install({
+      'MeetingApp.stopRecording': () => {
+        state = 'finished'
+        return {
+          size: 2 * 1024 * 1024,
+          duration_ms: 1000,
+          mime_type: 'audio/mp4',
+        }
+      },
+    })
+    const { result } = renderHook(() => useRecorder(vi.fn(), true, 600, 1))
+    await act(() => result.current.start(true))
+    await act(async () => result.current.stop())
+    expect(result.current.overLimit).toBe(true)
+    state = 'idle'
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(result.current.status).toBe('error')
+    expect(result.current.overLimit).toBe(false)
+    expect(result.current.error).toMatch(/hết hạn/)
+    expect(discard).not.toHaveBeenCalled()
+  })
+
   it('không ghi khi chưa xác nhận đồng ý', async () => {
     const { result } = renderHook(() => useRecorder(vi.fn()))
     await act(() => result.current.start(false))
