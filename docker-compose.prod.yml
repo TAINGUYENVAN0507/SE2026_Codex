@@ -29,6 +29,7 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    init: true  # Postgres không làm PID 1: healthcheck quá giờ không làm nó khởi động lại.
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?chạy scripts/deploy.sh init}

@@ -55,6 +55,11 @@ ensure_node() {
 
 running() { [ -f "$STATE/$1.pid" ] && kill -0 "$(cat "$STATE/$1.pid")" 2>/dev/null; }
 
+# Khi máy nghẽn bộ nhớ, Ubuntu (systemd-oomd) tắt cả nhóm tiến trình đang mở. Mỗi tiến trình demo vì
+# vậy nằm trong một nhóm riêng, xin được chọn sau cùng. Nhóm riêng cũng giữ demo sống khi terminal đã
+# mở nó bị tắt. Máy không có systemd cho người dùng thì chạy thẳng.
+GUARD=(systemd-run --user --scope --quiet --collect -p ManagedOOMPreference=avoid --)
+
 launch() {  # launch NAME CMD...: chạy nền trong process group riêng, log vào .demo/NAME.log
     local name=$1
     shift
@@ -62,7 +67,7 @@ launch() {  # launch NAME CMD...: chạy nền trong process group riêng, log v
         echo "$name đang chạy (pid $(cat "$STATE/$name.pid"))"
         return
     fi
-    setsid "$@" >"$STATE/$name.log" 2>&1 < /dev/null &
+    setsid "${GUARD[@]}" "$@" >"$STATE/$name.log" 2>&1 < /dev/null &
     echo $! >"$STATE/$name.pid"
     echo "$name: pid $!, log .demo/$name.log"
 }
@@ -180,10 +185,10 @@ start() {
     mkdir -p "$STORAGE_DIR" "$PROMETHEUS_MULTIPROC_DIR"
     echo "== Migration"
     uv --directory "$ROOT/backend" run alembic upgrade head
-    echo "== API, worker, giao diện"
+    echo "== API, giao diện, worker"
+    "${GUARD[@]}" true 2>/dev/null || GUARD=()
     launch api uv --directory "$ROOT/backend" run uvicorn app.main:create_app --factory \
         --host 127.0.0.1 --port "$API_PORT"
-    launch worker uv --directory "$ROOT/backend" run python -m app.worker.runner
     export VITE_API_MOCK=0 VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT"
     if [ "$lan" = 1 ]; then
         # Bản build, không phải dev server: dev server cho đọc mã nguồn trên máy. API vẫn chỉ nghe ở
@@ -197,6 +202,8 @@ start() {
     fi
     wait_http "http://127.0.0.1:$API_PORT/ready" API 60
     wait_http "http://127.0.0.1:$WEB_PORT/" "Giao diện" 60
+    # Sau cùng: nạp model đọc vài GB từ đĩa, chạy chồng lên lúc build giao diện là máy nghẽn bộ nhớ.
+    launch worker uv --directory "$ROOT/backend" run python -m app.worker.runner
     echo "== Mở http://localhost:$WEB_PORT (LLM_PROVIDER=$LLM_PROVIDER, ASR trên $ASR_DEVICE)"
     if [ "$lan" = 1 ]; then
         echo "== Trong app điện thoại (cùng Wi-Fi), nhập máy chủ: $(lan_ip):$WEB_PORT"
