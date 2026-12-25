@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMeetings } from '../meetings/DemoStore'
+import { ME_QUERY_KEY } from './useMe'
 
 export function useEndSession() {
   const client = useQueryClient()
@@ -18,6 +19,8 @@ export function useEndSession() {
       // Các request có thể cùng trả 401 trước khi router kịp chuyển trang.
       if (ending.current) return
       ending.current = true
+      // Chỉ báo hết phiên khi trước đó đã đăng nhập, tránh báo sai ở lần mở đầu tiên.
+      const hadSession = Boolean(client.getQueryData(ME_QUERY_KEY))
       await client.cancelQueries()
       client.clear()
       reset()
@@ -26,7 +29,7 @@ export function useEndSession() {
         returnToPage ? `/login?next=${encodeURIComponent(next)}` : '/login',
         {
           replace: true,
-          state: returnToPage ? { sessionExpired: true } : null,
+          state: returnToPage && hadSession ? { sessionExpired: true } : null,
         },
       )
     },
