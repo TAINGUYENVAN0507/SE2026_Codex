@@ -2,6 +2,7 @@
 
 import time
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 from hypothesis import given, settings
@@ -172,10 +173,88 @@ def test_fabricated_segment_stays_for_the_filter_when_nothing_sure_was_heard(spo
     assert [s.text for s in kept] == ["Mời cô nhi."]
 
 
+FIRST, NEXT = segment("Mời cô nhi.", 0.0), segment("Nó cũng vậy.", 20.0)
+AGREED = (*words("mời cô nhi"), *words("nó cũng vậy", 20.0))
+
+
+def in_time_order(*groups: tuple[RawWord, ...]) -> list[RawWord]:
+    return sorted((w for group in groups for w in group), key=lambda w: w.s)
+
+
+def test_a_sentence_whisper_skipped_becomes_a_segment_at_its_own_time():
+    """Whisper bỏ hẳn một câu: câu đó không được dồn vào từ đứng sau khoảng trống."""
+    skipped = words("trận này đã giúp đội tuyển thắng", 13.0, step=0.4)
+    out = fuse([FIRST, NEXT], in_time_order(AGREED, skipped))
+    assert out[0] == FIRST and out[2] == NEXT
+    assert out[1].text == "Trận này đã giúp đội tuyển thắng"
+    assert [(w.s, w.e) for w in out[1].words] == [(w.s, w.e) for w in skipped]
+    assert (out[1].start, out[1].end) == (skipped[0].s, skipped[-1].e)
+    # Điểm số của Whisper không nói gì về câu nó không nghe thấy.
+    assert out[1].avg_logprob is None
+
+
+@pytest.mark.parametrize(("at", "place"), [(5.0, 0), (40.0, 2)])
+def test_speech_skipped_at_either_end_is_recovered(at, place):
+    first, last = segment("Mời cô nhi.", 20.0), segment("Nó cũng vậy.", 22.0)
+    heard = in_time_order(
+        words("mời cô nhi", 20.0), words("nó cũng vậy", 22.0), words("chào cả nhà mình", at)
+    )
+    out = fuse([first, last], heard)
+    assert out.pop(place).text == "Chào cả nhà mình"
+    assert out == [first, last]
+
+
+def test_recording_whisper_heard_nothing_in_is_recovered():
+    [out] = fuse([], words("chào cả nhà mình", 2.0))
+    assert (out.text, out.start) == ("Chào cả nhà mình", 2.0)
+
+
+@pytest.mark.parametrize("unsure", [words("vâng ạ", 10.0), words("a ờ ơ ư", 10.0, p=0.3)])
+def test_unsure_words_in_a_long_gap_are_left_out(unsure):
+    assert fuse([FIRST, NEXT], in_time_order(AGREED, unsure)) == [FIRST, NEXT]
+
+
+def test_recovered_speech_is_split_at_pauses():
+    skipped = (*words("em chào thầy", 6.0), *words("mời thầy ngồi", 9.0))
+    out = fuse([FIRST, NEXT], in_time_order(AGREED, skipped))
+    assert [(s.text, s.start) for s in out[1:3]] == [("Em chào thầy", 6.0), ("Mời thầy ngồi", 9.0)]
+
+
+def test_a_gap_inside_a_segment_is_filled_in_place():
+    joined = RawSegment(start=0, end=NEXT.end, text="", words=(*FIRST.words, *NEXT.words))
+    skipped = words("trận này đã giúp đội tuyển thắng", 13.0, step=0.4)
+    [out] = fuse([joined], in_time_order(AGREED, skipped))
+    assert out.text == "Mời cô nhi. Trận này đã giúp đội tuyển thắng Nó cũng vậy."
+    assert [w.s for w in out.words[3:10]] == pytest.approx([w.s for w in skipped])
+
+
+def test_words_on_both_sides_of_one_word_are_all_kept():
+    spread = [
+        replace(w, s=s, e=s + 0.3) for w, s in zip(FIRST.words, (0.0, 10.0, 30.0), strict=True)
+    ]
+    before, skipped = words("dạ vâng", 8.5), words("trận này đã giúp đội", 18.0)
+    seg = RawSegment(start=0, end=30.3, text=" Mời cô nhi.", words=spread)
+    [out] = fuse([seg], in_time_order(tuple(spread), before, skipped))
+    assert out.text == "Mời dạ vâng cô trận này đã giúp đội nhi."
+
+
+@pytest.mark.parametrize("segments", [[NEXT], [FIRST, NEXT]])
+def test_words_heard_just_before_a_sentence_open_it_at_their_own_time(segments):
+    opening = words("dạ vâng", 18.0)
+    heard = [w for w in in_time_order(AGREED, opening) if len(segments) == 2 or w.s > 5]
+    out = fuse(segments, heard)
+    assert out[:-1] == segments[:-1]
+    assert out[-1].text == "Dạ vâng Nó cũng vậy."
+    assert out[-1].start == 18.0
+    assert out[-1].words[2:] == NEXT.words
+
+
 def test_nothing_to_fuse():
     plain = RawSegment(start=0, end=2, text="không có mốc từng từ")
     assert fuse([], words("a b")) == []
     assert fuse([plain], words("a b")) == [plain]
+    # Segment không có mốc từng từ vẫn là lời đã có, không được ghi thêm lần nữa.
+    assert fuse([plain], words("không có mốc từng từ")) == [plain]
     assert fuse([segment("xin chào")], ()) == [segment("xin chào")]
 
 
@@ -211,17 +290,23 @@ def spoken_words(draw):
 def test_any_input_gives_a_valid_ordered_transcript(ref, size, heard):
     groups = [tuple(ref[i : i + size]) for i in range(0, len(ref), size)]
     segments = [
-        RawSegment(start=g[0].s, end=g[-1].e, text="".join(w.w for w in g), words=g) for g in groups
+        RawSegment(g[0].s, g[-1].e, "".join(w.w for w in g), avg_logprob=-0.2, words=g)
+        for g in groups
     ]
-    out = fuse(segments, heard)
+    fused = fuse(segments, heard)
+    for seg in fused:
+        times = [t for w in seg.words for t in (w.s, w.e)]
+        assert times == sorted(times)
+        assert not times or (seg.start <= times[0] and times[-1] <= seg.end)
+    # Segment thêm vào là lời Whisper bỏ sót, không mang điểm số của Whisper.
+    out = [seg for seg in fused if seg.avg_logprob is not None]
     assert len(out) == len(segments)
     for before, after in zip(segments, out, strict=True):
-        times = [t for w in after.words for t in (w.s, w.e)]
-        assert times == sorted(times)
-        assert after.start == before.start and after.end >= before.end
+        assert after.start <= before.start and after.end >= before.end
         # Số và từ nước ngoài của Whisper không bao giờ mất hay bị sửa.
         for kept in ("17", "Docker"):
             assert after.text.count(kept) == before.text.count(kept)
-    for n, following in enumerate(out[1:]):
-        assert out[n].end <= max(following.start, segments[n].end)
-    normalize_segments(out, 1000.0)
+    ends = {id(seg): before.end for before, seg in zip(segments, out, strict=True)}
+    for seg, following in pairwise(fused):
+        assert seg.end <= max(following.start, ends.get(id(seg), 0.0))
+    normalize_segments(fused, 1000.0)
