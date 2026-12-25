@@ -2,6 +2,7 @@
  * gắn sẵn `window.Capacitor`; trên trình duyệt thường thì biến đó không có. */
 interface NativeBridge {
   isNativePlatform?: () => boolean
+  getPlatform?: () => string
   nativePromise?: (
     plugin: string,
     method: string,
@@ -17,12 +18,16 @@ export interface AppInfo {
 export interface RecordingStatus {
   state: 'idle' | 'recording' | 'finished' | 'failed'
   elapsed_ms: number
+  recoverable?: boolean
+  can_pause?: boolean
+  paused?: boolean
 }
 export interface FinishedRecording {
   size: number
   duration_ms: number
   mime_type: string
   interrupted?: boolean
+  size_limit_reached?: boolean
 }
 
 function bridge() {
@@ -31,6 +36,10 @@ function bridge() {
 
 export function isNativeApp(): boolean {
   return bridge()?.isNativePlatform?.() === true
+}
+
+export function isAndroidApp(): boolean {
+  return isNativeApp() && bridge()?.getPlatform?.() === 'android'
 }
 
 async function call<T>(plugin: string, method: string, options: object = {}) {
@@ -42,15 +51,37 @@ async function call<T>(plugin: string, method: string, options: object = {}) {
 export const meetingApp = {
   info: () => call<AppInfo>('MeetingApp', 'info'),
   clearServer: () => call<void>('MeetingApp', 'clearServer'),
-  startRecording: (maxDurationSec: number) =>
-    call<void>('MeetingApp', 'startRecording', {
+  startRecording: (
+    maxDurationSec: number,
+    maxUploadMb: number,
+    ownerId?: string,
+  ) =>
+    call<RecordingStatus | undefined>('MeetingApp', 'startRecording', {
       max_duration_sec: Math.floor(maxDurationSec),
+      max_upload_mb: Math.floor(maxUploadMb),
+      owner_id: ownerId,
     }),
-  recordingStatus: () => call<RecordingStatus>('MeetingApp', 'recordingStatus'),
-  stopRecording: () => call<FinishedRecording>('MeetingApp', 'stopRecording'),
-  readRecording: (offset: number, length: number) =>
-    call<{ data: string }>('MeetingApp', 'readRecording', { offset, length }),
-  discardRecording: () => call<void>('MeetingApp', 'discardRecording'),
+  setRecordingPaused: (paused: boolean, ownerId?: string) =>
+    call<RecordingStatus>('MeetingApp', 'setRecordingPaused', {
+      paused,
+      owner_id: ownerId,
+    }),
+  recordingStatus: (ownerId?: string) =>
+    call<RecordingStatus>('MeetingApp', 'recordingStatus', {
+      owner_id: ownerId,
+    }),
+  stopRecording: (ownerId?: string) =>
+    call<FinishedRecording>('MeetingApp', 'stopRecording', {
+      owner_id: ownerId,
+    }),
+  readRecording: (offset: number, length: number, ownerId?: string) =>
+    call<{ data: string }>('MeetingApp', 'readRecording', {
+      offset,
+      length,
+      owner_id: ownerId,
+    }),
+  discardRecording: (ownerId?: string) =>
+    call<void>('MeetingApp', 'discardRecording', { owner_id: ownerId }),
 }
 
 const EXPORT_FOLDER = 'xuat'

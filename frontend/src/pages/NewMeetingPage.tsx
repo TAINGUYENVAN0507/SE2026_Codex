@@ -13,19 +13,25 @@ import { Topbar } from '../components/Topbar'
 import { useObjectUrl } from '../features/audio/useObjectUrl'
 import { useIdempotencyKey } from '../features/audio/useIdempotencyKey'
 import { useRecorder } from '../features/audio/useRecorder'
+import { useMe } from '../features/auth/useMe'
 import { uploadMeeting } from '../features/audio/uploadMeeting'
 import { ApiError } from '../api/errors'
-import { getConfig } from '../api/client'
+import { getConfig, getMe } from '../api/client'
 import {
   validateAudio,
   validateAudioDuration,
 } from '../features/audio/validation'
-import { isNativeApp } from '../features/native/app'
+import { isAndroidApp, isNativeApp } from '../features/native/app'
 import { RecordingTopbar } from '../features/native/RecordingTopbar'
 import { formatTime } from '../features/meetings/model'
 import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
 
 export function NewMeetingPage() {
+  const ownerId = useMe().data?.user.id
+  return <MeetingForm key={ownerId} ownerId={ownerId} />
+}
+
+function MeetingForm({ ownerId }: { ownerId?: string }) {
   const saved = useRef(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -74,12 +80,15 @@ export function NewMeetingPage() {
   )
   const record = useRecorder(
     (recordedFile, seconds) => {
-      choose(recordedFile, 'recording')
+      if (!choose(recordedFile, 'recording')) return false
+      setMode('record')
       setDuration(seconds)
+      return true
     },
     Boolean(uploadConfig),
     uploadConfig?.max_duration_sec,
     uploadConfig?.max_upload_mb,
+    ownerId,
   )
   const durationError = uploadConfig
     ? validateAudioDuration(duration, uploadConfig.max_duration_sec)
@@ -98,7 +107,10 @@ export function NewMeetingPage() {
 
   function recorderMessage() {
     if (reading) return 'Đang lấy bản ghi từ điện thoại…'
+    if (record.overLimit)
+      return 'Bản ghi còn trên điện thoại. Rời trang sẽ xóa bản tạm.'
     if (readFailed) return 'Bạn có thể thử lấy lại bản ghi hoặc hủy.'
+    if (record.pauseControl?.paused) return 'Đã tạm dừng ghi âm'
     if (recording && uploadConfig) {
       const seconds = uploadConfig.max_duration_sec
       const limit =
@@ -122,11 +134,11 @@ export function NewMeetingPage() {
   useUnsavedDraft(unsavedRecording || uploading)
 
   function choose(selected: File, source: 'upload' | 'recording' = 'upload') {
-    if (uploading || !uploadConfig) return
+    if (uploading || !uploadConfig) return false
     const invalid = validateAudio(selected, uploadConfig)
     if (invalid) {
       setError(invalid)
-      return
+      return false
     }
     setRetryUpload(false)
     setFile(selected)
@@ -141,6 +153,7 @@ export function NewMeetingPage() {
           .replace(/[\uD800-\uDBFF]$/, ''),
       )
     }
+    return true
   }
   async function submit() {
     if (
@@ -182,6 +195,15 @@ export function NewMeetingPage() {
         setUploadStatus(
           `Máy chủ đang bận. Thử lại sau ${Math.ceil(wait / 1000)} giây (lượt ${retry}/3).`,
         ),
+      isAndroidApp() && ownerId
+        ? {
+            waiting: () =>
+              setUploadStatus(
+                'Mất kết nối. App sẽ thử gửi lại một lần trong 30 giây.',
+              ),
+            sameAccount: async () => (await getMe()).user.id === ownerId,
+          }
+        : undefined,
     )
     activeUpload.current = upload
     try {
@@ -312,7 +334,7 @@ export function NewMeetingPage() {
             />
             {shownMode === 'record' && (
               <section
-                className={`recorder-panel ${recording ? 'recording' : ''}`}
+                className={`recorder-panel ${recording && !record.pauseControl?.paused ? 'recording' : ''}`}
                 aria-label="Ghi âm"
               >
                 <span className="record-symbol">
@@ -325,31 +347,55 @@ export function NewMeetingPage() {
                   {recorderMessage()}
                 </p>
                 {readFailed ? (
-                  <>
+                  <div className="recorder-actions">
+                    <button
+                      className="button primary"
+                      type="button"
+                      disabled={record.overLimit && configuration.isFetching}
+                      onClick={
+                        record.overLimit
+                          ? () => void configuration.refetch()
+                          : record.stop
+                      }
+                    >
+                      {record.overLimit
+                        ? 'Cập nhật giới hạn'
+                        : 'Thử lấy lại bản ghi'}
+                    </button>
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => {
+                        setError('')
+                        record.cancel()
+                      }}
+                    >
+                      Hủy bản ghi
+                    </button>
+                  </div>
+                ) : reading ? null : recording ? (
+                  <div className="recorder-actions">
+                    {record.pauseControl && (
+                      <button
+                        className="button secondary"
+                        type="button"
+                        disabled={record.pauseControl.changingPause}
+                        onClick={record.pauseControl.togglePause}
+                      >
+                        {record.pauseControl.paused
+                          ? 'Tiếp tục ghi'
+                          : 'Tạm dừng'}
+                      </button>
+                    )}
                     <button
                       className="button primary"
                       type="button"
                       onClick={record.stop}
                     >
-                      Thử lấy lại bản ghi
+                      <StopIcon weight="fill" />
+                      Dừng ghi âm
                     </button>
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={record.cancel}
-                    >
-                      Hủy bản ghi
-                    </button>
-                  </>
-                ) : reading ? null : recording ? (
-                  <button
-                    className="button primary"
-                    type="button"
-                    onClick={record.stop}
-                  >
-                    <StopIcon weight="fill" />
-                    Dừng ghi âm
-                  </button>
+                  </div>
                 ) : (
                   <button
                     className="button primary"

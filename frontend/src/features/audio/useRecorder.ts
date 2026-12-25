@@ -24,13 +24,20 @@ const MIME_TYPES = [
 
 /** Trong app điện thoại thì ghi bằng micro của app, trên trình duyệt thì bằng MediaRecorder. */
 export function useRecorder(
-  onRecorded: (file: File, duration: number) => void,
+  onRecorded: (file: File, duration: number) => void | boolean,
   ready = true,
   maxDurationSec = 3600,
   maxUploadMb = DEFAULT_UPLOAD_CONFIG.max_upload_mb,
+  ownerId?: string,
 ) {
   const browser = useBrowserRecorder(onRecorded, maxDurationSec, maxUploadMb)
-  const native = useNativeRecorder(onRecorded, ready, maxDurationSec)
+  const native = useNativeRecorder(
+    onRecorded,
+    ready,
+    maxDurationSec,
+    maxUploadMb,
+    ownerId,
+  )
   return isNativeApp() ? native : browser
 }
 
@@ -178,6 +185,8 @@ function useBrowserRecorder(
   }
 
   return {
+    pauseControl: undefined,
+    overLimit: false,
     status,
     elapsed,
     error,

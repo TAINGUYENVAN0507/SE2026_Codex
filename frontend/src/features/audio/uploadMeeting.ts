@@ -19,18 +19,59 @@ export function uploadMeeting(
   key: string,
   onProgress: (percent: number) => void,
   onBusy?: (retry: number, waitMs: number) => void,
+  reconnect?: { waiting: () => void; sameAccount: () => Promise<boolean> },
 ) {
   let current: XMLHttpRequest | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let finished = false
   let retries = 0
+  let waitedForNetwork = false
+  let stopWaiting: (() => void) | undefined
   let rejectUpload!: (error: ApiError) => void
   const promise = new Promise<UploadResult>((resolve, reject) => {
     rejectUpload = reject
     function fail(error: ApiError) {
       if (finished) return
+      stopWaiting?.()
       finished = true
       reject(error)
+    }
+    function networkError() {
+      if (finished) return
+      if (!reconnect || waitedForNetwork) return fail(toNetworkError())
+      waitedForNetwork = true
+      reconnect.waiting()
+      const deadline = Date.now() + 30_000
+      const timeout = setTimeout(() => fail(toNetworkError()), 30_000)
+      const check = reconnect.sameAccount
+      async function retry() {
+        if (finished) return
+        window.removeEventListener('online', retry)
+        clearTimeout(timer)
+        try {
+          if (
+            Date.now() >= deadline ||
+            !(await check()) ||
+            Date.now() >= deadline
+          )
+            return fail(toNetworkError())
+        } catch {
+          return fail(toNetworkError())
+        }
+        if (finished) return
+        stopWaiting?.()
+        onProgress(0)
+        send()
+      }
+      stopWaiting = () => {
+        window.removeEventListener('online', retry)
+        clearTimeout(timeout)
+        clearTimeout(timer)
+        stopWaiting = undefined
+      }
+      // Chỉ thử lại một lần cho yêu cầu người dùng đã gửi, giữ nguyên khóa chống trùng.
+      window.addEventListener('online', retry)
+      if (navigator.onLine) timer = setTimeout(retry, 2_000)
     }
     function send() {
       if (finished) return
@@ -47,7 +88,7 @@ export function uploadMeeting(
       }
       xhr.onabort = () =>
         fail(new ApiError('UPLOAD_CANCELLED', 'Đã hủy tải lên.'))
-      xhr.onerror = () => fail(toNetworkError())
+      xhr.onerror = networkError
       xhr.onload = async () => {
         if (finished) return
         if (xhr.status === 401) notifySessionExpired()
@@ -106,6 +147,7 @@ export function uploadMeeting(
     abort: () => {
       if (finished) return
       finished = true
+      stopWaiting?.()
       clearTimeout(timer)
       current?.abort()
       rejectUpload(new ApiError('UPLOAD_CANCELLED', 'Đã hủy tải lên.'))

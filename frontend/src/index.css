@@ -1773,6 +1773,12 @@ mark {
   border-radius: 8px;
   margin-bottom: 20px;
 }
+.recorder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 .record-symbol {
   display: inline-grid;
   place-items: center;

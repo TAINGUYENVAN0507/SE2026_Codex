@@ -86,6 +86,81 @@ describe('ghi âm trong app điện thoại', () => {
     await waitFor(() => expect(recorded).toHaveBeenCalledTimes(1))
   })
 
+  it('giữ bản vượt giới hạn trước khi đọc, thử lại theo cấu hình mới rồi mới xóa', async () => {
+    bytes = new Uint8Array(1024 * 1024 + 1)
+    const recorded = vi.fn()
+    const { result, rerender } = renderHook(
+      (limit) => useRecorder(recorded, true, 600, limit, 'user-a'),
+      { initialProps: 1 },
+    )
+    await act(() => result.current.start(true))
+    await act(async () => result.current.stop())
+    await waitFor(() => expect(result.current.status).toBe('read-error'))
+    expect(result.current.error).toMatch(/1 MB/)
+    expect(calls.some(([name]) => name === 'MeetingApp.readRecording')).toBe(
+      false,
+    )
+    expect(discard).not.toHaveBeenCalled()
+    rerender(2)
+    act(() => result.current.stop())
+    await waitFor(() => expect(recorded).toHaveBeenCalledOnce())
+    expect(
+      calls.filter(([name]) => name === 'MeetingApp.stopRecording'),
+    ).toHaveLength(1)
+    expect(calls).toContainEqual([
+      'MeetingApp.readRecording',
+      {
+        offset: 1024 * 1024,
+        length: 1,
+        owner_id: 'user-a',
+      },
+    ])
+    expect(discard).toHaveBeenCalledOnce()
+  })
+
+  it('không xóa bản tạm nếu trang từ chối nhận file', async () => {
+    bytes = new Uint8Array(4)
+    const accept = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const { result } = renderHook(() => useRecorder(accept))
+    await act(() => result.current.start(true))
+    act(() => result.current.stop())
+    await waitFor(() => expect(result.current.status).toBe('read-error'))
+    expect(discard).not.toHaveBeenCalled()
+    act(() => result.current.stop())
+    await waitFor(() => expect(result.current.status).toBe('stopped'))
+    expect(discard).toHaveBeenCalledOnce()
+  })
+
+  it('chỉ lấy bản chưa nhận sau tải lại khi Android xác nhận chủ phiên', async () => {
+    bytes = new Uint8Array(4)
+    install({
+      'MeetingApp.recordingStatus': ({ owner_id }) => ({
+        state: 'finished',
+        recoverable: owner_id === 'user-a',
+        elapsed_ms: 4000,
+      }),
+      'MeetingApp.stopRecording': () => ({
+        size: 4,
+        duration_ms: 4000,
+        mime_type: 'audio/mp4',
+        size_limit_reached: true,
+      }),
+    })
+    const recorded = vi.fn()
+    const { result } = renderHook(() =>
+      useRecorder(recorded, true, 600, 1, 'user-a'),
+    )
+    await waitFor(() => expect(recorded).toHaveBeenCalledOnce())
+    expect(result.current.error).toMatch(/dung lượng/)
+    expect(calls.map(([name]) => name)).not.toContain(
+      'MeetingApp.startRecording',
+    )
+    expect(calls.at(-1)).toEqual([
+      'MeetingApp.discardRecording',
+      { owner_id: 'user-a' },
+    ])
+  })
+
   it('mở lại trang khi app đang ghi thì tiếp tục hiện trạng thái ghi', async () => {
     state = 'recording'
     const { result } = renderHook(() => useRecorder(vi.fn()))
@@ -142,6 +217,25 @@ describe('ghi âm trong app điện thoại', () => {
     expect(result.current.status).toBe('denied')
     expect(result.current.error).toMatch(/thông báo/i)
     expect(result.current.error).not.toMatch(/quyền micro/)
+  })
+
+  it('không báo đã ghi tiếp nếu người dùng tắt thông báo trong lúc nghỉ', async () => {
+    install({
+      'MeetingApp.recordingStatus': () => ({
+        state: 'recording',
+        paused: true,
+        can_pause: true,
+        elapsed_ms: 4000,
+      }),
+      'MeetingApp.setRecordingPaused': () => {
+        throw Object.assign(new Error(), { code: 'NOTIFICATIONS_DENIED' })
+      },
+    })
+    const { result } = renderHook(() => useRecorder(vi.fn()))
+    await waitFor(() => expect(result.current.pauseControl?.paused).toBe(true))
+    await act(async () => result.current.pauseControl?.togglePause())
+    expect(result.current.pauseControl?.paused).toBe(true)
+    expect(result.current.error).toMatch(/thông báo/i)
   })
 
   it('đọc thiếu dữ liệu thì chỉ giữ bản tạm đến khi rời trang', async () => {
