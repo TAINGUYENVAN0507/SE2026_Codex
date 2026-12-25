@@ -35,7 +35,7 @@ def output(tmp_path, monkeypatch):
         _write(quality / "runs" / "meta" / f"{system}.{suite}.r{n}.json", env)
     for system in SYSTEMS:
         _write(speed / "runs" / "speed" / f"{system}.json", env)
-    return quality, speed
+    return speed, quality
 
 
 def test_import_replaces_every_earlier_run(output):
@@ -52,10 +52,10 @@ def test_import_replaces_every_earlier_run(output):
 @pytest.mark.parametrize(
     ("folder", "name", "text"),
     [
-        (0, "runs/fleurs/a/r1.jsonl", '{"id": "khác", "text": "x"}\n'),
-        (0, "runs/meta/a.fleurs.r1.json", '{"git": {"sha": "xyz", "dirty": false}, "gpu": "x"}'),
-        (0, "runs/meta/b.vimd.r1.json", '{"git": {"sha": "abc", "dirty": true}, "gpu": "x"}'),
-        (1, "runs/speed/b.json", None),
+        (1, "runs/fleurs/a/r1.jsonl", '{"id": "khác", "text": "x"}\n'),
+        (1, "runs/meta/a.fleurs.r1.json", '{"git": {"sha": "xyz", "dirty": false}, "gpu": "x"}'),
+        (1, "runs/meta/b.vimd.r1.json", '{"git": {"sha": "abc", "dirty": true}, "gpu": "x"}'),
+        (0, "runs/speed/b.json", None),
     ],
 )
 def test_an_incomplete_or_mixed_output_is_refused(output, folder, name, text):
@@ -66,3 +66,27 @@ def test_an_incomplete_or_mixed_output_is_refused(output, folder, name, text):
     _write(kept, "cũ")
     assert kg.import_runs(*output) == 1
     assert kept.read_text(encoding="utf-8") == "cũ"
+
+
+def test_a_system_can_come_from_a_second_notebook(output, tmp_path):
+    """Hệ thống hỏng trong notebook đầu được chạy bù; mỗi notebook vẫn chỉ một phiên bản code."""
+    speed, quality = output
+    second = tmp_path / "wer-2"
+    for path in [p for p in quality.rglob("*") if p.is_file()]:
+        if "b" in (path.parent.name, path.name.split(".")[0]):
+            text = path.read_text(encoding="utf-8").replace("abc", "def")
+            _write(second / path.relative_to(quality), text)
+            path.unlink()
+    assert kg.import_runs(speed, quality) == 1
+    assert kg.import_runs(speed, quality, second) == 0
+    assert '"def"' in rs.meta_file("b", "vimd", 1).read_text(encoding="utf-8")
+
+
+def test_a_notebook_can_run_only_some_systems():
+    assert kg.lanes(()) == kg.LANES
+    assert kg.lanes(("gipformer", "after")) == (("gipformer",), ("after",))
+    # Cùng một làn thì chia ra hai GPU.
+    assert kg.lanes(("qwen3-asr-0.6b", "qwen3-asr-1.7b")) == (
+        ("qwen3-asr-0.6b",),
+        ("qwen3-asr-1.7b",),
+    )

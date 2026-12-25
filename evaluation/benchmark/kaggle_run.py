@@ -1,14 +1,14 @@
 """Chạy cả benchmark trên Kaggle (PROTOCOL.md, mục 8).
 
-File này là script của ba notebook Kaggle riêng tư, khác nhau ở hằng `MODE`:
+File này là script của các notebook Kaggle riêng tư, khác nhau ở hằng `MODE`:
 
 1. `build`, không GPU: dựng dữ liệu từ nguồn gốc, kiểm đúng sha256 đã commit, ghi `data.tar`.
 2. `quality`, GPU T4 x2, gắn output của notebook 1: mỗi GPU chạy một làn trong `LANES`.
 3. `speed`, GPU T4 x2, gắn output của notebook 1: từng hệ thống một, máy không làm việc gì khác.
 
-Trên máy, sau khi tải output của notebook 2 và 3 về:
+`ONLY` để chạy bù vài hệ thống. Trên máy, sau khi tải output về:
 
-    cd evaluation && uv run python benchmark/kaggle_run.py import <thư mục 2> <thư mục 3>
+    cd evaluation && uv run python benchmark/kaggle_run.py import <speed> <quality> [<quality>...]
 
 `import` dừng, không chép gì, nếu thiếu lượt đo nào hoặc một notebook có hai phiên bản code.
 """
@@ -23,9 +23,11 @@ import shutil
 import subprocess
 import sys
 import tarfile
+from collections.abc import Sequence
 from pathlib import Path
 
 MODE = "quality"
+ONLY: tuple[str, ...] = ()
 REPO, BRANCH = "https://github.com/TAINGUYENVAN0507/SE2026_Codex.git", "feat/asr-benchmark"
 WORK, OUT, INPUT = Path("/tmp/repo"), Path("/kaggle/working"), Path("/kaggle/input")
 
@@ -63,6 +65,11 @@ LANES = (
 
 
 # ------------------------------------------------------------------ trên Kaggle
+
+
+def lanes(only: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
+    """Các làn cần chạy. Chỉ chạy vài hệ thống thì chia đều cho hai GPU."""
+    return LANES if not only else (only[::2], only[1::2])
 
 
 def _sh(*command: object, cwd: Path | None = None, **env: str) -> None:
@@ -169,7 +176,7 @@ def lane(number: int) -> int:
     """Mỗi hệ thống một process. Một hệ thống hỏng thì các hệ thống sau vẫn chạy."""
     codes = [
         subprocess.run([sys.executable, "-u", __file__, "quality", system]).returncode
-        for system in LANES[number]
+        for system in lanes(ONLY)[number]
     ]
     return max(codes)
 
@@ -200,20 +207,20 @@ def on_kaggle() -> int:
     _models()
     llama = _llama()
     if MODE == "quality":
-        lanes = [_start("lane", str(n), n, llama) for n in range(len(LANES))]
-        return max(p.wait() for p in lanes)
-    return max(_start("speed", s, 0, llama).wait() for names in LANES for s in names)
+        running = [_start("lane", str(n), n, llama) for n in range(len(LANES))]
+        return max(p.wait() for p in running)
+    return max(_start("speed", s, 0, llama).wait() for names in lanes(ONLY) for s in names)
 
 
 # ------------------------------------------------------------------ trên máy, sau khi tải về
 
 
-def _planned(quality: Path, speed: Path) -> tuple[list[tuple[Path, Path]], list[str]]:
+def _planned(speed: Path, qualities: Sequence[Path]) -> tuple[list[tuple[Path, Path]], list[str]]:
     """Các cặp (file của Kaggle, chỗ đặt trên máy) và những gì còn thiếu hoặc sai."""
     import run_systems as rs
 
     systems, pairs, wrong = rs.load_systems(), [], []
-    versions: dict[Path, set[str]] = {quality: set(), speed: set()}
+    versions: dict[Path, set[str]] = {source: set() for source in (speed, *qualities)}
 
     def environment(source: Path, path: Path, target: Path) -> None:
         if not path.exists():
@@ -227,6 +234,8 @@ def _planned(quality: Path, speed: Path) -> tuple[list[tuple[Path, Path]], list[
 
     for system, suite, repeat in rs.jobs(systems, SUITES, list(systems)):
         folder = "private" if suite in rs.PRIVATE_SUITES else "runs"
+        has = [q for q in qualities if any((q / "runs" / "meta").glob(f"{system}.*"))]
+        quality = has[0] if has else qualities[0]
         path = quality / folder / suite / system / f"r{repeat}.jsonl"
         _, rows = rs.cm.read_manifest(rs.suites.manifest("vimd" if suite == "long" else suite))
         lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
@@ -242,8 +251,8 @@ def _planned(quality: Path, speed: Path) -> tuple[list[tuple[Path, Path]], list[
     return pairs, wrong
 
 
-def import_runs(quality: Path, speed: Path) -> int:
-    pairs, wrong = _planned(quality, speed)
+def import_runs(speed: Path, *qualities: Path) -> int:
+    pairs, wrong = _planned(speed, qualities)
     if wrong:
         print("không chép gì:", *wrong, sep="\n- ", file=sys.stderr)
         return 1
@@ -260,8 +269,8 @@ if __name__ == "__main__":
             raise SystemExit(lane(int(number)))
         case [("quality" | "speed") as command, system]:
             raise SystemExit(one_system(command, system))
-        case ["import", quality, speed]:
-            raise SystemExit(import_runs(Path(quality), Path(speed)))
+        case ["import", speed, *qualities] if qualities:
+            raise SystemExit(import_runs(Path(speed), *map(Path, qualities)))
         case _ if OUT.exists():
             raise SystemExit(on_kaggle())
         case _:

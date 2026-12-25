@@ -92,6 +92,14 @@ def test_the_cuda_build_does_not_print_the_card_maker():
     assert rs.nvidia_device(listing) == "CUDA0"
 
 
+def test_llama_keeps_the_library_path_of_the_machine(monkeypatch):
+    """Kaggle để libcuda.so.1 trong LD_LIBRARY_PATH; ghi đè thì llama.cpp không thấy card."""
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/usr/local/nvidia/lib64")
+    assert rs.llama_env()["LD_LIBRARY_PATH"] == f"{rs.LLAMA}:/usr/local/nvidia/lib64"
+    monkeypatch.delenv("LD_LIBRARY_PATH")
+    assert rs.llama_env()["LD_LIBRARY_PATH"] == str(rs.LLAMA)
+
+
 def test_memory_in_a_container_is_the_growth_of_the_whole_card():
     """Trong container, nvidia-smi không liệt kê process nên phải lấy cả card trừ mức ban đầu."""
     assert rs.vram_in_use({}, [7], whole_card=2600.0) == 2600.0

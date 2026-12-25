@@ -257,7 +257,7 @@ def llama(spec: dict) -> Transcribe:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    binary, env = str(LLAMA / "llama-server"), {**os.environ, "LD_LIBRARY_PATH": str(LLAMA)}
+    binary, env = str(LLAMA / "llama-server"), llama_env()
     listing = subprocess.run([binary, "--list-devices"], env=env, capture_output=True, text=True)
     server = subprocess.Popen(
         [binary, "--model", model, "--mmproj", projector]
@@ -304,6 +304,11 @@ def llama(spec: dict) -> Transcribe:
         return " ".join(p for p in parts if p), None, spec["repo"]
 
     return run
+
+
+def llama_env() -> dict[str, str]:
+    paths = [str(LLAMA), os.environ.get("LD_LIBRARY_PATH", "")]
+    return {**os.environ, "LD_LIBRARY_PATH": ":".join(p for p in paths if p)}
 
 
 def nvidia_device(listing: str) -> str:
