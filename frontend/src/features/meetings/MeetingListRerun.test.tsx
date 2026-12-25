@@ -58,6 +58,9 @@ it.each([
   ['partial', 'retry_scheduled', 'Đang xử lý lại'],
   ['ready', 'succeeded', 'Đã hoàn thành'],
   ['ready', null, 'Đã hoàn thành'],
+  ['queued', 'queued', 'Chờ xử lý'],
+  ['processing', 'running', 'Đang xử lý'],
+  ['failed', 'failed', 'Xử lý lỗi'],
   ['partial', 'failed', 'Hoàn thành một phần'],
 ] as const)(
   'FE-20: list %s + job %s shows %s',
@@ -83,7 +86,7 @@ it.each([
   },
 )
 
-it('FE-20: polls a ready rerun and stops once its job succeeds', async () => {
+it('FE-20: polls a ready rerun every 5 seconds and slows down once its job succeeds', async () => {
   vi.useFakeTimers()
   let ended = false,
     reads = 0
@@ -130,8 +133,10 @@ it('FE-20: polls a ready rerun and stops once its job succeeds', async () => {
   await advance(100)
   expect(screen.getByText('Đã hoàn thành')).toBeVisible()
   expect(reads).toBe(3)
-  await advance(15000)
+  await advance(10000)
   expect(reads).toBe(3)
+  await advance(5000)
+  expect(reads).toBe(4)
 })
 
 it('FE-20: processing filter uses meeting status and excludes ready reruns', async () => {

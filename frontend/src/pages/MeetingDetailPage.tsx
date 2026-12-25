@@ -290,7 +290,10 @@ function Detail({
     [meeting.segments],
   )
   const active = useActiveSegment(timedSegments, position)
-  const name = meeting.speakers.find((s) => s.id === active?.speakerId)?.name
+  const name = active
+    ? (meeting.speakers.find((s) => s.id === active.speakerId)?.name ??
+      'Chưa xác định')
+    : undefined
   const seek = (seconds: number) => {
     player.current?.seek(seconds)
     setMobile('transcript')
@@ -405,8 +408,8 @@ function Detail({
                 {
                   ready: 'Đã xử lý',
                   processing: 'Đang xử lý',
-                  failed: 'Lỗi âm thanh',
-                  pending: 'Chờ kết nối xử lý',
+                  failed: 'Xử lý lỗi',
+                  pending: 'Chờ xử lý',
                 }[meeting.status]
               }
             </span>
@@ -438,7 +441,7 @@ function Detail({
           <ExportMenu
             key={meeting.access}
             meetingId={meeting.id}
-            ready={transcriptReady}
+            ready={transcriptReady && meeting.status !== 'processing'}
             readOnly={readOnly}
           />
         </div>

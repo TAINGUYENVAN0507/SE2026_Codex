@@ -202,3 +202,18 @@ it('does not keep the new source in probing mode after the previous source was r
   fireEvent.timeUpdate(audio)
   expect(onPosition).toHaveBeenLastCalledWith(9)
 })
+
+it('names the speaker only while somebody is speaking', () => {
+  const props = {
+    src: '/api/v1/meetings/m1/audio',
+    duration: 60,
+    onPosition: vi.fn(),
+    onFile: vi.fn(),
+  }
+  const { container, rerender } = render(<AudioPlayer {...props} />)
+  const label = container.querySelector('.current-speaker')
+  // Mốc 00:00 thường là khoảng lặng trước câu đầu tiên, không phải "chưa xác định được ai".
+  expect(label).toBeEmptyDOMElement()
+  rerender(<AudioPlayer {...props} speaker="Người nói 1" />)
+  expect(label).toHaveTextContent('Người nói 1')
+})
