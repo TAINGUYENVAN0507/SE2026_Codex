@@ -44,6 +44,18 @@ export function Dialog({
       if (previous?.isConnected) previous.focus()
     }
   }, [returnFocusRef])
+  useEffect(() => {
+    // Nút vừa bấm bị khóa trong lúc gửi thì trình duyệt đưa focus về body: phím không còn đi
+    // qua hộp thoại, nên Esc phải nghe ở document. Có nhiều hộp thoại thì chỉ đóng cái trên cùng.
+    const closeWithoutFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.activeElement !== document.body)
+        return
+      const top = [...document.querySelectorAll('.app-dialog')].at(-1)
+      if (top === panel.current) onClose()
+    }
+    document.addEventListener('keydown', closeWithoutFocus)
+    return () => document.removeEventListener('keydown', closeWithoutFocus)
+  }, [onClose])
   return createPortal(
     <div
       className="dialog-backdrop"
