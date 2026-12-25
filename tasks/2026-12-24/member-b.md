@@ -33,5 +33,7 @@
 - [x] `7873045` Bảo vệ bản ghi chưa gửi trên giao diện chung, cho thử đọc lại và dùng giới hạn từ máy chủ.
 - [x] `5693651` Cập nhật bộ ghi iOS để xử lý gián đoạn và chuyển việc đọc file sang hàng đợi nền.
 - [x] `af016f4` Cập nhật dịch vụ ghi âm Android, nút dừng trên thông báo và quyền mạng nội bộ. Đã build APK và xác minh chữ ký bản debug.
+- [x] `2a4912b` Giới hạn dung lượng, hỗ trợ tạm dừng, tiếp tục và hiển thị thời gian thực ghi. Chỉ khôi phục bản chưa nhận trong cùng tác vụ Android, tài khoản và máy chủ.
+- [x] `f7ab7ea` Đọc file theo khối, giữ bản tạm khi trang từ chối file và thử gửi lại một lần sau khi mất mạng nếu tài khoản vẫn khớp.
 
 Chưa chạy Xcode hoặc thử trên điện thoại thật. Các kiểm tra tự động không thay thế việc thử ba mạng ở mục 1.

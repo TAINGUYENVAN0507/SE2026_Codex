@@ -92,9 +92,12 @@ Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:51
 
 - Chỉ ghi âm sau khi tích ô đồng ý và bấm nút. Lúc ghi, Android hiện thông báo cố định, iOS hiện chấm màu cam.
 - Trên Android, bật quyền micro, thông báo của app và kênh **Ghi âm**. Có thể chọn **Dừng ghi âm** từ thông báo rồi quay lại app để nghe thử.
+- Android có nút **Tạm dừng** và **Tiếp tục ghi**. Đồng hồ không tính thời gian nghỉ. Bộ ghi dừng trước giới hạn thời lượng hoặc dung lượng do máy chủ đặt.
+- Khi giao diện tải lại trong cùng tiến trình Android, chỉ đúng tài khoản và máy chủ mới nhận lại được bản ghi chưa chuyển xong. Sau khi dừng, bản tạm chờ nhận tối đa 30 phút. Đóng hẳn app hoặc đã nhận xong file thì không thể khôi phục.
 - Nếu app báo gián đoạn, hãy nghe lại phần đã ghi trước khi gửi. Nếu đọc file gặp lỗi, chọn **Thử lấy lại bản ghi** ngay trên trang đó. Rời trang sau khi chọn **Bỏ bản ghi** sẽ xóa bản tạm.
 - Bản ghi tạm nằm trong vùng riêng của app, không sao lưu lên đám mây, và bị xóa ngay khi trang nhận xong. Vuốt tắt app lúc đang ghi thì bản ghi bị hủy.
 - Không tự tải lên: chỉ gửi khi bấm Tạo biên bản.
+- Nếu mất mạng trong lúc gửi trên Android, giữ trang mở. App có thể thử gửi lại một lần trong 30 giây sau khi xác nhận lại tài khoản. Chọn **Hủy tải lên** để dừng chờ.
 
 Chi tiết: [`privacy/data-policy.md`](privacy/data-policy.md), mục 2.
 
