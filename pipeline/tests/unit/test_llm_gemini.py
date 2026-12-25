@@ -257,6 +257,17 @@ def test_real_client_uses_developer_api_with_timeout_and_retries(no_key, monkeyp
     assert api._http_options.retry_options.attempts == 3
 
 
+def test_warm_up_creates_the_client_without_a_request(no_key, monkeypatch):
+    """Nạp sẵn SDK lúc khởi động; client đó được dùng lại cho lần tóm tắt đầu tiên."""
+    p = GeminiProvider.from_env()
+    p.warm_up()
+    assert p._client is None
+    monkeypatch.setenv("GEMINI_API_KEY", "real-key")
+    p = GeminiProvider.from_env()
+    p.warm_up()
+    assert p._client is not None
+
+
 def test_selected_by_llm_provider(no_key, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     p = llm.provider()

@@ -274,11 +274,11 @@ def test_job_and_meeting_terminal_states_are_committed_together(
         return PipelineOutcome({}, None, None, [], {})
 
     def interrupt_terminal_commit() -> None:
-        if meeting.status != "queued":
+        if meeting.status not in {"queued", "processing"}:
             db_session.flush()
             with Session(db_session.get_bind()) as observer:
                 assert observer.get(Job, job_id).status == "running"
-                assert observer.get(Meeting, meeting_id).status == "queued"
+                assert observer.get(Meeting, meeting_id).status == "processing"
             raise RuntimeError("Ngắt transaction trước commit")
         commit()
 

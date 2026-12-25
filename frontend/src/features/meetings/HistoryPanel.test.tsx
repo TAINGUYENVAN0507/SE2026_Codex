@@ -31,7 +31,7 @@ describe('FE-14 edit history', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(edits.items[0].before)).toBeInTheDocument()
     expect(screen.getByText(edits.items[0].after)).toBeInTheDocument()
-    expect(screen.getByText('Transcript · text')).toBeInTheDocument()
+    expect(screen.getByText('Transcript · Nội dung')).toBeInTheDocument()
     expect(screen.getByText(/16:12/)).toHaveAttribute(
       'dateTime',
       edits.items[0].created_at,

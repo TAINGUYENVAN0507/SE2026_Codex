@@ -4,10 +4,13 @@ import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import userMe from '../../../contracts/fixtures/api/user_me.json'
 import config from '../../../contracts/fixtures/api/config.json'
-export function renderFeature(path: string) {
+export function renderFeature(
+  path: string,
+  queries: { gcTime?: number; staleTime?: number } = {},
+) {
   const client = new QueryClient({
     defaultOptions: {
-      queries: { retry: false, gcTime: 0, staleTime: Infinity },
+      queries: { retry: false, gcTime: 0, staleTime: Infinity, ...queries },
     },
   })
   client.setQueryData(['me'], userMe)

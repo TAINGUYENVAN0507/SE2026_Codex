@@ -105,4 +105,4 @@ CI chạy thêm app thật trên máy ảo Android và iPhone, với backend th�
 
 - Chưa có trên Google Play và App Store.
 - Không có thông báo đẩy khi xử lý xong.
-- App bị hệ điều hành tắt hẳn thì có thể phải đăng nhập lại, vì cookie phiên không có hạn dài.
+- Phiên đăng nhập giữ được 7 ngày kể cả khi app bị tắt hẳn, sau đó phải đăng nhập lại.

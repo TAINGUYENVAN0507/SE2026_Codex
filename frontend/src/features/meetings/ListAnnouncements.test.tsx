@@ -152,7 +152,7 @@ it('FE-16/20: keyboard focus stays on the third row during polling and completio
   expect(row).toHaveAccessibleName(/Đã hoàn thành/)
   expect(row).toHaveFocus()
   await act(() => vi.advanceTimersByTimeAsync(15000))
-  expect(reads).toBe(2)
+  expect(reads).toBe(3)
   expect(row).toHaveFocus()
 })
 

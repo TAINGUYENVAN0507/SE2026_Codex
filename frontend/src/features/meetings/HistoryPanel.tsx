@@ -1,18 +1,7 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { listEdits } from '../../api/client'
-
-const entityNames: Record<string, string> = {
-  segment: 'Transcript',
-  speaker: 'Người nói',
-  summary: 'Tóm tắt',
-  action_item: 'Công việc',
-}
-
-function formatValue(value: unknown) {
-  if (value === null || value === undefined) return 'Không có'
-  return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-}
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { listEdits, type TranscriptData } from '../../api/client'
+import { describeEdit, ENTITY_NAMES } from './describeEdit'
 
 function formatTime(value: string) {
   const date = new Date(value)
@@ -28,6 +17,10 @@ function formatTime(value: string) {
 export function HistoryPanel({ meetingId }: { meetingId: string }) {
   const [entityType, setEntityType] = useState('')
   const [page, setPage] = useState(1)
+  const speakers = useQueryClient().getQueryData<TranscriptData>([
+    'transcript',
+    meetingId,
+  ])?.speakers
   const query = useQuery({
     queryKey: ['edits', meetingId, entityType, page],
     queryFn: () => listEdits(meetingId, page, entityType),
@@ -44,7 +37,7 @@ export function HistoryPanel({ meetingId }: { meetingId: string }) {
           }}
         >
           <option value="">Tất cả</option>
-          {Object.entries(entityNames).map(([type, label]) => (
+          {Object.entries(ENTITY_NAMES).map(([type, label]) => (
             <option value={type} key={type}>
               {label}
             </option>
@@ -69,38 +62,35 @@ export function HistoryPanel({ meetingId }: { meetingId: string }) {
             <p className="empty-state compact">Chưa có chỉnh sửa phù hợp.</p>
           ) : (
             <ol className="history-list">
-              {query.data.items.map((item) => (
-                <li key={item.id}>
-                  <header>
-                    <strong>{item.actor.display_name}</strong>
-                    <time dateTime={item.created_at}>
-                      {formatTime(item.created_at)}
-                    </time>
-                  </header>
-                  <p>
-                    {entityNames[item.entity_type] || item.entity_type} ·{' '}
-                    {item.field ||
-                      { create: 'Thêm', delete: 'Xóa', update: 'Cập nhật' }[
-                        item.action
-                      ] ||
-                      item.action}
-                  </p>
-                  <dl>
-                    <div>
-                      <dt>Trước</dt>
-                      <dd>
-                        <pre>{formatValue(item.before)}</pre>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Sau</dt>
-                      <dd>
-                        <pre>{formatValue(item.after)}</pre>
-                      </dd>
-                    </div>
-                  </dl>
-                </li>
-              ))}
+              {query.data.items.map((item) => {
+                const edit = describeEdit(item, speakers)
+                return (
+                  <li key={item.id}>
+                    <header>
+                      <strong>{item.actor.display_name}</strong>
+                      <time dateTime={item.created_at}>
+                        {formatTime(item.created_at)}
+                      </time>
+                    </header>
+                    <p>{edit.title}</p>
+                    {edit.subject && <p className="muted">{edit.subject}</p>}
+                    <dl>
+                      <div>
+                        <dt>Trước</dt>
+                        <dd>
+                          <pre>{edit.before}</pre>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Sau</dt>
+                        <dd>
+                          <pre>{edit.after}</pre>
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                )
+              })}
             </ol>
           )}
           <nav className="history-pagination" aria-label="Phân trang lịch sử">

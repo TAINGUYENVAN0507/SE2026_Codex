@@ -41,6 +41,7 @@ export function NewMeetingPage() {
   const [duration, setDuration] = useState(0)
   const [title, setTitle] = useState('')
   const [date, setDate] = useState(() => meetingDay(new Date()))
+  const [numSpeakers, setNumSpeakers] = useState('')
   const [consent, setConsent] = useState(false)
   const [error, setError] = useState('')
   const [dateError, setDateError] = useState<{
@@ -65,6 +66,7 @@ export function NewMeetingPage() {
     JSON.stringify({
       title: title.trim(),
       date,
+      numSpeakers,
       source: fileOrigin,
       keyGeneration,
     }),
@@ -139,6 +141,7 @@ export function NewMeetingPage() {
       {
         title: title.trim(),
         meetingDate: date,
+        numSpeakers,
         source: fileOrigin,
       },
       idempotencyKey,
@@ -477,8 +480,18 @@ export function NewMeetingPage() {
                 </label>
                 <div className="field">
                   <span>Số người nói dự kiến</span>
-                  <select aria-label="Số người nói dự kiến" disabled>
-                    <option>Tự động (chờ kết nối API)</option>
+                  <select
+                    aria-label="Số người nói dự kiến"
+                    disabled={uploading}
+                    value={numSpeakers}
+                    onChange={(e) => setNumSpeakers(e.target.value)}
+                  >
+                    <option value="">Tự động</option>
+                    {Array.from({ length: 10 }, (_, index) => (
+                      <option key={index} value={index + 1}>
+                        {index + 1} người
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -497,8 +510,7 @@ export function NewMeetingPage() {
               </span>
             </label>
             <p className="privacy-description">
-              Khi tạo cuộc họp, file audio sẽ được gửi tới API để xử lý. Trong
-              chế độ API mô phỏng, dữ liệu không được lưu lên máy chủ.
+              Khi tạo cuộc họp, file audio được gửi lên máy chủ để xử lý.
             </p>
             {(error || durationError || record.error) && (
               <p className="form-error" role="alert">

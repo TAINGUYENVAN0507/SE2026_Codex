@@ -88,6 +88,20 @@ def test_login_success_sets_httponly_cookie(client: TestClient, auth_db_session:
     assert "samesite=lax" in set_cookie_header.lower()
 
 
+def test_session_cookie_lives_as_long_as_its_token(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cookie không có hạn thì điện thoại xóa nó khi app bị tắt hẳn (FE-23)."""
+    monkeypatch.setattr(get_settings(), "JWT_EXPIRE_MINUTES", 45)
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "test_auth@example.com", "password": "MatKhau_123!"},
+    )
+    assert "max-age=2700;" in response.headers["set-cookie"].lower()
+    # Đăng xuất vẫn xóa ngay.
+    assert "max-age=0;" in client.post("/api/v1/auth/logout").headers["set-cookie"].lower()
+
+
 def test_login_failure_invalid_password(client: TestClient) -> None:
     """Đăng nhập sai mật khẩu trả về 401 INVALID_CREDENTIALS."""
     response = client.post(

@@ -21,12 +21,15 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 def _start_session(response: Response, user: User) -> LoginResponse:
     """Đặt cookie phiên cho user và trả thông tin của user đó."""
+    settings = get_settings()
     response.set_cookie(
         key="session_token",
         value=create_access_token(user.id),
+        # Hết hạn cùng token. Không có hạn thì điện thoại xóa cookie khi app bị tắt hẳn (FE-23).
+        max_age=settings.JWT_EXPIRE_MINUTES * 60,
         httponly=True,
         samesite="lax",
-        secure=(get_settings().ENVIRONMENT == "production"),
+        secure=(settings.ENVIRONMENT == "production"),
     )
     return LoginResponse(user=UserOut(id=user.id, email=user.email, display_name=user.display_name))
 

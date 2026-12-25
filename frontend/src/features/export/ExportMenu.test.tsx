@@ -44,7 +44,7 @@ describe('FE-15 export menu', () => {
     expect(screen.getByRole('button', { name: 'Xuất biên bản' })).toBeDisabled()
     expect(
       screen.getByRole('button', { name: 'Xuất biên bản' }),
-    ).toHaveAttribute('title', 'Transcript chưa sẵn sàng để xuất.')
+    ).toHaveAttribute('title', 'Chờ xử lý xong mới xuất được.')
   })
 
   it.each([

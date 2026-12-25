@@ -2,15 +2,17 @@
 
 Tuân thủ nghiêm ngặt ranh giới module:
 - Chỉ worker được import `meeting_pipeline`.
-- Chỉ sử dụng `run_job`, `JobSpec`, `Stage`, `overall_progress`
+- Chỉ sử dụng `run_job`, `warm_up`, `JobSpec`, `Stage`, `overall_progress`
   và các exception từ `meeting_pipeline.errors`.
-- Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling).
+- Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling),
+  riêng lúc sang stage mới và lúc stage xong thì ghi ngay.
 """
 
 import contextlib
 import logging
 import os
 import shutil
+import threading
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
@@ -22,7 +24,7 @@ from meeting_pipeline.errors import (
     PipelineError,
     TransientPipelineError,
 )
-from meeting_pipeline.runner import Stage, overall_progress, run_job
+from meeting_pipeline.runner import Stage, overall_progress, run_job, warm_up
 from meeting_pipeline.schemas import JobSpec, Transcript
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -61,6 +63,15 @@ logger = logging.getLogger("backend.worker")
 
 PROGRESS_THROTTLE_SEC = 1.0
 DEFAULT_CLEANUP_INTERVAL_SEC = 3600.0
+
+
+def _pipeline_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Biến môi trường gửi cho pipeline.
+
+    Nạp sẵn model và chạy job phải dùng cùng một bộ: env khác nhau thì pipeline mở host mới,
+    model vừa nạp bị bỏ.
+    """
+    return {"PIPELINE_MAX_DURATION_SEC": str(get_settings().MAX_DURATION_SEC), **(env or {})}
 
 
 def export_transcript_override(db: Session, meeting: Meeting, workdir: Path) -> Path:
@@ -388,17 +399,27 @@ def _process_job(
         max_attempts=job.max_attempts,
     )
 
-    pipeline_env = dict(env or {})
-    if "PIPELINE_MAX_DURATION_SEC" not in pipeline_env:
-        pipeline_env["PIPELINE_MAX_DURATION_SEC"] = str(settings.MAX_DURATION_SEC)
+    pipeline_env = _pipeline_env(env)
+
+    if previous_status not in {"ready", "partial"}:
+        # Chưa có kết quả: rời hàng đợi thì cuộc họp là đang xử lý, không còn chờ (ADR 0004).
+        db.execute(
+            update(Meeting)
+            .where(Meeting.id == meeting.id, Meeting.status == previous_status)
+            .values(status="processing", updated_at=get_now())
+        )
+        db.commit()
 
     last_db_update = 0.0
+    last_stage: Stage | None = None
 
     def handle_progress(stage: Stage, value: float) -> None:
-        nonlocal last_db_update
+        nonlocal last_db_update, last_stage
         now_ts = time.monotonic()
-        # Throttling: chỉ ghi DB tối đa 1 lần mỗi giây hoặc khi stage hoàn thành (value=1.0)
-        if (now_ts - last_db_update >= PROGRESS_THROTTLE_SEC) or value >= 1.0:
+        # Chỉ ghi DB tối đa 1 lần mỗi giây, trừ lúc sang stage mới và lúc stage xong. Tín hiệu
+        # đầu của stage tới ngay sau tín hiệu xong của stage trước; diarize không báo lại cho
+        # tới gần cuối, nên bỏ nó thì người dùng thấy sai bước suốt thời gian diarize chạy.
+        if stage != last_stage or now_ts - last_db_update >= PROGRESS_THROTTLE_SEC or value >= 1.0:
             # Không bao giờ ghi giá trị nhỏ hơn tiến độ đã có (BE-17): job chạy lại từ
             # stage giữa khởi tạo ở from_idx/6, retry đi lại stage đã qua.
             calc_progress = max(overall_progress(stage, value), job.progress or 0.0)
@@ -429,6 +450,7 @@ def _process_job(
 
             db.commit()
             last_db_update = now_ts
+            last_stage = stage
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
         nonlocal transcript_written
@@ -705,6 +727,15 @@ def run_worker_loop(
     signal.signal(signal.SIGINT, _handle_signal)
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_signal)
+
+    # Nạp ở nền: job tới trước khi nạp xong vẫn được nhận, chờ trong pipeline và giữ lease.
+    if os.getenv("PIPELINE_WARM_UP", "0").strip() == "1" and configured_backend == "real":
+        threading.Thread(
+            target=warm_up,
+            kwargs={"backend": backend or os.getenv("PIPELINE_BACKEND"), "env": _pipeline_env()},
+            daemon=True,
+            name="model-warm-up",
+        ).start()
 
     last_reaper_run = 0.0
     last_cleanup_run = 0.0

@@ -147,6 +147,11 @@ class GeminiProvider:
             log.warning("LLM_PROVIDER=gemini nhưng không có GEMINI_API_KEY: summary disabled")
         return found
 
+    def warm_up(self) -> None:
+        """Nạp sẵn SDK lúc khởi động. Chỉ tạo client, không gọi mạng."""
+        if self.enabled:
+            self._get_client()
+
     def _get_client(self) -> Any:
         if self._client is None:
             from google import genai

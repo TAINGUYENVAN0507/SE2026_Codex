@@ -33,7 +33,7 @@ Toàn bộ 3 module chính đã được triển khai đầy đủ và tích h�
 
 - **AI/Speech Pipeline (`pipeline/`):**
   - Đầy đủ 6 stage: `preprocess` → `vad` → `asr` → `diarize` → `merge` → `summarize`.
-  - Hỗ trợ cả 2 chế độ: `PIPELINE_BACKEND=real` (mô hình AI thật: Silero VAD, faster-whisper `large-v3-turbo` ghép với Gipformer, pyannote diarization hỗ trợ GPU/CUDA, Claude API cho LLM summarization) và `PIPELINE_BACKEND=fake` (chạy giả lập nhanh cho dev, CI, test mà không cần GPU hay API key).
+  - Hỗ trợ cả 2 chế độ: `PIPELINE_BACKEND=real` (mô hình AI thật: Silero VAD, faster-whisper `large-v3-turbo` ghép với Gipformer, pyannote diarization hỗ trợ GPU/CUDA, Gemini hoặc Claude cho tóm tắt) và `PIPELINE_BACKEND=fake` (chạy giả lập nhanh cho dev, CI, test mà không cần GPU hay API key).
   - Đã hiệu chỉnh timeout động theo RTF đo đạc thực tế; bộ đánh giá độ chính xác WER và hiệu năng RTF.
 
 - **Backend (`backend/`):**

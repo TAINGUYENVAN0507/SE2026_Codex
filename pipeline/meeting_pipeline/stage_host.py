@@ -11,6 +11,8 @@ Giao thức (stdin/stdout, mỗi dòng một JSON):
 - Runner gửi `{"stage": "asr", "workdir": "...", "backend": "fake"|"real"|null}`.
 - Host in các sự kiện của `run-stage` (`progress`, `notice`, `done`) rồi
   `{"event": "exit", "code": N}`, N là exit code mà `run-stage` sẽ trả (0, 10, 20).
+- Runner gửi `{"warm_up": true, "backend": ...}` để nạp sẵn model, host trả
+  `{"event": "warm", "error_code": ...}`.
 """
 
 from __future__ import annotations
@@ -31,7 +33,12 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import IO
 
-from meeting_pipeline.errors import EXIT_PERMANENT, StageTimeoutError
+from meeting_pipeline.errors import (
+    EXIT_PERMANENT,
+    ErrorCode,
+    PipelineError,
+    StageTimeoutError,
+)
 from meeting_pipeline.schemas import Stage
 
 log = logging.getLogger("meeting_pipeline.runner")
@@ -59,6 +66,29 @@ def _die_with_parent(parent: int, interval: float = 0.5) -> None:
     os.killpg(os.getpgrp(), signal.SIGKILL)
 
 
+def load_models(backend: str | None) -> str | None:
+    """Nạp sẵn model của asr, diarize và thư viện của LLM. Trả mã lỗi đầu tiên, None là đủ cả.
+
+    Một phần lỗi không chặn phần khác: stage tương ứng sẽ tự nạp lại và báo lỗi khi có job.
+    """
+    from meeting_pipeline import engines, llm, registry
+
+    error: str | None = None
+    if (backend or registry.current_backend()) == "fake":
+        return error
+    for create in (engines.asr_engine, engines.diarize_engine, llm.provider):
+        try:
+            load = getattr(create(), "warm_up", None)
+            if load is not None:
+                load()
+        except PipelineError as e:
+            error = error or e.code.value
+        except Exception as e:
+            # Chỉ ghi loại lỗi: message của thư viện có thể chứa đường dẫn (PRIV-10).
+            error = error or type(e).__name__
+    return error
+
+
 def serve(stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> int:
     """Vòng lặp của `serve-stages`: mỗi dòng request chạy một stage như `run-stage`."""
     from meeting_pipeline.cli import run_stage
@@ -71,13 +101,17 @@ def serve(stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> int:
             continue
         try:
             req = json.loads(line)
-            code = run_stage(Stage(req["stage"]), Path(req["workdir"]), req.get("backend"))
+            if req.get("warm_up"):
+                reply = {"event": "warm", "error_code": load_models(req.get("backend"))}
+            else:
+                code = run_stage(Stage(req["stage"]), Path(req["workdir"]), req.get("backend"))
+                reply = {"event": "exit", "code": code}
         except (ValueError, KeyError, TypeError):
             log.error("request không hợp lệ cho host thường trú")
-            code = EXIT_PERMANENT
+            reply = {"event": "exit", "code": EXIT_PERMANENT}
         # Dòng mới đứng trước: chữ lạc không có newline (thư viện in ra stdout) không dính vào
         # sự kiện exit; runner bỏ qua dòng trống.
-        print("\n" + json.dumps({"event": "exit", "code": code}), file=stdout, flush=True)
+        print("\n" + json.dumps(reply), file=stdout, flush=True)
     return 0
 
 
@@ -113,7 +147,8 @@ class StageHost:
         return self._proc.pid if self._proc else None
 
     def alive(self) -> bool:
-        return self._proc is not None and self._proc.poll() is None
+        proc = self._proc  # luồng khác có thể close() giữa hai lần đọc
+        return proc is not None and proc.poll() is None
 
     def matches(self, python: str, env: Mapping[str, str]) -> bool:
         return self.python == python and self.env == dict(env)
@@ -165,6 +200,24 @@ class StageHost:
                 if attempt:
                     raise
                 self.close()
+
+    def warm_up(self, *, backend: str | None, timeout_sec: float) -> str | None:
+        """Bảo host nạp sẵn model và chờ xong. Trả mã lỗi, None là đã sẵn sàng.
+
+        Giữ `_busy` trong lúc nạp: job tới giữa chừng xếp hàng trong `run()` như khi host bận.
+        """
+        with self._busy:
+            self._send({"warm_up": True, "backend": backend})
+            deadline = time.monotonic() + timeout_sec
+            while time.monotonic() < deadline:
+                with contextlib.suppress(queue.Empty):
+                    event = self._events.get(timeout=0.1)
+                    if event.get("event") == "warm":
+                        return event.get("error_code")
+                if not self.alive():
+                    return ErrorCode.STAGE_CRASHED.value
+            self.close()
+            return ErrorCode.STAGE_TIMEOUT.value
 
     def run(
         self,

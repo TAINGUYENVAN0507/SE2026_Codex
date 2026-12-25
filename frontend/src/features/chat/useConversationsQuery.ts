@@ -8,6 +8,8 @@ export function useConversationsQuery() {
   return useQuery({
     queryKey: ['conversations'],
     queryFn: ({ signal }) => listConversations(signal),
+    // Mở trang là hỏi lại ngay, không đợi tới chu kỳ sau mới thấy tin vừa tới.
+    staleTime: 0,
     refetchInterval: visible ? CONVERSATION_POLL_MS : false,
     retry: false,
   })

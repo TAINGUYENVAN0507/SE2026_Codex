@@ -4,6 +4,7 @@ import contextlib
 import os
 import signal
 import sys
+import threading
 import time
 
 import pytest
@@ -263,8 +264,6 @@ def test_busy_host_dies_with_a_killed_worker(job_spec, tmp_path):
 
 def test_concurrent_jobs_share_the_host_one_stage_at_a_time(job_spec, tmp_path):
     """Hai job cùng lúc trên một host: mỗi job phải nhận đúng sự kiện của stage mình."""
-    import threading
-
     run(job_spec, tmp_path / "warm")
     results: dict[str, object] = {}
 
@@ -283,3 +282,113 @@ def test_concurrent_jobs_share_the_host_one_stage_at_a_time(job_spec, tmp_path):
         outcome = results[name]
         assert not isinstance(outcome, Exception), outcome
         assert set(outcome.stage_status.values()) == {"succeeded"}
+
+
+# ------------------------------------------------------------------ nạp sẵn model
+
+# Engine giả trong process của host: ghi tên vào file mỗi lần được nạp.
+WARM_ENGINES = """
+import os, time
+from meeting_pipeline import engines, llm
+
+class Engine:
+    def __init__(self, name): self.name = name
+    def warm_up(self):
+        time.sleep(float(os.environ.get("WARM_SLEEP", "0")))
+        if os.environ.get("WARM_FAIL") == self.name:
+            from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
+            raise PermanentPipelineError(ErrorCode.MODEL_UNAVAILABLE, None, "thiếu model")
+        with open(os.environ["WARM_LOG"], "a") as f: f.write(self.name + "\\n")
+
+engines.asr_engine = lambda: Engine("asr")
+engines.diarize_engine = lambda: Engine("diarize")
+llm.provider = lambda: Engine("llm")
+"""
+
+
+@pytest.fixture
+def warm_log(tmp_path, monkeypatch):
+    log = tmp_path / "loaded.txt"
+    monkeypatch.setenv("WARM_LOG", str(log))
+    _patch_host(tmp_path, monkeypatch, WARM_ENGINES)
+    return log
+
+
+OK = {"FAKE_SCENARIO": "ok"}
+
+
+def test_warm_up_loads_every_model_and_the_first_job_reuses_the_host(job_spec, tmp_path, warm_log):
+    assert runner.warm_up(backend="real", env=OK) is True
+    assert warm_log.read_text().split() == ["asr", "diarize", "llm"]
+    pid = stage_host.current_host().pid
+    run(job_spec, tmp_path / "wd")
+    assert stage_host.current_host().pid == pid
+
+
+def test_fake_backend_has_nothing_to_warm_up(warm_log):
+    assert runner.warm_up(backend="fake", env=OK) is True
+    assert not warm_log.exists()
+
+
+def test_failed_warm_up_is_logged_and_does_not_break_jobs(
+    job_spec, tmp_path, warm_log, monkeypatch, caplog
+):
+    monkeypatch.setenv("WARM_FAIL", "diarize")
+    assert runner.warm_up(backend="real", env=OK) is False
+    (event,) = [r for r in caplog.records if getattr(r, "status", None) == "failed"]
+    assert (event.event, event.error_code) == ("model_warm_up", "MODEL_UNAVAILABLE")
+    outcome = run(job_spec, tmp_path / "wd")
+    assert set(outcome.stage_status.values()) == {"succeeded"}
+
+
+def _warm_in_background(results: list) -> threading.Thread:
+    thread = threading.Thread(target=lambda: results.append(runner.warm_up(backend="real", env=OK)))
+    thread.start()
+    deadline = time.monotonic() + 10
+    while stage_host.current_host() is None or not stage_host.current_host().alive():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    return thread
+
+
+def test_job_waits_for_a_running_warm_up_and_keeps_its_lease(
+    job_spec, tmp_path, warm_log, monkeypatch
+):
+    monkeypatch.setenv("WARM_SLEEP", "0.6")
+    results: list[bool] = []
+    beats: list[float] = []
+    thread = _warm_in_background(results)
+    pid = stage_host.current_host().pid
+    outcome = run(
+        job_spec,
+        tmp_path / "wd",
+        on_heartbeat=lambda: beats.append(time.monotonic()),
+        heartbeat_sec=0.3,
+    )
+    thread.join(timeout=10)
+    assert results == [True]
+    assert set(outcome.stage_status.values()) == {"succeeded"}
+    assert stage_host.current_host().pid == pid
+    assert len(beats) >= 4
+
+
+def test_cancel_during_warm_up_leaves_a_usable_host(job_spec, tmp_path, warm_log, monkeypatch):
+    from meeting_pipeline.errors import PipelineCancelledError
+
+    monkeypatch.setenv("WARM_SLEEP", "30")
+    results: list[bool] = []
+    thread = _warm_in_background(results)
+    calls = iter([False, True])
+    with pytest.raises(PipelineCancelledError):
+        run(job_spec, tmp_path / "a", is_cancelled=lambda: next(calls, True))
+    thread.join(timeout=10)
+    assert results == [False]
+    outcome = run(job_spec, tmp_path / "b")
+    assert set(outcome.stage_status.values()) == {"succeeded"}
+
+
+def test_warm_up_needs_the_resident_host(monkeypatch, warm_log):
+    monkeypatch.setenv("PIPELINE_RESIDENT", "0")
+    assert runner.warm_up(backend="real", env=OK) is False
+    assert stage_host.current_host() is None
+    assert not warm_log.exists()
