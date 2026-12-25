@@ -12,6 +12,7 @@ không tăng trưởng vô hạn trên đĩa và không phụ thuộc chu kỳ 2
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from app.core.config import Settings
@@ -33,6 +34,14 @@ def test_compose_api_processes_fit_postgres_connection_limit() -> None:
         settings.API_WORKERS * settings.API_MAX_INFLIGHT + settings.DB_RESERVED_CONNECTIONS
         <= settings.POSTGRES_MAX_CONNECTIONS
     )
+
+
+@pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.prod.yml"])
+def test_postgres_is_not_the_first_process_of_its_container(name: str) -> None:
+    """Máy chậm làm healthcheck quá giờ, `pg_isready` mồ côi thoát với mã 2. Nếu Postgres là PID 1,
+    nó nhận tiến trình này về, tưởng một kết nối bị sập và khởi động lại (gặp ngày 2026-12-25)."""
+    path = Path(__file__).resolve().parents[3] / name
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["services"]["db"].get("init") is True
 
 
 def test_all_compose_services_have_bounded_json_logging() -> None:

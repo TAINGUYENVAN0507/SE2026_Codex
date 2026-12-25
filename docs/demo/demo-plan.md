@@ -84,7 +84,7 @@ Máy chưa có model: bỏ `HF_HUB_DIR`, `HF_HUB_OFFLINE`, đặt `HF_TOKEN` (t�
 
 - [ ] Cắm sạc laptop (GPU chạy chậm khi dùng pin), tắt ứng dụng đang dùng GPU (pipeline cần khoảng 2,8 GB trong 4 GB VRAM).
 - [ ] Kiểm Internet: tóm tắt cần gọi Gemini; ASR và diarization không cần mạng.
-- [ ] Mở ứng dụng Terminal riêng, không dùng terminal của VS Code: khi hết RAM, Ubuntu tắt cả VS Code lẫn những gì chạy từ nó.
+- [ ] Đóng VS Code và các ứng dụng nặng khác **trước** khi bật hệ thống. Lúc nạp model, máy thiếu bộ nhớ thì Ubuntu tắt chương trình đang mở (đã xảy ra với VS Code ngày 25/12). Hệ thống demo được xếp tắt sau cùng.
 - [ ] `scripts/demo_local.sh start --lan`, chờ `scripts/demo_local.sh status` báo "model: sẵn sàng", rồi đăng nhập sẵn, mở danh sách cuộc họp.
 - [ ] Mở hai cửa sổ cạnh nhau: cửa sổ thường đăng nhập `demo@example.com`, cửa sổ ẩn danh đăng nhập `lan@example.com`. Hai tab trong cùng một cửa sổ dùng chung phiên đăng nhập nên không thay được.
 - [ ] Chrome: zoom 110–125 %, tắt thông báo, đóng tab khác. Nếu định ghi âm trực tiếp: cho phép micro trước.
