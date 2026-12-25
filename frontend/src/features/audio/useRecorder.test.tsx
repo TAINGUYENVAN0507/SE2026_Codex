@@ -101,6 +101,11 @@ describe('FE-06 useRecorder privacy and states', () => {
       expect.any(File),
       expect.any(Number),
     )
+    const [recordedFile] = onRecorded.mock.calls[0] as [File, number]
+    expect(recordedFile.name).toMatch(
+      /^Bản ghi \d{2}-\d{2}-\d{4} \d{2}\.\d{2}\.webm$/,
+    )
+    expect(recordedFile.name).not.toMatch(/[:/]/)
   })
 
   it('PRIV-05: cancel ends every track and does not upload or deliver a file', async () => {

@@ -66,7 +66,8 @@ describe('ghi âm trong app điện thoại', () => {
     await waitFor(() => expect(recorded).toHaveBeenCalledTimes(1))
     const [file, seconds] = recorded.mock.calls[0] as [File, number]
     expect(seconds).toBe(61)
-    expect(file.name).toMatch(/^Ban_ghi_\d+\.m4a$/)
+    expect(file.name).toMatch(/^Bản ghi \d{2}-\d{2}-\d{4} \d{2}\.\d{2}\.m4a$/)
+    expect(file.name).not.toMatch(/[:/]/)
     expect(file.type).toBe('audio/mp4')
     expect(Buffer.from(await file.arrayBuffer()).equals(bytes)).toBe(true)
     await waitFor(() => expect(result.current.status).toBe('stopped'))

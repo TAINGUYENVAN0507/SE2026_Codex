@@ -293,4 +293,45 @@ describe('trong app điện thoại', () => {
     ).toBeVisible()
     expect(screen.queryByText('Kéo file audio vào đây')).not.toBeInTheDocument()
   })
+
+  it('ghi âm xong giữ đúng tên mặc định theo ngày giờ và đổi trạng thái phù hợp với nút Ghi lại', async () => {
+    const user = userEvent.setup()
+    let recordingState = 'idle'
+    installFakeApp({
+      'MeetingApp.recordingStatus': () => ({
+        state: recordingState,
+        elapsed_ms: 12_000,
+      }),
+      'MeetingApp.startRecording': () => {
+        recordingState = 'recording'
+      },
+      'MeetingApp.stopRecording': () => {
+        recordingState = 'finished'
+        return { size: 4, duration_ms: 12_000, mime_type: 'audio/mp4' }
+      },
+      'MeetingApp.readRecording': () => ({ data: btoa('fake') }),
+      'MeetingApp.discardRecording': () => {
+        recordingState = 'idle'
+      },
+    })
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Ghi âm' }))
+    await user.click(
+      screen.getByRole('checkbox', { name: /Tôi xác nhận đã có sự đồng ý/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Bắt đầu ghi âm' }))
+    await user.click(await screen.findByRole('button', { name: 'Dừng ghi âm' }))
+    expect(await screen.findByRole('button', { name: 'Ghi lại' })).toBeVisible()
+    expect(
+      screen.queryByText('Xác nhận sự đồng ý rồi bấm bắt đầu.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/Đã ghi xong/)).toBeVisible()
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Tên cuộc họp',
+        }) as HTMLInputElement
+      ).value,
+    ).toMatch(/^Bản ghi \d{2}-\d{2}-\d{4} \d{2}\.\d{2}$/)
+  })
 })
