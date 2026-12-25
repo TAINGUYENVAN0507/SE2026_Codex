@@ -280,6 +280,41 @@ def test_worker_run_queued_job_to_succeeded(
         assert stage_counts.get(stg, 0) >= 1.0
 
 
+@pytest.mark.parametrize(
+    ("before", "during"),
+    [
+        ("queued", "processing"),
+        ("processing", "processing"),
+        ("ready", "ready"),
+        ("partial", "partial"),
+    ],
+)
+def test_meeting_without_results_is_processing_while_its_job_runs(
+    test_db: Session,
+    sample_meeting_with_audio: Meeting,
+    test_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+    before: str,
+    during: str,
+) -> None:
+    """Danh sách và bộ lọc phải thấy lần chạy đầu; cuộc họp có kết quả thì giữ nguyên (ADR 0004)."""
+    meeting = sample_meeting_with_audio
+    meeting.status = before
+    enqueue_job(test_db, meeting_id=meeting.id)
+    test_db.commit()
+    seen: list[str | None] = []
+
+    def observe(*args, **kwargs):
+        seen.append(test_db.scalar(select(Meeting.status).where(Meeting.id == meeting.id)))
+        return run_job(*args, **kwargs)
+
+    monkeypatch.setattr("app.worker.runner.run_job", observe)
+    assert run_worker_once(test_db, storage=test_storage, worker_id="w", backend="fake")
+    assert seen == [during]
+    test_db.refresh(meeting)
+    assert meeting.status == "ready"
+
+
 def test_worker_run_empty_queue(
     test_db: Session,
     test_storage: Storage,

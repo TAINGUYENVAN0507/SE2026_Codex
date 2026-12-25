@@ -101,7 +101,7 @@ def sample_meeting_with_audio(
         title="Cuộc họp kiểm thử retry",
         audio_path=f"audio/{meeting_id}/original.wav",
         source="upload",
-        status="running",
+        status="queued",
     )
     test_db.add(meeting)
     test_db.commit()
@@ -196,9 +196,9 @@ def test_rt01_transient_error_schedules_retry(
     diff_sec = (job.next_run_at.replace(tzinfo=UTC) - base_time).total_seconds()
     assert 24.0 <= diff_sec <= 36.0
 
-    # Meeting vẫn giữ trạng thái running
+    # Chờ tới lần thử sau thì cuộc họp vẫn là đang xử lý
     test_db.refresh(meeting)
-    assert meeting.status == "running"
+    assert meeting.status == "processing"
 
 
 def test_rt05_transient_error_max_attempts_exceeded(

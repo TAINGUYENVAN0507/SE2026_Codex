@@ -400,6 +400,15 @@ def _process_job(
 
     pipeline_env = _pipeline_env(env)
 
+    if previous_status not in {"ready", "partial"}:
+        # Chưa có kết quả: rời hàng đợi thì cuộc họp là đang xử lý, không còn chờ (ADR 0004).
+        db.execute(
+            update(Meeting)
+            .where(Meeting.id == meeting.id, Meeting.status == previous_status)
+            .values(status="processing", updated_at=get_now())
+        )
+        db.commit()
+
     last_db_update = 0.0
 
     def handle_progress(stage: Stage, value: float) -> None:
