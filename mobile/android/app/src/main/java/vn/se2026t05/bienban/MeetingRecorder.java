@@ -1,12 +1,15 @@
 package vn.se2026t05.bienban;
 
 import android.content.Context;
+import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.SystemClock;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.util.List;
 
 /**
  * Giữ micro và một bản ghi tạm trong vùng riêng của app (không sao lưu lên đám mây). Trang web lấy bản ghi
@@ -15,14 +18,14 @@ import java.io.RandomAccessFile;
 final class MeetingRecorder {
 
     static final String MIME_TYPE = "audio/mp4";
-    /** Máy chủ nhận tối đa 60 phút: dừng sớm vài giây để bản ghi không bị từ chối. */
-    private static final int MAX_DURATION_MS = 3_595_000;
     private static final int MAX_CHUNK_BYTES = 2 * 1024 * 1024;
     private static final MeetingRecorder INSTANCE = new MeetingRecorder();
 
     private final RecordingSession session = new RecordingSession();
     private MediaRecorder recorder;
     private File file;
+    private RandomAccessFile reader;
+    private AudioManager.AudioRecordingCallback audioCallback;
 
     private MeetingRecorder() {}
 
@@ -30,7 +33,9 @@ final class MeetingRecorder {
         return INSTANCE;
     }
 
-    synchronized void start(Context context) throws IOException {
+    synchronized void start(Context context, int maxDurationSec) throws IOException {
+        if (isRecording()) throw new IllegalStateException("Đang ghi âm");
+        int limitMs = RecordingSession.durationLimitMs(maxDurationSec);
         discard(context);
         file = fileIn(context);
         Context app = context.getApplicationContext();
@@ -42,30 +47,63 @@ final class MeetingRecorder {
             next.setAudioChannels(1);
             next.setAudioSamplingRate(44_100);
             next.setAudioEncodingBitRate(64_000);
-            next.setMaxDuration(MAX_DURATION_MS);
+            next.setMaxDuration(limitMs);
             next.setOutputFile(file.getAbsolutePath());
             next.setOnInfoListener((source, what, extra) -> {
-                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish(true);
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) finish(source, true, false);
             });
-            next.setOnErrorListener((source, what, extra) -> fail());
+            next.setOnErrorListener((source, what, extra) -> fail(source));
             next.prepare();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Chỉ theo dõi micro của bản ghi này, không cần quyền đọc cuộc gọi.
+                audioCallback = new AudioManager.AudioRecordingCallback() {
+                    @Override
+                    public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
+                        for (AudioRecordingConfiguration config : configs) {
+                            if (config.isClientSilenced()) {
+                                finish(next, false, true);
+                                return;
+                            }
+                        }
+                    }
+                };
+                next.registerAudioRecordingCallback(app.getMainExecutor(), audioCallback);
+            }
             next.start();
         } catch (IOException | RuntimeException error) {
-            next.release();
+            releaseRecorder(next);
             deleteFile();
             throw error;
         }
         recorder = next;
         session.start(SystemClock.elapsedRealtime());
+        try {
+            RecordingService.start(app, session.id(), limitMs);
+        } catch (RuntimeException error) {
+            discard(context);
+            throw error;
+        }
     }
 
     /** Dừng ghi và giữ bản ghi để trang đọc. Gọi lại khi đã dừng thì không làm gì. */
-    void finish() {
-        finish(false);
+    synchronized void finish() {
+        finish(recorder, false, false);
     }
 
-    private synchronized void finish(boolean atLimit) {
-        if (!session.isRecording()) return;
+    synchronized void finishIfCurrent(long id, boolean interrupted) {
+        if (session.isCurrent(id)) finish(recorder, false, interrupted);
+    }
+
+    synchronized boolean isCurrent(long id) {
+        return session.isCurrent(id);
+    }
+
+    synchronized boolean wasInterrupted() {
+        return session.wasInterrupted();
+    }
+
+    private synchronized void finish(MediaRecorder source, boolean atLimit, boolean interrupted) {
+        if (source != recorder || !session.isRecording()) return;
         boolean saved = true;
         try {
             recorder.stop();
@@ -73,7 +111,7 @@ final class MeetingRecorder {
             // Chưa ghi được khung âm thanh nào. Riêng khi đủ giờ, MediaRecorder đã tự đóng file trước đó.
             saved = atLimit && file.length() > 0;
         }
-        if (saved) session.finish(SystemClock.elapsedRealtime());
+        if (saved && file.length() > 0) session.finish(SystemClock.elapsedRealtime(), interrupted);
         else {
             session.fail();
             deleteFile();
@@ -88,15 +126,18 @@ final class MeetingRecorder {
         deleteFile();
     }
 
+    synchronized void discardIfCurrent(Context context, long id) {
+        if (session.isCurrent(id)) discard(context);
+    }
+
     synchronized byte[] read(long offset, int length) throws IOException {
         if (!session.isFinished()) throw new IOException("Không có bản ghi");
-        try (RandomAccessFile source = new RandomAccessFile(file, "r")) {
-            long left = Math.max(0, source.length() - offset);
-            byte[] part = new byte[(int) Math.min(left, Math.min(length, MAX_CHUNK_BYTES))];
-            source.seek(offset);
-            source.readFully(part);
-            return part;
-        }
+        if (reader == null) reader = new RandomAccessFile(file, "r");
+        long left = Math.max(0, reader.length() - offset);
+        byte[] part = new byte[(int) Math.min(left, Math.min(length, MAX_CHUNK_BYTES))];
+        reader.seek(offset);
+        reader.readFully(part);
+        return part;
     }
 
     synchronized boolean isRecording() {
@@ -119,20 +160,40 @@ final class MeetingRecorder {
         return file.length();
     }
 
-    private synchronized void fail() {
-        if (!session.fail()) return;
+    private synchronized void fail(MediaRecorder source) {
+        if (source != recorder || !session.fail()) return;
         release();
         deleteFile();
     }
 
     private void release() {
         if (recorder == null) return;
-        recorder.release();
+        releaseRecorder(recorder);
         recorder = null;
-        RecordingService.stop();
+        RecordingService.stop(session.id());
+    }
+
+    private void releaseRecorder(MediaRecorder source) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && audioCallback != null) {
+            try {
+                source.unregisterAudioRecordingCallback(audioCallback);
+            } catch (IllegalArgumentException ignored) {
+                // Đăng ký có thể đã thất bại khi bắt đầu ghi.
+            }
+            audioCallback = null;
+        }
+        source.release();
     }
 
     private void deleteFile() {
+        if (reader != null) {
+            try {
+                reader.close();
+            } catch (IOException ignored) {
+                // Vẫn phải xóa bản ghi tạm.
+            }
+            reader = null;
+        }
         if (file.exists() && !file.delete()) file.deleteOnExit();
     }
 

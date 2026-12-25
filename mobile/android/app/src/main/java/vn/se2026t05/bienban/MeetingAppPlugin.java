@@ -20,7 +20,8 @@ import java.io.IOException;
     name = "MeetingApp",
     permissions = {
         @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }),
-        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
+        @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
+        @Permission(alias = "localNetwork", strings = { Manifest.permission.ACCESS_LOCAL_NETWORK })
     }
 )
 public class MeetingAppPlugin extends Plugin {
@@ -47,6 +48,21 @@ public class MeetingAppPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void ensureLocalNetwork(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 37 && getPermissionState("localNetwork") != PermissionState.GRANTED) {
+            requestPermissionForAlias("localNetwork", call, "afterLocalNetwork");
+        } else {
+            call.resolve();
+        }
+    }
+
+    @PermissionCallback
+    private void afterLocalNetwork(PluginCall call) {
+        if (getPermissionState("localNetwork") == PermissionState.GRANTED) call.resolve();
+        else call.reject("Chưa có quyền truy cập mạng nội bộ", "LOCAL_NETWORK_DENIED");
+    }
+
+    @PluginMethod
     public void setServer(PluginCall call) {
         String url = call.getString("url");
         if (!ServerAddress.isAllowed(url)) {
@@ -63,19 +79,23 @@ public class MeetingAppPlugin extends Plugin {
 
     @PluginMethod
     public void startRecording(PluginCall call) {
-        if (getPermissionState("microphone") == PermissionState.GRANTED) {
-            begin(call);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Không có quyền thông báo thì vẫn ghi được, chỉ không hiện dòng "đang ghi âm" trên thanh thông báo.
+        boolean needMicrophone = getPermissionState("microphone") != PermissionState.GRANTED;
+        boolean needNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            getPermissionState("notifications") != PermissionState.GRANTED;
+        if (needMicrophone && needNotifications) {
             requestPermissionForAliases(new String[] { "microphone", "notifications" }, call, "afterPermission");
-        } else {
+        } else if (needMicrophone) {
             requestPermissionForAlias("microphone", call, "afterPermission");
+        } else if (needNotifications) {
+            requestPermissionForAlias("notifications", call, "afterPermission");
+        } else {
+            begin(call);
         }
     }
 
     @PermissionCallback
     private void afterPermission(PluginCall call) {
-        if (getPermissionState("microphone") == PermissionState.GRANTED) begin(call);
+        if (getPermissionState("microphone") == PermissionState.GRANTED) execute(() -> begin(call));
         else call.reject("Chưa có quyền micro", "MICROPHONE_DENIED");
     }
 
@@ -98,6 +118,7 @@ public class MeetingAppPlugin extends Plugin {
         recording.put("size", recorder.size());
         recording.put("duration_ms", recorder.elapsed());
         recording.put("mime_type", MeetingRecorder.MIME_TYPE);
+        recording.put("interrupted", recorder.wasInterrupted());
         call.resolve(recording);
     }
 
@@ -125,12 +146,14 @@ public class MeetingAppPlugin extends Plugin {
     }
 
     private void begin(PluginCall call) {
+        if (!RecordingService.notificationsEnabled(getContext())) {
+            call.reject("Cần bật thông báo ghi âm", "NOTIFICATIONS_DENIED");
+            return;
+        }
         try {
-            recorder.start(getContext());
-            RecordingService.start(getContext());
+            recorder.start(getContext(), call.getInt("max_duration_sec", 3_600));
             call.resolve();
         } catch (IOException | RuntimeException error) {
-            recorder.discard(getContext());
             call.reject("Không bắt đầu ghi âm được", error);
         }
     }
