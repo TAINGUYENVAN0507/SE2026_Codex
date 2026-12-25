@@ -17,7 +17,14 @@ from app.core.admission import AdmissionControlMiddleware
 from app.core.config import Settings
 
 
-def make_app(*, max_inflight: int, queue_timeout_sec: float, sleep: float = 0.05):
+def make_app(
+    *,
+    max_inflight: int,
+    queue_timeout_sec: float,
+    sleep: float = 0.05,
+    gate: asyncio.Event | None = None,
+):
+    """`gate`: mỗi request giữ chỗ tới khi test mở cổng, không phụ thuộc máy nhanh hay chậm."""
     app = FastAPI()
     state = {"running": 0, "peak": 0}
 
@@ -26,7 +33,7 @@ def make_app(*, max_inflight: int, queue_timeout_sec: float, sleep: float = 0.05
         state["running"] += 1
         state["peak"] = max(state["peak"], state["running"])
         try:
-            await asyncio.sleep(sleep)
+            await (gate.wait() if gate else asyncio.sleep(sleep))
         finally:
             state["running"] -= 1
         return {"ok": True}
@@ -49,6 +56,15 @@ async def run_many(app: FastAPI, n: int, path: str = "/work") -> list[httpx.Resp
         return await asyncio.gather(*(c.get(path) for _ in range(n)))
 
 
+async def occupy(c: httpx.AsyncClient, state: dict) -> asyncio.Task:
+    """Gửi một request và chờ tới khi nó thật sự đang chạy."""
+    task = asyncio.create_task(c.get("/work"))
+    async with asyncio.timeout(10):
+        while state["running"] == 0:
+            await asyncio.sleep(0.005)
+    return task
+
+
 @pytest.mark.anyio
 async def test_never_more_than_max_inflight_run_at_once_and_all_finish():
     app, state = make_app(max_inflight=3, queue_timeout_sec=5)
@@ -59,11 +75,18 @@ async def test_never_more_than_max_inflight_run_at_once_and_all_finish():
 
 @pytest.mark.anyio
 async def test_waiting_longer_than_queue_timeout_returns_503_with_retry_after():
-    app, _ = make_app(max_inflight=1, queue_timeout_sec=0.05, sleep=0.4)
-    responses = await run_many(app, 3)
-    codes = sorted(r.status_code for r in responses)
-    assert codes == [200, 503, 503]
-    rejected = next(r for r in responses if r.status_code == 503)
+    gate = asyncio.Event()
+    app, state = make_app(max_inflight=1, queue_timeout_sec=0.05, gate=gate)
+    transport = httpx.ASGITransport(app=app)
+    async with (
+        asyncio.timeout(10),
+        httpx.AsyncClient(transport=transport, base_url="http://t") as c,
+    ):
+        slow = await occupy(c, state)
+        rejected, other = await asyncio.gather(c.get("/work"), c.get("/work"))
+        gate.set()
+        assert (await slow).status_code == 200
+    assert (rejected.status_code, other.status_code) == (503, 503)
     assert rejected.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
     assert rejected.headers["Retry-After"].isdigit()
 
@@ -109,13 +132,17 @@ def sample(name: str) -> float:
 async def test_rejections_and_inflight_are_exposed_as_metrics():
     """RE-018: người vận hành thấy quá tải từ /metrics, không phải đoán từ lỗi 503."""
     before = sample("api_admission_rejected_total")
-    app, _ = make_app(max_inflight=1, queue_timeout_sec=0.05, sleep=0.3)
+    gate = asyncio.Event()
+    app, state = make_app(max_inflight=1, queue_timeout_sec=0.05, gate=gate)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
-        slow = asyncio.create_task(c.get("/work"))
-        await asyncio.sleep(0.1)
+    async with (
+        asyncio.timeout(10),
+        httpx.AsyncClient(transport=transport, base_url="http://t") as c,
+    ):
+        slow = await occupy(c, state)
         assert sample("api_inflight_requests") == 1
         assert (await c.get("/work")).status_code == 503
+        gate.set()
         assert (await slow).status_code == 200
     assert sample("api_admission_rejected_total") == before + 1
     assert sample("api_inflight_requests") == 0

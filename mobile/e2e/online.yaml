@@ -48,6 +48,13 @@ name: online
     direction: UP
     centerElement: true
 - tapOn: Bắt đầu ghi âm
+# launchApp đã cấp sẵn quyền, nhưng máy ảo iPhone có lần vẫn hỏi như máy thật.
+- runFlow:
+    when:
+      platform: iOS
+      visible: Allow
+    commands:
+      - tapOn: Allow
 - extendedWaitUntil:
     visible: Đang ghi âm · tối đa 60 phút
     timeout: 20000
