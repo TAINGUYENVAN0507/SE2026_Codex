@@ -512,13 +512,11 @@ function EditableRemoteTasks({
                     {item.needs_review && <span>Cần kiểm tra</span>}
                     {item.is_edited && <span>Đã sửa</span>}
                   </div>
-                  {item.source === 'ai' && (
-                    <EvidenceLinks
-                      ids={item.evidence_segment_ids}
-                      segments={meeting.segments}
-                      onSeek={onSeek}
-                    />
-                  )}
+                  <EvidenceLinks
+                    ids={item.evidence_segment_ids}
+                    segments={meeting.segments}
+                    onSeek={onSeek}
+                  />
                   <button
                     className="button quiet small"
                     disabled={busy}
