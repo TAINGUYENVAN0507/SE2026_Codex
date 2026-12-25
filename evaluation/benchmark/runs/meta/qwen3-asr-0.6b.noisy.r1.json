@@ -1,7 +1,7 @@
 {
-  "started_at": "2026-12-24T04:20:18Z",
+  "started_at": "2026-12-25T05:28:45Z",
   "git": {
-    "sha": "05ad0b6aed7847ceec8470cef4d6208a82832fd6",
+    "sha": "520d7df8ec977cb28500e22c1ba49f55002e8d72",
     "dirty": false
   },
   "system": {
@@ -22,9 +22,11 @@
     "repeats": 1,
     "source_url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF"
   },
-  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
   "python": "3.12.3",
-  "gpu": "NVIDIA GeForce GTX 1650 Ti, 4096 MiB, 580.178.04",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": "llama-b13681-cuda",
   "packages": {
     "faster-whisper": "1.2.1",
     "ctranslate2": "4.8.3",
@@ -32,13 +34,13 @@
     "onnxruntime": "1.31.0"
   },
   "pressure": {
-    "cpu_some_avg60": 0.21,
-    "io_some_avg60": 42.85,
-    "memory_some_avg60": 14.81,
+    "cpu_some_avg60": 61.4,
+    "io_some_avg60": 3.27,
+    "memory_some_avg60": 0.31,
     "loadavg": [
-      10.56,
-      15.24,
-      13.72
+      7.51,
+      4.24,
+      1.86
     ]
   }
 }

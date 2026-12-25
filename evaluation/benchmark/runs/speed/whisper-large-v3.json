@@ -1,0 +1,66 @@
+{
+  "started_at": "2026-12-25T05:16:18Z",
+  "git": {
+    "sha": "520d7df8ec977cb28500e22c1ba49f55002e8d72",
+    "dirty": false
+  },
+  "system": {
+    "id": "whisper-large-v3",
+    "name": "Whisper large-v3",
+    "engine": "whisper",
+    "repo": "Systran/faster-whisper-large-v3",
+    "revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+    "device": "cuda",
+    "params": "1550M",
+    "licence": "MIT",
+    "open_licence": true,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/Systran/faster-whisper-large-v3"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 0.05,
+    "io_some_avg60": 6.5,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      1.61,
+      1.68,
+      0.95
+    ]
+  },
+  "pressure_after": {
+    "cpu_some_avg60": 0.09,
+    "io_some_avg60": 6.89,
+    "memory_some_avg60": 0.01,
+    "loadavg": [
+      1.52,
+      1.64,
+      0.98
+    ]
+  },
+  "speed": {
+    "audio_sec": 189.02,
+    "load_sec": 17.6,
+    "proc_sec": [
+      14.946,
+      14.676,
+      14.779
+    ],
+    "rtf": 0.0782,
+    "peak_vram_mb": 2359,
+    "vram_of": "cả card, trừ mức ban đầu",
+    "peak_rss_mb": 3323,
+    "errors": []
+  }
+}
