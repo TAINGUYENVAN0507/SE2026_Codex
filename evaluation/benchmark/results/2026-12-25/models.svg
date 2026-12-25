@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 568" width="1120" height="568" role="img" aria-label="Whisper large-v3-turbo phù hợp nhất, dù WER không thấp nhất" font-family="'Noto Sans','DejaVu Sans',Arial,sans-serif">
+<rect width="1120" height="568" fill="#ffffff"/>
+<text x="32.0" y="46.0" font-size="25" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="5" paint-order="stroke">Whisper large-v3-turbo phù hợp nhất, dù WER không thấp nhất</text>
+<text x="32.0" y="76.0" font-size="16" fill="#666666" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">WER trên giọng nói tự nhiên. RTF đo trên GPU T4; Gipformer và Zipformer chạy bằng CPU</text>
+<rect x="32" y="99" width="14" height="14" rx="3" fill="#257de0"/>
+<text x="54.0" y="112.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">Đủ tiêu chí làm model chính</text>
+<rect x="310" y="99" width="14" height="14" rx="3" fill="#9c9c9c"/>
+<text x="332.0" y="112.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">Thiếu ít nhất một tiêu chí</text>
+<text x="790.0" y="136.0" font-size="14" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">RTF</text>
+<path d="M250.0 146V520" stroke="#c2c2c2" stroke-width="1"/>
+<text x="250.0" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">0 %</text>
+<path d="M316.7 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="316.7" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">4 %</text>
+<path d="M383.3 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="383.3" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">8 %</text>
+<path d="M450.0 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="450.0" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">12 %</text>
+<path d="M516.7 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="516.7" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">16 %</text>
+<path d="M583.3 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="583.3" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">20 %</text>
+<path d="M650.0 146V520" stroke="#e7e7e7" stroke-width="1"/>
+<text x="650.0" y="544.0" font-size="14" fill="#666666" text-anchor="middle" stroke="#ffffff" stroke-width="5" paint-order="stroke">24 %</text>
+<text x="238.0" y="169.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Gipformer 1.5</text>
+<path d="M250 153.0H366.5q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="380.5" y="169.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">7,23 %</text>
+<text x="790.0" y="169.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,056</text>
+<text x="812.0" y="169.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu dấu câu, giấy phép mở</text>
+<text x="238.0" y="203.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Zipformer-30M (hynt)</text>
+<path d="M250 187.0H378.3q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="392.3" y="203.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">7,94 %</text>
+<text x="790.0" y="203.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,051</text>
+<text x="812.0" y="203.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu dấu câu, giấy phép mở</text>
+<text x="238.0" y="237.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">PhoWhisper-large</text>
+<path d="M250 221.0H404.3q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="418.3" y="237.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">9,50 %</text>
+<text x="790.0" y="237.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,098</text>
+<text x="812.0" y="237.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu dấu câu</text>
+<text x="238.0" y="271.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Qwen3-ASR-1.7B</text>
+<path d="M250 255.0H406.8q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="420.8" y="271.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">9,65 %</text>
+<text x="790.0" y="271.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,035</text>
+<text x="812.0" y="271.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu mốc từng từ</text>
+<text x="238.0" y="305.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">PhoWhisper-medium</text>
+<path d="M250 289.0H419.7q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="433.7" y="305.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">10,42 %</text>
+<text x="790.0" y="305.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,060</text>
+<text x="812.0" y="305.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu dấu câu</text>
+<text x="238.0" y="339.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Whisper large-v3</text>
+<path d="M250 323.0H431.0q4 0 4 4v12q0 4 -4 4H250Z" fill="#257de0"/>
+<text x="445.0" y="339.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">11,10 %</text>
+<text x="790.0" y="339.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,078</text>
+<text x="812.0" y="339.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">đủ tiêu chí</text>
+<text x="238.0" y="373.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Qwen3-ASR-0.6B</text>
+<path d="M250 357.0H436.3q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="450.3" y="373.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">11,42 %</text>
+<text x="790.0" y="373.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,020</text>
+<text x="812.0" y="373.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu mốc từng từ</text>
+<text x="238.0" y="407.0" font-size="16" fill="#191919" text-anchor="end" font-weight="600" stroke="#ffffff" stroke-width="5" paint-order="stroke">Whisper large-v3-turbo</text>
+<path d="M250 391.0H444.6q4 0 4 4v12q0 4 -4 4H250Z" fill="#257de0"/>
+<text x="458.6" y="407.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="5" paint-order="stroke">11,92 %</text>
+<text x="790.0" y="407.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,028</text>
+<text x="812.0" y="407.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="5" paint-order="stroke">đủ tiêu chí, được chọn</text>
+<text x="238.0" y="441.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">PhoWhisper-small</text>
+<path d="M250 425.0H450.9q4 0 4 4v12q0 4 -4 4H250Z" fill="#9c9c9c"/>
+<text x="464.9" y="441.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">12,30 %</text>
+<text x="790.0" y="441.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,029</text>
+<text x="812.0" y="441.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">thiếu dấu câu</text>
+<text x="238.0" y="475.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Whisper medium</text>
+<path d="M250 459.0H506.1q4 0 4 4v12q0 4 -4 4H250Z" fill="#257de0"/>
+<text x="520.1" y="475.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">15,61 %</text>
+<text x="790.0" y="475.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,054</text>
+<text x="812.0" y="475.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">đủ tiêu chí</text>
+<text x="238.0" y="509.0" font-size="16" fill="#191919" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">Whisper small</text>
+<path d="M250 493.0H610.6q4 0 4 4v12q0 4 -4 4H250Z" fill="#257de0"/>
+<text x="624.6" y="509.0" font-size="16" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">21,88 %</text>
+<text x="790.0" y="509.0" font-size="15" fill="#666666" text-anchor="end" stroke="#ffffff" stroke-width="5" paint-order="stroke">0,025</text>
+<text x="812.0" y="509.0" font-size="15" fill="#191919" text-anchor="start" stroke="#ffffff" stroke-width="5" paint-order="stroke">đủ tiêu chí</text>
+</svg>

@@ -22,6 +22,10 @@ Dữ liệu, cách đo, tiêu chí và luật kết luận ở [PROTOCOL.md](PRO
 - Gipformer, Zipformer, PhoWhisper-large và Qwen3-ASR-1.7B có WER thấp hơn turbo rõ ràng, nhưng mỗi model thiếu ít nhất một thứ sản phẩm cần: dấu câu và chữ hoa (Gipformer, Zipformer, PhoWhisper), mốc thời gian từng từ (Qwen), hoặc giấy phép mở (Gipformer, Zipformer).
 - Đây là lý do nhóm giữ Whisper làm model chính và ghép thêm Gipformer.
 
+![WER trước và sau khi ghép Gipformer](results/2026-12-25/before_after.svg)
+
+![So 11 model trên giọng nói tự nhiên](results/2026-12-25/models.svg)
+
 **Điều cần nói kèm khi báo cáo**
 
 - Tốc độ đo trên T4, không phải máy demo. RTF của bản ghép (0.066) cao hơn Whisper một mình (0.028) vì Gipformer chạy trên CPU 4 luồng của Kaggle. Trên máy demo hai model chạy cùng lúc mất bằng Whisper một mình (ADR 0005).
@@ -66,4 +70,5 @@ uv run python benchmark/compare.py
 | `kaggle_run.py` | Chạy cả benchmark trên Kaggle, kiểm đủ lượt đo, chép kết quả về |
 | `asr_stats.py`, `asr_text.py`, `asr_criteria.py` | Bootstrap ghép cặp, WER nguyên văn, tiêu chí |
 | `compare.py`, `asr_report.py` | Chấm và sinh báo cáo vào `results/<ngày>/` |
+| `charts.py` | Vẽ hai biểu đồ từ `summary.json` |
 | `runs/` | Output của các hệ thống trên `fleurs` và `noisy`, tốc độ, môi trường |
