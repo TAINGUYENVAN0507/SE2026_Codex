@@ -79,6 +79,7 @@ def test_register_creates_account_and_signs_in(client: TestClient, db_session: S
     assert response.json()["user"]["display_name"] == "Nguyễn Văn Bạn"
     cookie = response.headers["set-cookie"].lower()
     assert "session_token=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
+    assert f"max-age={get_settings().JWT_EXPIRE_MINUTES * 60};" in cookie
 
     me = client.get("/api/v1/auth/me")
     assert me.status_code == 200

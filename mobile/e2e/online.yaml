@@ -84,9 +84,9 @@ name: online
     visible: .*\.txt.*
     timeout: 30000
 - takeScreenshot: 08-bang-chia-se
-# Mở lại app: nhớ máy chủ, vào thẳng giao diện web.
+# Tắt hẳn rồi mở lại: nhớ máy chủ và còn đăng nhập, vào thẳng danh sách cuộc họp.
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: Chào mừng trở lại|Cuộc họp mới
+    visible: Cuộc họp mới
     timeout: 60000
