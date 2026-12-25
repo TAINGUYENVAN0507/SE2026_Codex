@@ -1,0 +1,42 @@
+{
+  "started_at": "2026-12-25T05:47:29Z",
+  "git": {
+    "sha": "77cdfaf50e1522cae61963bd44728389a0a35719",
+    "dirty": false
+  },
+  "system": {
+    "id": "whisper-medium",
+    "name": "Whisper medium",
+    "engine": "whisper",
+    "repo": "Systran/faster-whisper-medium",
+    "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+    "device": "cuda",
+    "params": "769M",
+    "licence": "MIT",
+    "open_licence": true,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/Systran/faster-whisper-medium"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 6.27,
+    "io_some_avg60": 3.84,
+    "memory_some_avg60": 0.02,
+    "loadavg": [
+      2.72,
+      3.01,
+      4.63
+    ]
+  }
+}

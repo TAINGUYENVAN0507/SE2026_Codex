@@ -47,12 +47,24 @@ Trên file dài có nhiều người nói, Whisper đôi khi bỏ nguyên một 
 - Whisper bỏ 7 quãng, dài từ 7 đến 28 giây, tổng 139 giây; Gipformer nghe được 472 từ ở đó.
 - Clip ngắn hầu như không đổi. Trong 59 clip benchmark mà Gipformer nghe thêm từ 3 từ liền nhau, chữ chỉ đổi ở một clip và bớt 3 lỗi. Trong 160 câu FLEURS ở bảng trên chỉ một câu như vậy, chữ không đổi, nên bảng vẫn đúng.
 
+### Cập nhật 2026-12-25: benchmark đầy đủ
+
+Clip mới, 3 lượt chạy. Các ngưỡng không chỉnh theo hai bộ này; bản sửa ở mục trên chỉ đổi chữ ở một clip ngắn ([`evaluation/benchmark/`](../../evaluation/benchmark/README.md)):
+
+| Bộ | Whisper một mình | Ghép | Số lỗi giảm (khoảng tin cậy 95 %) |
+|---|---|---|---|
+| Giọng đọc, 187 câu (5965 từ) | 7.58 % | **4.58 %** | 39.6 % (33.3 đến 45.8 %) |
+| Nói tự nhiên, 63 tỉnh, 126 clip (8425 từ) | 11.92 % | **7.51 %** | 37.0 % (28.2 đến 44.7 %) |
+
+- Mức giảm giữ được ở micro xa, ồn, vang (35.5 %) và ở cả ba miền (31.7 đến 40.5 %).
+- Trên bộ nói tự nhiên, Gipformer một mình còn thấp hơn bản ghép 0.28 điểm. Vẫn chọn ghép vì transcript cần dấu câu, chữ hoa, chữ số: WER nguyên văn 10.66 % so với 23.72 %.
+
 ## Phương án đã cân nhắc
 
 | Phương án | Vì sao không chọn |
 |---|---|
 | LLM chọn từng từ (cách của TrustedAI) | Cần LLM đã fine-tune hoặc gửi thêm dữ liệu ra ngoài; mặc định hệ thống không gọi LLM |
-| Dùng riêng Gipformer | Mất dấu câu, chữ số và tên nước ngoài; WER vẫn cao hơn bản ghép |
+| Dùng riêng Gipformer | Mất dấu câu, chữ số và tên nước ngoài; WER cao hơn bản ghép trên giọng đọc, thấp hơn 0.28 điểm trên bộ nói tự nhiên |
 | Chỉ thay khi Gipformer chắc hơn Whisper | Đã thử nhiều ngưỡng xác suất trên tập cũ, ngưỡng nào cũng bằng hoặc kém hơn |
 
 ## Hệ quả

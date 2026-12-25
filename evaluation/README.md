@@ -75,6 +75,7 @@ uv run python summary_rubric/agreement.py summary_rubric/ratings.csv --tag summa
 | `datasets/` | Manifest, license, quy ước gán nhãn, mẫu consent, script tải dữ liệu | AI-10, SH-01, SH-02 |
 | `normalizer/` | Chuẩn hóa text tiếng Việt trước khi tính WER | AI-11 |
 | `wer/` | Chấm WER, CER, WER không dấu cho một lần chạy ASR, sinh report | AI-11 |
+| `benchmark/` | So 12 hệ thống ASR trên 5 bộ dữ liệu, trước và sau khi ghép Gipformer; tiêu chí chốt trước khi chạy | AI-11 |
 | `spikes/asr/` | Spike chọn cấu hình ASR: chạy faster-whisper trên manifest, đo RTF và VRAM | AI-01 |
 | `spikes/dual_asr/` | Whisper, Gipformer và bản ghép trên cùng các clip (ADR-0005) | — |
 | `spikes/diarization/` | Spike diarization (chưa có) | AI-02 |

@@ -1,0 +1,67 @@
+{
+  "started_at": "2026-12-25T05:15:49Z",
+  "git": {
+    "sha": "520d7df8ec977cb28500e22c1ba49f55002e8d72",
+    "dirty": false
+  },
+  "system": {
+    "id": "before",
+    "name": "Whisper large-v3-turbo",
+    "engine": "product",
+    "env": {
+      "ASR_SECOND": "none"
+    },
+    "device": "cuda",
+    "params": "809M",
+    "licence": "MIT",
+    "open_licence": true,
+    "word_timestamps": true,
+    "repeats": 3,
+    "source_url": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 0.1,
+    "io_some_avg60": 1.96,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      1.48,
+      1.67,
+      0.92
+    ]
+  },
+  "pressure_after": {
+    "cpu_some_avg60": 0.06,
+    "io_some_avg60": 5.84,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      1.61,
+      1.68,
+      0.95
+    ]
+  },
+  "speed": {
+    "audio_sec": 189.02,
+    "load_sec": 10.6,
+    "proc_sec": [
+      5.897,
+      5.239,
+      5.264
+    ],
+    "rtf": 0.0278,
+    "peak_vram_mb": 1303,
+    "vram_of": "cả card, trừ mức ban đầu",
+    "peak_rss_mb": 1925,
+    "errors": []
+  }
+}

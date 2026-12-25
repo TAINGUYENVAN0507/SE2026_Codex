@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-12-25T06:20:52Z",
+  "git": {
+    "sha": "77cdfaf50e1522cae61963bd44728389a0a35719",
+    "dirty": false
+  },
+  "system": {
+    "id": "zipformer-30m",
+    "name": "Zipformer-30M (hynt)",
+    "engine": "transducer",
+    "repo": "hynt/Zipformer-30M-RNNT-6000h",
+    "revision": "ad6f873b5f5b6ed083821253a88d81afed2505c4",
+    "files": [
+      "encoder-epoch-20-avg-10.int8.onnx",
+      "decoder-epoch-20-avg-10.int8.onnx",
+      "joiner-epoch-20-avg-10.int8.onnx",
+      "config.json"
+    ],
+    "device": "cpu",
+    "params": "30M",
+    "licence": "CC BY-NC-ND 4.0",
+    "open_licence": false,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 70.47,
+    "io_some_avg60": 0.0,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      8.23,
+      7.54,
+      5.92
+    ]
+  }
+}

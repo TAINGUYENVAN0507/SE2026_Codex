@@ -1,0 +1,66 @@
+{
+  "started_at": "2026-12-25T05:19:37Z",
+  "git": {
+    "sha": "520d7df8ec977cb28500e22c1ba49f55002e8d72",
+    "dirty": false
+  },
+  "system": {
+    "id": "phowhisper-large",
+    "name": "PhoWhisper-large",
+    "engine": "whisper_chunks",
+    "repo": "mad1999/pho-whisper-large-ct2",
+    "revision": "917791a9698940000bf0a54878f92ece5bd290a2",
+    "device": "cuda",
+    "params": "1550M",
+    "licence": "BSD-3-Clause",
+    "open_licence": true,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/mad1999/pho-whisper-large-ct2"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 37.97,
+    "io_some_avg60": 1.68,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      4.65,
+      2.57,
+      1.41
+    ]
+  },
+  "pressure_after": {
+    "cpu_some_avg60": 11.8,
+    "io_some_avg60": 3.94,
+    "memory_some_avg60": 0.05,
+    "loadavg": [
+      2.36,
+      2.34,
+      1.41
+    ]
+  },
+  "speed": {
+    "audio_sec": 189.02,
+    "load_sec": 17.6,
+    "proc_sec": [
+      18.474,
+      18.386,
+      18.501
+    ],
+    "rtf": 0.0977,
+    "peak_vram_mb": 2263,
+    "vram_of": "cả card, trừ mức ban đầu",
+    "peak_rss_mb": 3322,
+    "errors": []
+  }
+}

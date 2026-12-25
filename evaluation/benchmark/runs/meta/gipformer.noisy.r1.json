@@ -1,0 +1,48 @@
+{
+  "started_at": "2026-12-25T06:07:23Z",
+  "git": {
+    "sha": "77cdfaf50e1522cae61963bd44728389a0a35719",
+    "dirty": false
+  },
+  "system": {
+    "id": "gipformer",
+    "name": "Gipformer 1.5",
+    "engine": "transducer",
+    "repo": "g-group-ai-lab/gipformer1.5-68M-rnnt",
+    "revision": "c9afce3d7b1920daf60b32685e7aa3dca2c6fe52",
+    "files": [
+      "encoder.int8.onnx",
+      "decoder.int8.onnx",
+      "joiner.int8.onnx",
+      "tokens.txt"
+    ],
+    "device": "cpu",
+    "params": "68M",
+    "licence": "CC BY-NC 4.0",
+    "open_licence": false,
+    "word_timestamps": true,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/g-group-ai-lab/gipformer1.5-68M-rnnt"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": null,
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 11.13,
+    "io_some_avg60": 0.06,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      2.99,
+      2.92,
+      3.35
+    ]
+  }
+}

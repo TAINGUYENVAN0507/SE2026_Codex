@@ -1,0 +1,70 @@
+{
+  "started_at": "2026-12-25T05:12:33Z",
+  "git": {
+    "sha": "520d7df8ec977cb28500e22c1ba49f55002e8d72",
+    "dirty": false
+  },
+  "system": {
+    "id": "qwen3-asr-0.6b",
+    "name": "Qwen3-ASR-0.6B",
+    "engine": "llama",
+    "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+    "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+    "files": [
+      "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+    ],
+    "device": "cuda",
+    "params": "938M",
+    "licence": "Apache-2.0",
+    "open_licence": true,
+    "word_timestamps": false,
+    "repeats": 1,
+    "source_url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF"
+  },
+  "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "gpu": "Tesla T4, 15360 MiB, 580.178.04\nTesla T4, 15360 MiB, 580.178.04",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz, 4 luồng",
+  "llama": "llama-b13681-cuda",
+  "packages": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.8.3",
+    "sherpa-onnx": "2.0.4",
+    "onnxruntime": "1.31.0"
+  },
+  "pressure": {
+    "cpu_some_avg60": 2.0,
+    "io_some_avg60": 47.55,
+    "memory_some_avg60": 0.19,
+    "loadavg": [
+      3.92,
+      2.01,
+      0.82
+    ]
+  },
+  "pressure_after": {
+    "cpu_some_avg60": 0.11,
+    "io_some_avg60": 2.93,
+    "memory_some_avg60": 0.0,
+    "loadavg": [
+      1.51,
+      1.69,
+      0.9
+    ]
+  },
+  "speed": {
+    "audio_sec": 189.02,
+    "load_sec": 72.2,
+    "proc_sec": [
+      91.473,
+      3.724,
+      3.708
+    ],
+    "rtf": 0.0197,
+    "peak_vram_mb": 1791,
+    "vram_of": "cả card, trừ mức ban đầu",
+    "peak_rss_mb": 1811,
+    "errors": []
+  }
+}
