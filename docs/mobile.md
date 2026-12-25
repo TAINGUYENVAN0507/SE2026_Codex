@@ -117,7 +117,7 @@ cd mobile && npm ci && npm test          # trang nhập máy chủ
 npx cap sync android && cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-CI chạy thêm app thật trên máy ảo Android và iPhone, với backend thật và pipeline giả ([`mobile/e2e/`](../mobile/e2e/)): nhập máy chủ, đăng nhập, ghi âm, tải lên, xuất file, rồi tắt máy chủ để thử mất kết nối. Ảnh chụp từng bước nằm trong artifact `android-e2e` và `ios-e2e`.
+CI chạy thêm app thật trên máy ảo Android và iPhone, với backend thật và pipeline giả ([`mobile/e2e/`](../mobile/e2e/)): nhập máy chủ, đăng nhập, ghi âm, tải lên, xuất file, rồi tắt máy chủ để thử mất kết nối. Ảnh chụp từng bước nằm trong artifact `android-e2e` và `ios-e2e`. Bản lưu: [`docs/evidence/mobile-2026-12-25/`](evidence/mobile-2026-12-25/README.md).
 
 ## 7. Giới hạn đã biết
 
