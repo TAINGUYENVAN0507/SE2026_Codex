@@ -741,59 +741,62 @@ def run_worker_loop(
     last_cleanup_run = 0.0
 
     while running:
-        with session_factory() as db:
-            now_mono = time.monotonic()
-            if now_mono - last_reaper_run >= reaper_interval_sec:
-                try:
-                    with session_factory() as maintenance_db:
-                        reaped = reap_expired_jobs(maintenance_db)
-                    if reaped:
-                        logger.info("Reaper đã thu hồi %d job hết hạn", len(reaped))
-                except Exception as e:
-                    logger.error(
-                        "Lỗi khi chạy reaper trong worker",
-                        extra={
-                            "event": "worker_reaper_error",
-                            "worker_id": w_id,
-                            "exception_type": type(e).__name__,
-                        },
-                    )
-                last_reaper_run = now_mono
-
-            if now_mono - last_cleanup_run >= cleanup_interval_sec:
-                try:
-                    with session_factory() as maintenance_db:
-                        cleanup_res = run_retention_cleanup(maintenance_db, storage=storage)
-                    if cleanup_res.file_cleanup_failures:
-                        logger.warning(
-                            "Cleanup chưa hoàn tất: %d mục còn lỗi tệp",
-                            cleanup_res.file_cleanup_failures,
-                            extra={"event": "retention_incomplete"},
-                        )
-                    if (
-                        cleanup_res.audio_expired_meetings > 0
-                        or cleanup_res.operational_keys_cleaned > 0
-                        or cleanup_res.failed_uploads_cleaned > 0
-                    ):
-                        logger.info(
-                            "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, "
-                            "%d idempotency_keys, %d lượt tải lên lỗi",
-                            cleanup_res.audio_expired_meetings,
-                            cleanup_res.operational_keys_cleaned,
-                            cleanup_res.failed_uploads_cleaned,
-                        )
-                except Exception as e:
-                    logger.error(
-                        "Lỗi khi chạy cleanup trong worker",
-                        extra={
-                            "event": "worker_cleanup_error",
-                            "worker_id": w_id,
-                            "exception_type": type(e).__name__,
-                        },
-                    )
-                last_cleanup_run = now_mono
-
+        now_mono = time.monotonic()
+        if now_mono - last_reaper_run >= reaper_interval_sec:
             try:
+                with session_factory() as maintenance_db:
+                    reaped = reap_expired_jobs(maintenance_db)
+                if reaped:
+                    logger.info("Reaper đã thu hồi %d job hết hạn", len(reaped))
+            except Exception as e:
+                logger.error(
+                    "Lỗi khi chạy reaper trong worker",
+                    extra={
+                        "event": "worker_reaper_error",
+                        "worker_id": w_id,
+                        "exception_type": type(e).__name__,
+                    },
+                )
+            last_reaper_run = now_mono
+
+        if now_mono - last_cleanup_run >= cleanup_interval_sec:
+            try:
+                with session_factory() as maintenance_db:
+                    cleanup_res = run_retention_cleanup(maintenance_db, storage=storage)
+                if cleanup_res.file_cleanup_failures:
+                    logger.warning(
+                        "Cleanup chưa hoàn tất: %d mục còn lỗi tệp",
+                        cleanup_res.file_cleanup_failures,
+                        extra={"event": "retention_incomplete"},
+                    )
+                if (
+                    cleanup_res.audio_expired_meetings > 0
+                    or cleanup_res.operational_keys_cleaned > 0
+                    or cleanup_res.failed_uploads_cleaned > 0
+                ):
+                    logger.info(
+                        "Cleanup đã dọn dẹp: %d cuộc họp hết hạn audio, "
+                        "%d idempotency_keys, %d lượt tải lên lỗi",
+                        cleanup_res.audio_expired_meetings,
+                        cleanup_res.operational_keys_cleaned,
+                        cleanup_res.failed_uploads_cleaned,
+                    )
+            except Exception as e:
+                logger.error(
+                    "Lỗi khi chạy cleanup trong worker",
+                    extra={
+                        "event": "worker_cleanup_error",
+                        "worker_id": w_id,
+                        "exception_type": type(e).__name__,
+                    },
+                )
+            last_cleanup_run = now_mono
+
+        # Mở và trả kết nối cũng nằm trong try: Postgres khởi động lại thì rollback lúc trả kết nối
+        # báo lỗi, worker phải sống để hỏi việc tiếp. Không giữ kết nối trong lúc chờ việc.
+        processed = False
+        try:
+            with session_factory() as db:
                 processed = run_worker_once(
                     db,
                     storage=storage,
@@ -801,19 +804,17 @@ def run_worker_loop(
                     backend=backend,
                     sigterm_check=lambda: sigterm_received,
                 )
-                if not processed and running:
-                    time.sleep(poll_interval_sec)
-            except Exception as e:
-                logger.error(
-                    "Lỗi không mong muốn trong worker loop",
-                    extra={
-                        "event": "worker_loop_error",
-                        "worker_id": w_id,
-                        "exception_type": type(e).__name__,
-                    },
-                )
-                if running:
-                    time.sleep(poll_interval_sec)
+        except Exception as e:
+            logger.error(
+                "Lỗi không mong muốn trong worker loop",
+                extra={
+                    "event": "worker_loop_error",
+                    "worker_id": w_id,
+                    "exception_type": type(e).__name__,
+                },
+            )
+        if not processed and running:
+            time.sleep(poll_interval_sec)
 
 
 if __name__ == "__main__":
