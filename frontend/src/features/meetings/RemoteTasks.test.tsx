@@ -64,6 +64,28 @@ describe('FE-13 action item CRUD', () => {
     )
     expect(screen.getAllByText('Chưa có bằng chứng').length).toBeGreaterThan(0)
   })
+  it('asks for evidence only on tasks written by the AI', async () => {
+    server.use(
+      http.get('*/api/v1/meetings/:id/action-items', () =>
+        HttpResponse.json({
+          items: [
+            {
+              ...itemFixture.items[1],
+              description: 'Việc tự thêm',
+              source: 'user',
+              needs_review: false,
+              evidence_segment_ids: [],
+              ai_original: null,
+            },
+          ],
+        }),
+      ),
+    )
+    renderTasks()
+    expect(await screen.findByText('Việc tự thêm')).toBeVisible()
+    expect(screen.getByText('Tự thêm')).toBeVisible()
+    expect(screen.queryByText('Chưa có bằng chứng')).not.toBeInTheDocument()
+  })
   it('renders nullable fields and AI review badges', async () => {
     renderTasks()
     await screen.findByText(itemFixture.items[0].description)

@@ -474,10 +474,19 @@ function EditableRemoteTasks({
                   }}
                 >
                   {fields('Sửa')}
-                  <button type="submit" disabled={busy}>
+                  <button
+                    className="button primary"
+                    type="submit"
+                    disabled={busy}
+                  >
                     Lưu công việc
                   </button>
-                  <button type="button" disabled={busy} onClick={closeDraft}>
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={closeDraft}
+                  >
                     Hủy
                   </button>
                 </form>
@@ -499,16 +508,19 @@ function EditableRemoteTasks({
                     {item.due_date_text && (
                       <span>Gốc: {item.due_date_text}</span>
                     )}
-                    <span>{item.source === 'ai' ? 'AI' : 'User'}</span>
+                    <span>{item.source === 'ai' ? 'AI' : 'Tự thêm'}</span>
                     {item.needs_review && <span>Cần kiểm tra</span>}
                     {item.is_edited && <span>Đã sửa</span>}
                   </div>
-                  <EvidenceLinks
-                    ids={item.evidence_segment_ids}
-                    segments={meeting.segments}
-                    onSeek={onSeek}
-                  />
+                  {item.source === 'ai' && (
+                    <EvidenceLinks
+                      ids={item.evidence_segment_ids}
+                      segments={meeting.segments}
+                      onSeek={onSeek}
+                    />
+                  )}
                   <button
+                    className="button quiet small"
                     disabled={busy}
                     aria-label={`Sửa công việc ${item.id}`}
                     onClick={() => {
@@ -536,6 +548,7 @@ function EditableRemoteTasks({
                     Sửa
                   </button>
                   <button
+                    className="button quiet small"
                     disabled={busy}
                     aria-label={`Xóa công việc ${item.id}`}
                     onClick={() => void remove(item)}
@@ -578,7 +591,7 @@ function EditableRemoteTasks({
           }}
         >
           {fields('Thêm')}
-          <button type="submit" disabled={busy}>
+          <button className="button secondary" type="submit" disabled={busy}>
             Thêm công việc
           </button>
         </form>
