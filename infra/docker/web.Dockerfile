@@ -4,7 +4,7 @@
 # Build từ gốc repo:
 #   docker build -f infra/docker/web.Dockerfile -t meeting-web .
 #
-FROM node:24-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 
 WORKDIR /app/frontend
 
@@ -20,7 +20,7 @@ COPY contracts/openapi.json /app/contracts/openapi.json
 # Build giao diện frontend tĩnh
 RUN npx vite build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.29-alpine
 
 # Copy tệp cấu hình Nginx bảo mật (chặn /metrics, proxy /api và /health)
 COPY infra/docker/nginx.conf /etc/nginx/conf.d/default.conf
