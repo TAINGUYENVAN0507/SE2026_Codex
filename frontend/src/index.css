@@ -1093,6 +1093,30 @@ input[type='checkbox'] {
 .segment.speaker-color-1:not(.active) {
   border-left-color: #6784b1;
 }
+.segment.speaker-color-2:not(.active) {
+  border-left-color: #3f8f6b;
+}
+.segment.speaker-color-3:not(.active) {
+  border-left-color: #8e6bb3;
+}
+.segment.speaker-color-4:not(.active) {
+  border-left-color: #a5801f;
+}
+.segment.speaker-color-5:not(.active) {
+  border-left-color: #2f8c99;
+}
+.segment.speaker-color-6:not(.active) {
+  border-left-color: #c2588a;
+}
+.segment.speaker-color-7:not(.active) {
+  border-left-color: #85644b;
+}
+.segment.speaker-color-8:not(.active) {
+  border-left-color: #4f55a5;
+}
+.segment.speaker-color-9:not(.active) {
+  border-left-color: #6f7d2e;
+}
 .segment.speaker-color-unknown:not(.active) {
   border-left-color: #b8bec8;
 }
@@ -3128,8 +3152,8 @@ mark {
   .job-inline-progress .job-progress {
     max-width: 72px;
   }
-  .job-inline-progress .job-elapsed {
-    font-size: 11px;
+  .job-inline-progress .job-times {
+    font-size: 12px;
   }
   .job-status-inline [role='timer'],
   .job-inline-error {
