@@ -149,7 +149,7 @@ Phần chính khoảng 11 phút. Phần chia sẻ và chat (mục 5.1) chen vào
 | 7:00 | Tab Công việc | Chỉ người nhận, hạn; sửa hạn của một việc, lưu | Hạn "thứ Sáu tuần này" được đổi thành ngày cụ thể từ ngày họp. Việc thiếu căn cứ bị đánh dấu cần xem lại. |
 | 8:00 | Tab Lịch sử, nút Xuất | Xem lịch sử sửa; xuất PDF, mở file | Mọi chỉnh sửa có lịch sử; xuất ra TXT, Markdown, JSON, PDF. |
 | 9:00 | Cài đặt, nút Xóa cuộc họp | Chỉ, không cần bấm | Xóa cuộc họp xóa audio, transcript, biên bản. Không có key LLM thì tóm tắt tắt hẳn, không gửi gì ra ngoài. |
-| 9:30 | Slide chất lượng | | Hơn 2.300 test tự động (backend, frontend, pipeline), CI chạy cho mỗi PR. WER 5,39 % trên 120 câu giọng đọc FLEURS, so với 8,85 % khi chỉ dùng Whisper (cuộc họp thật sẽ cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
+| 9:30 | Slide chất lượng | | Hơn 2.300 test tự động (backend, frontend, pipeline), CI chạy cho mỗi PR. Ghép Gipformer giảm khoảng 37–40 % số lỗi so với chỉ dùng Whisper: WER 4,58 % trên giọng đọc, 7,51 % trên giọng nói tự nhiên đủ 63 tỉnh (cuộc họp thật có thể cao hơn). GPU 4 GB xử lý cuộc họp 1 giờ trong khoảng 10 phút. |
 | 10:30 | | | Hỏi đáp |
 
 Nếu bước xử lý chậm hơn 2 phút: nói tiếp phần pipeline, rồi mở "Họp nhóm tuần 15 (bản chuẩn bị)" để trình bày kết quả, quay lại cuộc họp vừa tải khi nó xong.
@@ -203,7 +203,9 @@ Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại,
 - **Gemini free tier có dùng dữ liệu của mình không?** Có: theo điều khoản, Google được dùng nội dung ở free tier để cải thiện sản phẩm. Vì vậy demo dùng cuộc họp giả định. Dùng thật thì bật trả phí, dùng Claude, hoặc tắt tóm tắt.
 - **Người được chia sẻ có thấy phần mình đã sửa bỏ không?** Không thấy trong biên bản: họ chỉ nhận bản hiện tại, không có bản AI gốc và lịch sử sửa. Nhưng bản ghi âm là bản gốc, nên vẫn nghe được.
 - **Thu hồi rồi thì sao?** Mất quyền ngay ở lần tải kế tiếp. File người đó đã xuất trước đó thì không lấy lại được.
-- **Độ chính xác?** WER 5,39 % trên 120 câu đọc FLEURS, ghép Whisper với Gipformer (`docs/adr/0005-dual-asr.md`). Đây là giọng đọc, không phải hội thoại; cuộc họp có tiếng ồn và nói chồng sẽ sai nhiều hơn.
+- **Độ chính xác?** WER 4,58 % trên giọng đọc, 7,51 % trên giọng nói tự nhiên của 63 tỉnh (`evaluation/benchmark/README.md`). Micro xa, ồn, vang: 8,32 %. Chưa đo được trên cuộc họp thật vì chưa có transcript do người gõ.
+- **Ghép hai model được gì?** Số lỗi giảm 39,6 % trên giọng đọc, 37,0 % trên giọng nói tự nhiên, so với Whisper một mình.
+- **Whisper large-v3-turbo có phải tốt nhất không?** Không phải WER thấp nhất. Nó phù hợp nhất để làm model chính: trong các model có đủ dấu câu, mốc thời gian từng từ và giấy phép mở, chỉ Whisper large-v3 ngang nó trên giọng nói tự nhiên, mà turbo nhanh gấp 2,8 lần. Phần WER còn thua thì ghép Gipformer để bù.
 - **Không có GPU thì sao?** Chạy được trên CPU, chậm hơn khoảng 2–3 lần thời lượng audio (`evaluation/performance/results/2026-10-25_i7-10750h-cpu-only`, và lần chạy Docker ngày 2026-12-10).
 - **Cuộc họp dài?** Đo trên GTX 1650 Ti: cuộc họp 60 phút xử lý trong khoảng 10 phút.
 - **Lỗi giữa chừng?** Job tự thử lại các lỗi tạm thời (mạng, hạn mức), lưu kết quả từng bước; tóm tắt lỗi thì transcript vẫn giữ.

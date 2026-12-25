@@ -9,7 +9,7 @@ Trước: Whisper `large-v3-turbo` chạy một mình (`ASR_SECOND=none`). Sau: 
 | Giọng đọc (`fleurs`) | 187 | 5965 | 7.58 % | **4.58 %** | **giảm 39.6 % (33.3 đến 45.8 %)** |
 | Nói tự nhiên, 63 tỉnh (`vimd`) | 126 | 8425 | 11.92 % | **7.51 %** | **giảm 37.0 % (28.2 đến 44.7 %)** |
 
-WER là trung bình 3 lượt chạy. Hai bộ này chưa từng dùng để chỉnh luật ghép.
+WER là trung bình 3 lượt chạy. Các ngưỡng của luật ghép được chọn trên tập câu khác. Bản sửa ngày 2026-12-25 được tìm ra khi xem bộ `long` (ghép từ chính các clip `vimd`); trên clip ngắn nó chỉ đổi chữ ở một clip, bớt 3 lỗi (ADR 0005).
 
 ## Các điều kiện khác
 

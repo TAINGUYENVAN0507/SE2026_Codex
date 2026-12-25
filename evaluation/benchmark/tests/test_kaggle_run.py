@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import kaggle_run as kg
 import pytest
@@ -90,3 +91,32 @@ def test_a_notebook_can_run_only_some_systems():
         ("qwen3-asr-0.6b",),
         ("qwen3-asr-1.7b",),
     )
+
+
+def test_each_gpu_is_told_which_systems_to_run(monkeypatch, tmp_path):
+    """Tiến trình của từng GPU chạy bản code vừa clone, ở đó `ONLY` để trống."""
+    started = []
+
+    class Process:
+        def __init__(self, command, **options):
+            started.append((command[-2:], options["env"]["CUDA_VISIBLE_DEVICES"]))
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(kg, "ONLY", ("qwen3-asr-0.6b", "qwen3-asr-1.7b", "after"))
+    monkeypatch.setattr(kg.subprocess, "Popen", Process)
+    assert kg.quality(tmp_path) == 0
+    assert started == [(["lane", "qwen3-asr-0.6b,after"], "0"), (["lane", "qwen3-asr-1.7b"], "1")]
+
+
+def test_a_broken_system_does_not_stop_the_next_one(monkeypatch):
+    ran = []
+
+    def run(command, **_options):
+        ran.append(command[-1])
+        return subprocess.CompletedProcess(command, 1 if command[-1] == "a" else 0)
+
+    monkeypatch.setattr(kg.subprocess, "run", run)
+    assert kg.lane("a,b") == 1
+    assert ran == ["a", "b"]

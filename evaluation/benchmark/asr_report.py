@@ -98,7 +98,9 @@ def before_after(data: Mapping[str, Mapping], facts: Mapping[str, Mapping]) -> s
             ],
         ),
         "",
-        "WER là trung bình 3 lượt chạy. Hai bộ này chưa từng dùng để chỉnh luật ghép.",
+        "WER là trung bình 3 lượt chạy. Các ngưỡng của luật ghép được chọn trên tập câu khác. Bản"
+        " sửa ngày 2026-12-25 được tìm ra khi xem bộ `long` (ghép từ chính các clip `vimd`); trên clip"
+        " ngắn nó chỉ đổi chữ ở một clip, bớt 3 lỗi (ADR 0005).",
         "",
         "## Các điều kiện khác",
         "",

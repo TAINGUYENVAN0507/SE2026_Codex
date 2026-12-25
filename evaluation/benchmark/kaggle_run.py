@@ -172,13 +172,23 @@ def _start(command: str, name: str, gpu: int, llama: Path) -> subprocess.Popen:
     )
 
 
-def lane(number: int) -> int:
+def lane(systems: str) -> int:
     """Mỗi hệ thống một process. Một hệ thống hỏng thì các hệ thống sau vẫn chạy."""
     codes = [
         subprocess.run([sys.executable, "-u", __file__, "quality", system]).returncode
-        for system in lanes(ONLY)[number]
+        for system in systems.split(",")
     ]
     return max(codes)
+
+
+def quality(llama: Path) -> int:
+    """Mỗi GPU một làn. Tên hệ thống đi theo lệnh: code vừa clone không biết `ONLY` của notebook."""
+    running = [
+        _start("lane", ",".join(names), gpu, llama)
+        for gpu, names in enumerate(lanes(ONLY))
+        if names
+    ]
+    return max(p.wait() for p in running)
 
 
 def one_system(command: str, system: str) -> int:
@@ -207,8 +217,7 @@ def on_kaggle() -> int:
     _models()
     llama = _llama()
     if MODE == "quality":
-        running = [_start("lane", str(n), n, llama) for n in range(len(LANES))]
-        return max(p.wait() for p in running)
+        return quality(llama)
     return max(_start("speed", s, 0, llama).wait() for names in lanes(ONLY) for s in names)
 
 
@@ -265,8 +274,8 @@ def import_runs(speed: Path, *qualities: Path) -> int:
 
 if __name__ == "__main__":
     match sys.argv[1:]:
-        case ["lane", number]:
-            raise SystemExit(lane(int(number)))
+        case ["lane", systems]:
+            raise SystemExit(lane(systems))
         case [("quality" | "speed") as command, system]:
             raise SystemExit(one_system(command, system))
         case ["import", speed, *qualities] if qualities:
