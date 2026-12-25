@@ -14,7 +14,7 @@ MAX_RTF = 0.43
 MIN_MARKS_RATIO = 0.5
 
 CRITERIA = {
-    "K1": f"chạy hết mọi clip, không lỗi, VRAM đỉnh không quá {MAX_VRAM_MB:.0f} MiB (GPU demo có 4 GB)",
+    "K1": f"chạy hết mọi clip, không lỗi, VRAM đỉnh ≤ {MAX_VRAM_MB:.0f} MiB (GPU demo có 4 GB)",
     "K2": f"RTF không quá {MAX_RTF} trên máy đo: audio 60 phút xử lý xong trong 30 phút",
     "K3": "có mốc thời gian từng từ, để gán người nói và bấm vào câu để nghe lại",
     "K4": "transcript có dấu câu, chữ hoa đầu câu, đọc được ngay",
