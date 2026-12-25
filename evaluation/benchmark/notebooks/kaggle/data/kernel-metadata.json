@@ -1,0 +1,14 @@
+{
+ "id": "tainguyenvan0507/asr-benchmark-data",
+ "title": "asr-benchmark-data",
+ "code_file": "kaggle_run.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": true,
+ "enable_gpu": false,
+ "enable_internet": true,
+ "dataset_sources": [],
+ "competition_sources": [],
+ "model_sources": [],
+ "kernel_sources": []
+}
