@@ -19,6 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from meeting_pipeline.errors import ErrorCode, PermanentPipelineError
+from meeting_pipeline.runner import Stage, overall_progress
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -313,6 +314,37 @@ def test_meeting_without_results_is_processing_while_its_job_runs(
     assert seen == [during]
     test_db.refresh(meeting)
     assert meeting.status == "ready"
+
+
+def test_a_new_stage_is_shown_at_once_and_the_rest_of_it_is_throttled(
+    test_db: Session,
+    sample_meeting_with_audio: Meeting,
+    test_storage: Storage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Diarize chỉ báo lúc bắt đầu và gần xong: bỏ tín hiệu đầu thì màn hình ghi sai bước."""
+    monkeypatch.setattr("app.worker.runner.PROGRESS_THROTTLE_SEC", 3600.0)
+    job = enqueue_job(test_db, meeting_id=sample_meeting_with_audio.id)
+    test_db.commit()
+    seen: list[tuple[str | None, float, str | None]] = []
+
+    def report(*args, on_progress, **kwargs):
+        for stage, value in ((Stage.ASR, 1.0), (Stage.DIARIZE, 0.05), (Stage.DIARIZE, 0.5)):
+            on_progress(stage, value)
+            row = test_db.execute(
+                select(Job.stage, Job.progress, Job.stage_status).where(Job.id == job.id)
+            ).one()
+            seen.append((row.stage, row.progress, (row.stage_status or {}).get("diarize")))
+        return run_job(*args, on_progress=on_progress, **kwargs)
+
+    monkeypatch.setattr("app.worker.runner.run_job", report)
+    assert run_worker_once(test_db, storage=test_storage, worker_id="w", backend="fake")
+    started = overall_progress(Stage.DIARIZE, 0.05)
+    assert seen == [
+        ("asr", overall_progress(Stage.ASR, 1.0), None),
+        ("diarize", started, "running"),
+        ("diarize", started, "running"),
+    ]
 
 
 def test_worker_run_empty_queue(

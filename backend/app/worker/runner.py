@@ -4,7 +4,8 @@ Tuân thủ nghiêm ngặt ranh giới module:
 - Chỉ worker được import `meeting_pipeline`.
 - Chỉ sử dụng `run_job`, `warm_up`, `JobSpec`, `Stage`, `overall_progress`
   và các exception từ `meeting_pipeline.errors`.
-- Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling).
+- Cập nhật tiến độ `stage` và `progress` vào DB tối đa 1 lần mỗi giây (throttling),
+  riêng lúc sang stage mới và lúc stage xong thì ghi ngay.
 """
 
 import contextlib
@@ -410,12 +411,15 @@ def _process_job(
         db.commit()
 
     last_db_update = 0.0
+    last_stage: Stage | None = None
 
     def handle_progress(stage: Stage, value: float) -> None:
-        nonlocal last_db_update
+        nonlocal last_db_update, last_stage
         now_ts = time.monotonic()
-        # Throttling: chỉ ghi DB tối đa 1 lần mỗi giây hoặc khi stage hoàn thành (value=1.0)
-        if (now_ts - last_db_update >= PROGRESS_THROTTLE_SEC) or value >= 1.0:
+        # Chỉ ghi DB tối đa 1 lần mỗi giây, trừ lúc sang stage mới và lúc stage xong. Tín hiệu
+        # đầu của stage tới ngay sau tín hiệu xong của stage trước; diarize không báo lại cho
+        # tới gần cuối, nên bỏ nó thì người dùng thấy sai bước suốt thời gian diarize chạy.
+        if stage != last_stage or now_ts - last_db_update >= PROGRESS_THROTTLE_SEC or value >= 1.0:
             # Không bao giờ ghi giá trị nhỏ hơn tiến độ đã có (BE-17): job chạy lại từ
             # stage giữa khởi tạo ở from_idx/6, retry đi lại stage đã qua.
             calc_progress = max(overall_progress(stage, value), job.progress or 0.0)
@@ -446,6 +450,7 @@ def _process_job(
 
             db.commit()
             last_db_update = now_ts
+            last_stage = stage
 
     def handle_stage_done(stage: Stage, artifact_file: Path) -> None:
         nonlocal transcript_written
