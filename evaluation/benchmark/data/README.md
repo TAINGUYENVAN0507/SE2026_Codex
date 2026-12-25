@@ -39,6 +39,10 @@ Sau `unpack` là chạy lại được benchmark trên `fleurs` và `noisy`, kh�
 cd ../pipeline && uv run python ../evaluation/benchmark/run_systems.py quality --suites fleurs noisy
 ```
 
+Script bỏ qua lượt đã có trong `runs/`; muốn chạy lại thì xóa thư mục của hệ thống đó trước.
+
+**Chạy trên máy khác thì chữ sẽ lệch chút ít.** Nhóm đã thử trên một bản clone sạch, bằng laptop: Gipformer trên `noisy` cho chữ giống hệt bản Kaggle ở 75/90 clip, WER 9,95 % so với 9,62 %. Cùng code và cùng audio, chỉ khác bộ xử lý. Vì vậy mọi số trong báo cáo đều đo trên cùng một loại máy.
+
 ## `clips.csv`
 
 | Cột | Ý nghĩa |
