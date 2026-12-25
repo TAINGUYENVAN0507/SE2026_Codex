@@ -28,7 +28,7 @@ uv run python benchmark/compare.py
 - Qwen3-ASR cần llama.cpp b13681 bản Vulkan (`llama-b13681-bin-ubuntu-vulkan-x64.tar.gz`), giải nén vào `datasets/raw/bench_tools/llama-b13681-vulkan/`. Bản CUDA bị treo ở yêu cầu đầu tiên trên GTX 1650 Ti.
 - Chỉ chạy một phần: `--systems before after --suites fleurs vimd`. Bị ngắt thì chạy lại cùng lệnh.
 - Chạy ở nền, đóng terminal không làm dừng: `bash evaluation/benchmark/background.sh start` (hoặc `speed`, `stop`, `status`). Lúc đo tốc độ đừng dùng máy làm việc nặng.
-- Đo WER trên Kaggle: đẩy `kaggle_run.py` thành notebook riêng tư, lượt đầu không GPU để dựng dữ liệu, lượt hai GPU T4 x2; tải output về rồi `python benchmark/kaggle_run.py import <thư mục>`. Lần chạy ngày 2026-12-24 không đạt đối chứng nên không được dùng (PROTOCOL.md, mục 8).
+- Chạy cả benchmark trên Kaggle (cách tạo ra kết quả đang dùng): đẩy `kaggle_run.py` thành ba notebook riêng tư, khác nhau ở hằng `MODE`: `build` không GPU, rồi `quality` và `speed` với GPU T4 x2, gắn output của `build`. Tải output về rồi `python benchmark/kaggle_run.py import <quality> <speed>`. Không trộn với số đo trên máy khác: hai máy cho kết quả lệch nhau hơn 0.1 điểm WER (PROTOCOL.md, mục 8).
 
 ## Các file
 
@@ -39,7 +39,7 @@ uv run python benchmark/compare.py
 | `asr_suites.py`, `checksums.csv` | Chọn clip có seed, dựng dữ liệu, sha256 |
 | `run_systems.py` | Chạy từng hệ thống, đo tốc độ và bộ nhớ |
 | `background.sh` | Chạy tiếp, dừng, xem tiến độ ở nền |
-| `kaggle_run.py` | Chạy phần đo WER trên Kaggle, kiểm đối chứng, chép kết quả về |
+| `kaggle_run.py` | Chạy cả benchmark trên Kaggle, kiểm đủ lượt đo, chép kết quả về |
 | `asr_stats.py`, `asr_text.py`, `asr_criteria.py` | Bootstrap ghép cặp, WER nguyên văn, tiêu chí |
 | `compare.py`, `asr_report.py` | Chấm và sinh báo cáo vào `results/<ngày>/` |
 | `runs/` | Output của các hệ thống trên `fleurs` và `noisy`, tốc độ, môi trường |

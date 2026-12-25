@@ -203,7 +203,7 @@ def models(data: Mapping, systems: Mapping[str, Mapping]) -> str:
     lines = [
         "# So sánh các model nhận dạng mã nguồn mở",
         "",
-        "Mọi model nghe cùng các clip, chấm cùng một cách, trên cùng máy (GTX 1650 Ti 4 GB). Tiêu "
+        "Mọi model nghe cùng các clip, chấm cùng một cách, trên Kaggle (GPU Tesla T4). Tiêu "
         "chí và luật kết luận đã chốt trước khi chạy: [PROTOCOL.md](../../PROTOCOL.md).",
         "",
         "## Kết luận theo luật đã chốt",
@@ -286,7 +286,8 @@ def models(data: Mapping, systems: Mapping[str, Mapping]) -> str:
         "",
         *(f"- **{code}**: {text}." for code, text in CRITERIA.items()),
         "",
-        "RTF là thời gian xử lý chia thời lượng audio, càng thấp càng nhanh. Gipformer và "
+        "RTF là thời gian xử lý chia thời lượng audio, càng thấp càng nhanh. Đo trên Kaggle, nên "
+        "không phải tốc độ trên máy demo (GTX 1650 Ti). Gipformer và "
         "Zipformer chạy bằng CPU nên không chiếm VRAM. WER nguyên văn tính cả chữ hoa, dấu câu "
         "và chữ số trên bộ `fleurs`.",
         "",

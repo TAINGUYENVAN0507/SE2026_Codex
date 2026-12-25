@@ -87,6 +87,20 @@ def test_the_nvidia_card_is_chosen_over_the_integrated_one():
     assert rs.nvidia_device(listing) == "Vulkan1"
 
 
+def test_the_cuda_build_does_not_print_the_card_maker():
+    listing = "Available devices:\n  CUDA0: Tesla T4 (15095 MiB, 14993 MiB free)\n"
+    assert rs.nvidia_device(listing) == "CUDA0"
+
+
+def test_memory_in_a_container_is_the_growth_of_the_whole_card():
+    """Trong container, nvidia-smi không liệt kê process nên phải lấy cả card trừ mức ban đầu."""
+    assert rs.vram_in_use({}, [7], whole_card=2600.0) == 2600.0
+    assert rs.vram_in_use({99: 500.0}, [7], whole_card=2600.0) == 2600.0
+    # Máy có desktop: chỉ tính process của mình, không tính trình duyệt đang mở.
+    assert rs.vram_in_use({7: 900.0, 99: 500.0}, [7, 8], whole_card=None) == 900.0
+    assert rs.vram_in_use({99: 500.0}, [7], whole_card=None) == 0.0
+
+
 def test_no_nvidia_card_is_an_error_instead_of_a_slow_run():
     with pytest.raises(RuntimeError, match="NVIDIA"):
         rs.nvidia_device("Available devices:\n  Vulkan0: Intel(R) UHD Graphics\n")

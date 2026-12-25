@@ -10,6 +10,7 @@ Chạy bằng môi trường của `pipeline/`, vì dùng đúng engine của s�
 - `quality` ghi từng clip vào `runs/<bộ>/<hệ thống>/r<lượt>.jsonl`. Bị ngắt thì chạy lại cùng
   lệnh: các clip đã xong được giữ nguyên.
 - `speed` đo RTF, RAM, VRAM trên một file 3 phút. Chạy riêng, không chạy cùng việc khác.
+  `BENCH_WHOLE_CARD=1`: VRAM là mức tăng của cả card, dùng trong container (không thấy process).
 - Mỗi hệ thống nằm trong một process riêng, nên bộ nhớ của hệ thống này không lẫn vào hệ thống kia.
 - Text của các bộ vimd, ggroup, long ghi vào `datasets/raw/` (không commit).
 """
@@ -58,7 +59,8 @@ PRIVATE_SUITES = ("vimd", "ggroup", "long")
 # Hai bộ chính chạy lặp lại, vì Whisper không cho kết quả y hệt giữa các lượt.
 REPEATED_SUITES = ("fleurs", "vimd")
 PACKAGES = ("faster-whisper", "ctranslate2", "sherpa-onnx", "onnxruntime")
-LLAMA = suites.RAW / "bench_tools" / "llama-b13681-vulkan"
+LLAMA = Path(os.environ.get("BENCH_LLAMA") or suites.RAW / "bench_tools" / "llama-b13681-vulkan")
+WHOLE_CARD = os.environ.get("BENCH_WHOLE_CARD") == "1"
 LOAD_TIMEOUT_SEC = 300
 SPEED_RUNS = 3
 SAMPLE_SEC = 0.2
@@ -307,8 +309,9 @@ def llama(spec: dict) -> Transcribe:
 def nvidia_device(listing: str) -> str:
     """Tên thiết bị của card NVIDIA trong `llama-server --list-devices`."""
     for line in listing.splitlines():
-        if "NVIDIA" in line and ":" in line:
-            return line.split(":", 1)[0].strip()
+        name, colon, card = line.partition(":")
+        if colon and ("NVIDIA" in card or name.strip().startswith("CUDA")):
+            return name.strip()
     raise RuntimeError("llama.cpp không thấy card NVIDIA")
 
 
@@ -371,6 +374,13 @@ def _gpu() -> str | None:
         return None
 
 
+def _cpu() -> str | None:
+    for line in Path("/proc/cpuinfo").read_text().splitlines():
+        if line.startswith("model name"):
+            return f"{line.partition(':')[2].strip()}, {os.cpu_count()} luồng"
+    return None
+
+
 def environment(spec: dict) -> dict[str, object]:
     return {
         "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -379,6 +389,8 @@ def environment(spec: dict) -> dict[str, object]:
         "platform": platform.platform(),
         "python": platform.python_version(),
         "gpu": _gpu(),
+        "cpu": _cpu(),
+        "llama": LLAMA.name if spec["engine"] == "llama" else None,
         "packages": {name: metadata.version(name) for name in PACKAGES},
         "pressure": system_pressure(),
     }
@@ -478,16 +490,32 @@ def _peak_rss_mb() -> float:
     return total
 
 
-def _vram_mb() -> float:
-    query = ["nvidia-smi", "--query-compute-apps=pid,used_memory"]
+def _smi(query: str) -> str:
     try:
-        out = subprocess.run(
-            [*query, "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=5
+        return subprocess.run(
+            ["nvidia-smi", query, "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return 0.0
-    used = parse_nvidia_apps(out)
-    return sum(used.get(pid, 0.0) for pid in _family())
+        return ""
+
+
+def _cards_mb() -> float:
+    """VRAM đang dùng trên mọi card, của mọi process."""
+    return sum(float(v) for v in _smi("--query-gpu=memory.used").split() if v.isdigit())
+
+
+def vram_in_use(apps: dict[int, float], family: list[int], whole_card: float | None) -> float:
+    """VRAM của các process trong `family`; có `whole_card` thì lấy mức tăng của cả card."""
+    return sum(apps.get(pid, 0.0) for pid in family) if whole_card is None else whole_card
+
+
+def _vram_mb(baseline: float) -> float:
+    grown = max(0.0, _cards_mb() - baseline) if WHOLE_CARD else None
+    apps = parse_nvidia_apps(_smi("--query-compute-apps=pid,used_memory"))
+    return vram_in_use(apps, _family(), grown)
 
 
 def speed(spec: dict) -> None:
@@ -495,6 +523,7 @@ def speed(spec: dict) -> None:
     if speed_file(spec["id"]).exists():
         return
     env = environment(spec)
+    baseline = _cards_mb()
     start = time.perf_counter()
     transcribe = ENGINES[spec["engine"]](spec)
     load_sec = time.perf_counter() - start
@@ -503,7 +532,7 @@ def speed(spec: dict) -> None:
 
     def sample() -> None:
         while not done.wait(SAMPLE_SEC):
-            peak[0] = max(peak[0], _vram_mb())
+            peak[0] = max(peak[0], _vram_mb(baseline))
 
     sampler = threading.Thread(target=sample, daemon=True)
     sampler.start()
@@ -521,6 +550,7 @@ def speed(spec: dict) -> None:
         "proc_sec": seconds,
         "rtf": round(statistics.median(seconds) / audio_sec, 4),
         "peak_vram_mb": round(peak[0]),
+        "vram_of": "cả card, trừ mức ban đầu" if WHOLE_CARD else "process",
         "peak_rss_mb": round(_peak_rss_mb()),
         "errors": [r["error"] for r in results if r["error"]],
     }
