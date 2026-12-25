@@ -2,6 +2,16 @@
 appId: vn.se2026t05.bienban
 name: online
 ---
+# Launcher của máy ảo Android đôi khi treo ngay lúc vừa bật, hộp thoại của nó che app. CI đã chặn hộp
+# thoại mới (hide_error_dialogs), bước này đóng cái đã hiện từ trước.
+- runFlow:
+    when:
+      platform: Android
+      visible:
+        id: android:id/aerr_wait
+    commands:
+      - tapOn:
+          id: android:id/aerr_wait
 - launchApp:
     clearState: true
     permissions:
@@ -53,8 +63,10 @@ name: online
     timeout: 20000
 - takeScreenshot: 05-quay-lai-van-ghi
 - tapOn: Dừng ghi âm
+# Nhận tên file hoặc tên cuộc họp (điền theo tên file): cây trợ năng của WebView trong máy ảo Android
+# có lần thiếu cả ô chứa file dù màn hình hiện đủ.
 - extendedWaitUntil:
-    visible: 'Bản ghi \d{2}-\d{2}-\d{4} \d{2}\.\d{2}\.m4a'
+    visible: 'Bản ghi \d{2}-\d{2}-\d{4} \d{2}\.\d{2}(\.m4a)?'
     timeout: 30000
 - takeScreenshot: 06-da-ghi-xong
 - scrollUntilVisible:
