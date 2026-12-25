@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  listGroups,
-  listShares,
-  revokeShare,
-  shareMeeting,
-} from '../../api/client'
+import { listShares, revokeShare, shareMeeting } from '../../api/client'
 import { Dialog } from '../../components/Dialog'
 import { groupError } from '../groups/feedback'
+import { useGroupsQuery } from '../groups/useGroupsQuery'
 
 export function ShareMeetingButton({ meetingId }: { meetingId: string }) {
   const trigger = useRef<HTMLButtonElement>(null)
@@ -44,7 +40,7 @@ function ShareContent({
   const client = useQueryClient()
   const firstControl = useRef<HTMLButtonElement>(null),
     restoreFocus = useRef(false)
-  const groups = useQuery({ queryKey: ['groups'], queryFn: listGroups })
+  const groups = useGroupsQuery()
   const shares = useQuery({
     queryKey: ['shares', meetingId],
     queryFn: () => listShares(meetingId),

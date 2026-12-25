@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createGroup, listGroups } from '../api/client'
+import { useQueryClient } from '@tanstack/react-query'
+import { createGroup } from '../api/client'
 import { Topbar } from '../components/Topbar'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { groupError } from '../features/groups/feedback'
+import { useGroupsQuery } from '../features/groups/useGroupsQuery'
 
 export function GroupsPage() {
   const client = useQueryClient()
-  const query = useQuery({ queryKey: ['groups'], queryFn: listGroups })
+  const query = useGroupsQuery()
   const [name, setName] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')

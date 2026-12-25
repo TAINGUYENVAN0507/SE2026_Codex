@@ -57,9 +57,6 @@ function renderPage(config: typeof configFixture | null = configFixture) {
     defaultOptions: { queries: { retry: false } },
   })
   client.setQueryData(['me'], userMe)
-  // FE-22: test upload không giả lập endpoint bộ đếm chat bằng response /config.
-  client.setQueryDefaults(['conversations'], { staleTime: Infinity })
-  client.setQueryData(['conversations'], { items: [] })
   if (config) client.setQueryData(['config'], config)
   return render(
     <QueryClientProvider client={client}>
@@ -95,6 +92,10 @@ async function submitFile() {
 
 beforeEach(() => {
   vi.stubGlobal('XMLHttpRequest', FakeXHR)
+  // FE-22: thanh trên cùng hỏi số tin chưa đọc mỗi lần mở trang.
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ items: [] }),
+  )
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 })
@@ -249,15 +250,15 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
   })
   it('blocks selection while config is unavailable and lets the user retry', async () => {
     const user = userEvent.setup()
-    const request = vi
-      .spyOn(globalThis, 'fetch')
+    const loadConfig = vi
+      .fn<() => Promise<Response>>()
       .mockRejectedValueOnce(new TypeError('offline'))
-      .mockResolvedValue(
-        new Response(JSON.stringify(configFixture), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
+      .mockResolvedValue(Response.json(configFixture))
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) =>
+      (input as Request).url.endsWith('/config')
+        ? loadConfig()
+        : Response.json({ items: [] }),
+    )
     renderPage(null)
     expect(
       screen.getByRole('button', { name: 'Chọn file trên máy' }),
@@ -272,7 +273,7 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
     expect(
       screen.getByRole('button', { name: 'Chọn file trên máy' }),
     ).toBeEnabled()
-    expect(request).toHaveBeenCalledTimes(2)
+    expect(loadConfig).toHaveBeenCalledTimes(2)
   })
 })
 

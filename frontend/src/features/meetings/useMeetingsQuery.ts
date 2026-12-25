@@ -2,6 +2,9 @@ import { isActiveJob } from './jobStatus'
 import { useQuery } from '@tanstack/react-query'
 import { listMeetings, type MeetingDetail } from '../../api/client'
 
+// Người khác chia sẻ hoặc thu hồi lúc nào cũng được, và app điện thoại không có nút tải lại.
+const SHARED_POLL_MS = 15_000
+
 export function useMeetingsQuery({
   page,
   status,
@@ -23,6 +26,7 @@ export function useMeetingsQuery({
       previousQuery?.queryKey[4] === scope
         ? previousData
         : undefined,
+    staleTime: 0,
     refetchInterval: (query) =>
       query.state.data?.items.some(
         (meeting) =>
@@ -31,6 +35,8 @@ export function useMeetingsQuery({
           isActiveJob(meeting.latest_job_status),
       )
         ? 5_000
-        : false,
+        : scope === 'shared'
+          ? SHARED_POLL_MS
+          : false,
   })
 }
