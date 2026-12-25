@@ -102,14 +102,14 @@ export function NewMeetingPage() {
     setFileOrigin(source)
     setDuration(0)
     setError('')
-    if (!title.trim())
+    if (!title.trim()) {
+      const base = selected.name.replace(/\.[^.]+$/, '')
       setTitle(
-        selected.name
-          .replace(/\.[^.]+$/, '')
-          .replace(/[_-]/g, ' ')
+        (source === 'recording' ? base : base.replace(/[_-]/g, ' '))
           .slice(0, 200)
           .replace(/[\uD800-\uDBFF]$/, ''),
       )
+    }
   }
   async function submit() {
     if (
@@ -300,7 +300,11 @@ export function NewMeetingPage() {
                     ? 'Đang ghi âm · tối đa 60 phút'
                     : requesting
                       ? 'Đang chờ quyền micro…'
-                      : 'Xác nhận sự đồng ý rồi bấm bắt đầu.'}
+                      : file
+                        ? fileOrigin === 'recording'
+                          ? 'Đã ghi xong. Nghe thử bên dưới hoặc bấm Ghi lại.'
+                          : 'Đã chọn file audio. Bấm Ghi lại để ghi bản mới.'
+                        : 'Xác nhận sự đồng ý rồi bấm bắt đầu.'}
                 </p>
                 {recording ? (
                   <button
