@@ -30,6 +30,7 @@ Hệ thống phân loại dữ liệu thành 5 nhóm chính:
 4. **App điện thoại (`mobile/`), trong vùng riêng của app, không sao lưu lên đám mây:**
    - Bản ghi âm tạm (một file): có từ lúc bấm "Bắt đầu ghi âm" tới lúc trang nhận xong bản ghi. Xóa ngay sau đó, khi hủy, khi rời trang, và ở lần mở app kế tiếp nếu app bị tắt giữa chừng.
    - Biên bản vừa xuất: giữ trong bộ nhớ đệm để ứng dụng người dùng chọn đọc được, xóa ở lần xuất kế tiếp hoặc lần mở app kế tiếp.
+   - Cookie phiên đăng nhập (HttpOnly, trang web không đọc được): hết hạn cùng token, mặc định 7 ngày (`JWT_EXPIRE_MINUTES`), hoặc bị xóa ngay khi đăng xuất. Trình duyệt trên máy tính cũng vậy.
    - Địa chỉ máy chủ đã chọn. App không lưu email, mật khẩu, transcript hay tóm tắt.
 
 ---
