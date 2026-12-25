@@ -55,10 +55,19 @@ Nên tạo một Apple ID phụ cho việc này: công cụ cài app cần đăn
      ```
 
    - **Windows, Mac:** iloader cũng có bản tương ứng; hoặc dùng [Sideloadly](https://sideloadly.io). Windows cần cài thêm iTunes.
-2. Nối iPhone bằng cáp, mở khóa máy, chọn Tin cậy.
-3. Trong iloader: đăng nhập Apple ID phụ, chọn mục nhập file IPA, chọn `bien-ban-unsigned.ipa`.
-4. Trên iPhone: Cài đặt, Cài đặt chung, VPN và Quản lý thiết bị, tin cậy Apple ID đó.
-5. Bật Chế độ nhà phát triển: Cài đặt, Quyền riêng tư và Bảo mật, Chế độ nhà phát triển, rồi khởi động lại máy. Mục này chỉ hiện sau khi đã cài app ở bước 3.
+2. Đặt mật mã cho iPhone nếu chưa có. Nối bằng cáp, mở khóa máy, chọn Tin cậy.
+3. Mở iloader. Trong Cài đặt của iloader, chọn Máy chủ Anisette là `iloader`, bấm "Đặt lại trạng thái Anisette" (Reset Anisette State). Làm trước khi đăng nhập để đỡ gặp lỗi `-29004` ở bảng dưới.
+4. "Thêm tài khoản" (Add Account): đăng nhập Apple ID phụ, nhập mã xác minh 2 bước.
+5. Chọn iPhone ở mục "Các thiết bị" (Devices), bấm "Chọn IPA" (Import IPA), chọn `bien-ban-unsigned.ipa`, chờ báo thành công.
+6. Trên iPhone đang có Internet: Cài đặt, Cài đặt chung, VPN và Quản lý thiết bị, tin cậy Apple ID đó.
+7. Bật Chế độ nhà phát triển: Cài đặt, Quyền riêng tư và Bảo mật, Chế độ nhà phát triển, rồi khởi động lại máy. Mục này chỉ hiện sau khi đã cài app ở bước 5.
+
+| Lỗi khi cài | Cách xử lý |
+|---|---|
+| Đăng nhập báo `-29004 ... environment mismatch` | Apple từ chối danh tính máy tính mà iloader tạo ra, không phải sai mật khẩu. Nhiều người gặp từ khoảng 20/12/2026 ([ví dụ](https://github.com/nab138/iloader/issues/1611)). Làm lại bước 3, mở lại iloader rồi đăng nhập; chưa được thì đặt lại lần nữa |
+| Không thấy iPhone | Mở khóa máy, chọn Tin cậy, đổi cáp hoặc cổng USB, bấm "Làm mới các thiết bị" (Refresh Devices) |
+| Đã đạt số lượng chứng chỉ | Để iloader thu hồi chứng chỉ cũ rồi tiếp tục. App đã cài bằng chứng chỉ cũ có thể ngừng mở được, khi đó cài lại |
+| Lỗi keyring trên Ubuntu | Trong Cài đặt của iloader, bật "Không sử dụng chuỗi khóa (keyring)". Chứng chỉ khi đó nằm trên ổ đĩa, kém an toàn hơn, nên chỉ dùng với Apple ID phụ |
 
 App hết hạn sau 7 ngày. Cài ngay trước hôm demo một ngày để còn thời gian xử lý lỗi.
 
