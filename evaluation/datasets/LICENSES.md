@@ -26,6 +26,6 @@ Hiện mới có checksum cho FLEURS trong `sources.json`. Các nguồn khác ph
 
 ## Quy tắc chung
 
-- Không commit audio, trừ fixture test nhỏ có license cho phép (tổng dưới 5 MB).
+- Không commit audio, trừ fixture test nhỏ có license cho phép (tổng dưới 5 MB), và audio CC BY 4.0 của benchmark ASR trong `benchmark/data/` (FLEURS và bộ ồn tạo từ nó).
 - Audio tải về nằm trong `datasets/raw/` (đã ignore).
 - Mỗi file dùng để đánh giá phải có một dòng trong `manifest.csv`, chạy `check_manifest.py` trước khi commit.

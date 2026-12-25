@@ -28,6 +28,8 @@ build/
 *.opus
 *.webm
 *.flac
+# Ngoại lệ: audio CC BY 4.0 của benchmark ASR (evaluation/benchmark/data/README.md)
+!evaluation/benchmark/data/**/*.flac
 evaluation/datasets/raw/
 evaluation/datasets/private/
 models/

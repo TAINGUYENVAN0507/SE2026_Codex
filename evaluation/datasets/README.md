@@ -15,7 +15,7 @@ Dữ liệu dùng để đánh giá ASR, diarization và tóm tắt (AI-10).
 | `consent_form.md` | Mẫu phiếu đồng ý cho các buổi ghi âm của nhóm (SH-01) |
 | `refs/` | Transcript tham chiếu `<id>.txt` và nhãn speaker `<id>.rttm` của dữ liệu public, kèm `CHANGELOG.md` |
 | `private/` | Audio, transcript, RTTM của cuộc họp nội bộ theo consent, **không commit** (repo public) |
-| `raw/` | Audio đã tải, **không commit** |
+| `raw/` | Audio đã tải, **không commit**. Phần được phép đăng lại nằm ở [`benchmark/data/`](../benchmark/data/README.md) |
 
 ## Dùng nhanh
 
