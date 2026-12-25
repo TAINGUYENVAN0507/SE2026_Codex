@@ -81,6 +81,8 @@ scripts/demo_local.sh start --lan
 
 Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:5173`. Điện thoại và máy này phải cùng Wi-Fi.
 
+- Trên Android 17 trở lên, chọn **Cho phép** khi app hỏi quyền truy cập mạng nội bộ để kết nối tới IP riêng hoặc tên `.local`.
+- Nếu cần chọn máy chủ khác trước khi đăng nhập, bấm **Đổi máy chủ** trên trang đăng nhập trong app.
 - Wi-Fi của trường thường chặn các máy gọi nhau. Khi đó bật điểm phát sóng trên điện thoại, cho máy chạy demo vào mạng đó, rồi chạy lại lệnh trên để lấy địa chỉ mới.
 - Tường lửa của máy chạy demo phải mở cổng 5173. Trên Ubuntu có bật ufw: `sudo ufw allow 5173/tcp`, demo xong thì `sudo ufw delete allow 5173/tcp`.
 - iPhone hỏi quyền tìm thiết bị trong mạng cục bộ: chọn Cho phép, rồi bấm Kết nối lần nữa.
@@ -89,12 +91,16 @@ Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:51
 ## 5. Quyền riêng tư
 
 - Chỉ ghi âm sau khi tích ô đồng ý và bấm nút. Lúc ghi, Android hiện thông báo cố định, iOS hiện chấm màu cam.
+- Trên Android, bật quyền micro, thông báo của app và kênh **Ghi âm**. Có thể chọn **Dừng ghi âm** từ thông báo rồi quay lại app để nghe thử.
+- Nếu app báo gián đoạn, hãy nghe lại phần đã ghi trước khi gửi. Nếu đọc file gặp lỗi, chọn **Thử lấy lại bản ghi** ngay trên trang đó. Rời trang sau khi chọn **Bỏ bản ghi** sẽ xóa bản tạm.
 - Bản ghi tạm nằm trong vùng riêng của app, không sao lưu lên đám mây, và bị xóa ngay khi trang nhận xong. Vuốt tắt app lúc đang ghi thì bản ghi bị hủy.
 - Không tự tải lên: chỉ gửi khi bấm Tạo biên bản.
 
 Chi tiết: [`privacy/data-policy.md`](privacy/data-policy.md), mục 2.
 
 ## 6. Sửa và kiểm thử
+
+Xem các ca kiểm tra ghi âm trên [Android](../mobile/e2e/android-recording.md) và [iPhone](../mobile/e2e/ios-recording.md), gồm khóa màn hình, cuộc gọi và giới hạn thời lượng của máy chủ.
 
 | Phần | File |
 |---|---|

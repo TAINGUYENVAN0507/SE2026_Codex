@@ -27,3 +27,11 @@
 - **Việc:** xem `mobile/server-address-cases.tsv`, `ServerAddress.java`, `ServerAddress.swift` và mục 2 của `docs/privacy/data-policy.md`. Tìm địa chỉ nào ngoài mạng nội bộ mà vẫn được nhận qua `http`, hoặc dữ liệu cuộc họp nào còn lại trên điện thoại mà chính sách chưa ghi.
 - **Xong khi:** mỗi chỗ thiếu là một dòng mới trong bảng ca test hoặc trong chính sách. Không thấy gì thì ghi "không có" vào file này.
 - **Message:** `test(mobile): cover more server addresses (FE-23)`
+
+## 4. Bổ sung ngày 25/12 theo yêu cầu mở rộng ghi âm cho cả Android và iOS (FE-23)
+
+- [x] `7873045` Bảo vệ bản ghi chưa gửi trên giao diện chung, cho thử đọc lại và dùng giới hạn từ máy chủ.
+- [x] `5693651` Cập nhật bộ ghi iOS để xử lý gián đoạn và chuyển việc đọc file sang hàng đợi nền.
+- [x] `af016f4` Cập nhật dịch vụ ghi âm Android, nút dừng trên thông báo và quyền mạng nội bộ. Đã build APK và xác minh chữ ký bản debug.
+
+Chưa chạy Xcode hoặc thử trên điện thoại thật. Các kiểm tra tự động không thay thế việc thử ba mạng ở mục 1.
