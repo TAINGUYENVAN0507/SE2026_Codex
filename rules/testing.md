@@ -32,7 +32,7 @@ Ví dụ đã có: `test_rt01_stage_timeout_kills_subprocess`, `test_rt02_diariz
 
 ## Dữ liệu test
 
-- Không commit audio thật. Audio cho test được sinh lúc chạy bằng ffmpeg (xem `pipeline/tests/edge/conftest.py`), hoặc là fixture nhỏ có license cho phép (tổng dưới 5 MB).
+- Không commit audio thật. Audio cho test được sinh lúc chạy bằng ffmpeg (xem `pipeline/tests/edge/conftest.py`), hoặc là fixture nhỏ có license cho phép (tổng dưới 5 MB). Ngoại lệ: audio CC BY 4.0 của benchmark ASR trong `evaluation/benchmark/data/`.
 - Text mẫu do nhóm tự viết, không lấy từ cuộc họp thật. Fixture JSON lấy từ `contracts/fixtures/`.
 - Test privacy dùng chuỗi canary (ví dụ `CANARY_TRANSCRIPT_7f3a`) để chứng minh dữ liệu người dùng không lọt vào log hay file lỗi.
 

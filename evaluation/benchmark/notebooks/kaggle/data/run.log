@@ -1,0 +1,29 @@
+[{"stream_name":"stdout","time":1.522437346,"data":"$ curl -sSfL -o /tmp/tools/micromamba.tar.bz2 https://micro.mamba.pm/api/micromamba/linux-64/latest\n"}
+,{"stream_name":"stdout","time":2.438482027,"data":"$ tar -xjf /tmp/tools/micromamba.tar.bz2 -C /tmp/tools bin/micromamba\n"}
+,{"stream_name":"stdout","time":3.684338152,"data":"$ /tmp/tools/bin/micromamba create -y -q -p /tmp/tools/ffmpeg -c conda-forge --override-channels ffmpeg=4.4.0=hca11adc_0\n"}
+,{"stream_name":"stdout","time":27.552835822,"data":"$ /usr/bin/python3 -m pip install -q uv\n"}
+,{"stream_name":"stdout","time":35.866225372,"data":"$ git clone -q --depth 1 --branch feat/asr-benchmark https://github.com/TAINGUYENVAN0507/SE2026_Codex.git /tmp/repo\n"}
+,{"stream_name":"stdout","time":37.86400022,"data":"$ git log --oneline -1\n"}
+,{"stream_name":"stdout","time":37.872174049,"data":"77cdfaf style(evaluation): keep the K1 text within the line limit (AI-11)\n"}
+,{"stream_name":"stdout","time":37.873877615,"data":"$ uv sync -q --frozen --no-dev --python 3.12 --extra asr\n"}
+,{"stream_name":"stdout","time":55.198214607,"data":"$ uv run -q --frozen --python 3.12 --group bench-data python datasets/download.py fleurs_vi_test_tsv fleurs_vi_test_audio\n"}
+,{"stream_name":"stdout","time":72.655029109,"data":"fleurs_vi_test_tsv: đang tải https://huggingface.co/datasets/google/fleurs/resolve/main/data/vi_vn/test.tsv\n"}
+,{"stream_name":"stdout","time":72.655078725,"data":"fleurs_vi_test_audio: đang tải https://huggingface.co/datasets/google/fleurs/resolve/main/data/vi_vn/audio/test.tar.gz\n"}
+,{"stream_name":"stdout","time":72.673883192,"data":"$ /tmp/repo/pipeline/.venv/bin/python -c import sys; sys.path.insert(0, 'benchmark'); import asr_suites as s;from huggingface_hub import snapshot_download as get;get(s.VIMD, repo_type='dataset', revision=s.VIMD_REVISION, allow_patterns='data/test-*.parquet', local_dir=s.RAW / 'vimd_test' / 'source')\n"}
+,{"stream_name":"stderr","time":103.404061401,"data":"\rFetching 14 files:   0%|          | 0/14 [00:00\u003c?, ?it/s]\rFetching 14 files:   7%|▋         | 1/14 [00:03\u003c00:51,  3.93s/it]\rFetching 14 files:  14%|█▍        | 2/14 [00:04\u003c00:20,  1.68s/it]\rFetching 14 files:  29%|██▊       | 4/14 [00:05\u003c00:09,  1.01it/s]\rFetching 14 files:  36%|███▌      | 5/14 [00:10\u003c00:21,  2.38s/it]\rFetching 14 files:  57%|█████▋    | 8/14 [00:10\u003c00:06,  1.06s/it]\rFetching 14 files:  71%|███████▏  | 10/14 [00:11\u003c00:02,  1.34it/s]\rFetching 14 files:  79%|███████▊  | 11/14 [00:29\u003c00:12,  4.23s/it]\rFetching 14 files: 100%|██████████| 14/14 [00:29\u003c00:00,  2.09s/it]\n"}
+,{"stream_name":"stdout","time":103.522072375,"data":"$ uv run -q --frozen --python 3.12 --group bench-data python benchmark/asr_suites.py fleurs vimd noisy long ggroup speed\n"}
+,{"stream_name":"stdout","time":146.566407941,"data":"manifest-bench-fleurs.csv: 187 clip, 39.9 phút\n"}
+,{"stream_name":"stdout","time":146.566464478,"data":"manifest-bench-vimd.csv: 126 clip, 41.4 phút\n"}
+,{"stream_name":"stdout","time":146.566473418,"data":"manifest-bench-noisy.csv: 90 clip, 18.9 phút\n"}
+,{"stream_name":"stdout","time":146.566479701,"data":"long: 5 file\n"}
+,{"stream_name":"stdout","time":146.566485179,"data":"manifest-bench-ggroup.csv: 200 clip, 11.4 phút\n"}
+,{"stream_name":"stdout","time":146.566490828,"data":"speed: 14 clip, 190 giây\n"}
+,{"stream_name":"stdout","time":146.720704906,"data":"$ git diff --exit-code --stat\n"}
+,{"stream_name":"stdout","time":149.149882732,"data":"data.tar: 1123 file\n"}
+,{"stream_name":"stderr","time":152.200845255,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":152.200886584,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":152.696645257,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":152.696685891,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":154.055465438,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":155.733340055,"data":"[NbConvertApp] Writing 326011 bytes to __results__.html\n"}
+]

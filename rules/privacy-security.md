@@ -14,6 +14,7 @@
 | Dữ liệu | Commit? | Để ở đâu |
 |---|---|---|
 | Audio của bất kỳ ai | Không | Máy cá nhân. Audio dùng để đánh giá để ở `evaluation/datasets/private/audio/`. |
+| Audio public có license cho phân phối lại (FLEURS, CC BY 4.0), dùng trong benchmark ASR | Có, kèm ghi nguồn | `evaluation/benchmark/data/` |
 | Transcript và RTTM của cuộc họp nội bộ | Không | `evaluation/datasets/private/refs/` |
 | Phiếu consent đã ký | Không | Ngoài repo. `manifest.csv` chỉ ghi mã phiếu. |
 | Transcript tham chiếu của dữ liệu public (FLEURS…) | Có, kèm ghi nguồn | `evaluation/datasets/refs/` |
