@@ -1,3 +1,5 @@
+import { Wave, SymbolIcon } from '../../components/PhoneUI'
+import { usePhone } from '../../components/usePhone'
 import {
   forwardRef,
   useEffect,
@@ -46,6 +48,7 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
   },
   ref,
 ) {
+  const phone = usePhone()
   const localUrl = useObjectUrl(file)
   const url = localUrl || src
   const hasSource = Boolean(file || src)
@@ -236,17 +239,21 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
           className="waveform"
           style={{ '--progress': `${ratio * 100}%` } as React.CSSProperties}
         >
-          <div className="waveform-bars" aria-hidden="true">
-            {Array.from({ length: 180 }, (_, i) => (
-              <i
-                key={i}
-                className={i / 180 <= ratio ? 'heard' : ''}
-                style={{
-                  height: `${10 + Math.abs(Math.sin(i * 1.73) * Math.cos(i * 0.39)) * 36}px`,
-                }}
-              />
-            ))}
-          </div>
+          {phone ? (
+            <Wave count={49} progress={ratio} phase={0} />
+          ) : (
+            <div className="waveform-bars" aria-hidden="true">
+              {Array.from({ length: 180 }, (_, i) => (
+                <i
+                  key={i}
+                  className={i / 180 <= ratio ? 'heard' : ''}
+                  style={{
+                    height: `${10 + Math.abs(Math.sin(i * 1.73) * Math.cos(i * 0.39)) * 36}px`,
+                  }}
+                />
+              ))}
+            </div>
+          )}
           <input
             aria-label="Tua bản ghi"
             type="range"
@@ -272,8 +279,14 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
               onClick={() => seek(position - 10)}
               disabled={!duration}
             >
-              <SkipBackIcon />
-              <span>10</span>
+              {phone ? (
+                <SymbolIcon name="replay" size={27} />
+              ) : (
+                <>
+                  <SkipBackIcon />
+                  <span>10</span>
+                </>
+              )}
             </button>
             <button
               className="play-button"
@@ -287,7 +300,9 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
               onClick={() => void toggle()}
               disabled={!duration}
             >
-              {playing ? (
+              {phone ? (
+                <SymbolIcon name={playing ? 'pause' : 'play'} size={29} />
+              ) : playing ? (
                 <PauseIcon weight="fill" />
               ) : (
                 <PlayIcon weight="fill" />
@@ -306,7 +321,10 @@ export const AudioPlayer = forwardRef<PlayerHandle, Props>(function AudioPlayer(
           </div>
           <div className="play-time mono">
             <strong>{formatTime(position)}</strong>
-            <span>/ {formatTime(duration)}</span>
+            <span>
+              {!phone && '/ '}
+              {formatTime(duration)}
+            </span>
           </div>
           <span className="current-speaker">
             {(file || speaker) && (

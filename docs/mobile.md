@@ -81,21 +81,37 @@ scripts/demo_local.sh start --lan
 
 Dòng cuối in ra địa chỉ để nhập vào app, ví dụ `192.168.1.20:5173`. Điện thoại và máy này phải cùng Wi-Fi.
 
+- Trên Android 17 trở lên, chọn **Cho phép** khi app hỏi quyền truy cập mạng nội bộ để kết nối tới IP riêng hoặc tên `.local`.
+- Nếu cần chọn máy chủ khác trước khi đăng nhập, bấm **Đổi máy chủ** trên trang đăng nhập trong app.
 - Wi-Fi của trường thường chặn các máy gọi nhau. Khi đó bật điểm phát sóng trên điện thoại, cho máy chạy demo vào mạng đó, rồi chạy lại lệnh trên để lấy địa chỉ mới.
 - Tường lửa của máy chạy demo phải mở cổng 5173. Trên Ubuntu có bật ufw: `sudo ufw allow 5173/tcp`, demo xong thì `sudo ufw delete allow 5173/tcp`.
 - iPhone hỏi quyền tìm thiết bị trong mạng cục bộ: chọn Cho phép, rồi bấm Kết nối lần nữa.
 - Điện thoại ở mạng khác, dùng 4G/5G, hoặc máy của người khác trong nhóm: chạy `scripts/demo_local.sh start --public` rồi nhập địa chỉ `https://….trycloudflare.com` in ra. Địa chỉ này mở được cả web lẫn app ([giới hạn và cách đóng](deploy/README.md#mở-ra-internet)).
 - Máy chủ ngoài mạng nội bộ phải dùng `https`; app từ chối `http` ra Internet. Bản Docker Compose chạy chế độ production, cookie đăng nhập chỉ đi qua `https`, nên cũng cần `https`.
 
+### Dùng giao diện điện thoại
+
+- Từ **Cuộc họp**, chọn **+** để ghi âm hoặc tải tệp. Danh sách **Tất cả** gộp cuộc họp của bạn và cuộc họp được chia sẻ, xếp theo ngày tạo ở Việt Nam.
+- Trong biên bản, chuyển giữa **Tóm tắt**, **Bản chép** và **Việc cần làm**. Bấm **…** cạnh tên cuộc họp để xem các thao tác như chia sẻ và xuất tệp theo quyền của bạn.
+- Bấm ảnh đại diện để đổi chế độ tối, đổi máy chủ hoặc đăng xuất. Công tắc **Thông báo** chỉ điều khiển số tin chưa đọc ở thanh điều hướng.
+- Giao diện được tải từ máy chủ. Cập nhật frontend để thấy bố cục mới. Trên iPhone, cần cài bản iOS mới để dùng nút tạm dừng và xem mức âm thanh từ micro.
+
 ## 5. Quyền riêng tư
 
 - Chỉ ghi âm sau khi tích ô đồng ý và bấm nút. Lúc ghi, Android hiện thông báo cố định, iOS hiện chấm màu cam.
+- Trên Android, bật quyền micro, thông báo của app và kênh **Ghi âm**. Có thể chọn **Dừng ghi âm** từ thông báo rồi quay lại app để nghe thử.
+- Trên Android và iOS, chọn **Tạm dừng** rồi **Tiếp tục** để ghi tiếp. Đồng hồ không tính thời gian nghỉ. Chọn **Kết thúc** để nghe thử trước khi gửi. Bộ ghi dừng trước giới hạn thời lượng do máy chủ đặt. Android còn kiểm tra giới hạn dung lượng trong lúc ghi.
+- Khi giao diện tải lại trong cùng tiến trình Android, chỉ đúng tài khoản và máy chủ mới nhận lại được bản ghi chưa chuyển xong. Sau khi dừng, bản tạm chờ nhận tối đa 30 phút. Đóng hẳn app hoặc đã nhận xong file thì không thể khôi phục.
+- Nếu app báo gián đoạn, hãy nghe lại phần đã ghi trước khi gửi. Nếu đọc file gặp lỗi, chọn **Thử lấy lại bản ghi** ngay trên trang đó. Rời trang sau khi chọn **Bỏ bản ghi** sẽ xóa bản tạm.
 - Bản ghi tạm nằm trong vùng riêng của app, không sao lưu lên đám mây, và bị xóa ngay khi trang nhận xong. Vuốt tắt app lúc đang ghi thì bản ghi bị hủy.
 - Không tự tải lên: chỉ gửi khi bấm Tạo biên bản.
+- Nếu mất mạng trong lúc gửi trên Android, giữ trang mở. App có thể thử gửi lại một lần trong 30 giây sau khi xác nhận lại tài khoản. Chọn **Hủy tải lên** để dừng chờ.
 
 Chi tiết: [`privacy/data-policy.md`](privacy/data-policy.md), mục 2.
 
 ## 6. Sửa và kiểm thử
+
+Xem các ca kiểm tra ghi âm trên [Android](../mobile/e2e/android-recording.md) và [iPhone](../mobile/e2e/ios-recording.md), gồm khóa màn hình, cuộc gọi và giới hạn thời lượng của máy chủ.
 
 | Phần | File |
 |---|---|

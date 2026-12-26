@@ -427,6 +427,17 @@ function EditableRemoteTasks({
   const items = query.data.items ?? []
   return (
     <>
+      <div className="phone-only tasks-progress">
+        <strong>
+          Đã xong {items.filter((item) => item.status === 'done').length}/
+          {items.length}
+        </strong>
+        <progress
+          max={items.length || 1}
+          value={items.filter((item) => item.status === 'done').length}
+          aria-label="Tiến độ công việc"
+        />
+      </div>
       <div className="notes-status">
         {items.filter((item) => item.status === 'open').length} việc cần làm ·{' '}
         {items.filter((item) => item.status === 'done').length} hoàn thành

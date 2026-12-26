@@ -57,6 +57,74 @@ const form = {
 }
 
 describe('FE-05 XHR upload', () => {
+  it('có mạng trở lại thì kiểm tra tài khoản và gửi lại đúng một lần với cùng khóa', async () => {
+    globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest
+    const waiting = vi.fn()
+    const sameAccount = vi.fn().mockResolvedValue(true)
+    const upload = uploadMeeting(file, form, 'key', vi.fn(), undefined, {
+      waiting,
+      sameAccount,
+    })
+    FakeXHR.instances[0].onerror?.()
+    expect(waiting).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(FakeXHR.instances).toHaveLength(2))
+    expect(sameAccount).toHaveBeenCalledOnce()
+    expect(FakeXHR.instances[1].headers['Idempotency-Key']).toBe('key')
+    expect(FakeXHR.instances[1].body?.get('file')).toBe(file)
+    FakeXHR.instances[1].onerror?.()
+    await expect(upload.promise).rejects.toBeInstanceOf(Error)
+    expect(waiting).toHaveBeenCalledOnce()
+  })
+
+  it('không gửi lại sau khi đổi tài khoản hoặc hủy tải lên', async () => {
+    globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest
+    const sameAccount = vi.fn().mockResolvedValue(false)
+    const options = { waiting: vi.fn(), sameAccount }
+    const upload = uploadMeeting(file, form, 'one', vi.fn(), undefined, options)
+    FakeXHR.instances[0].onerror?.()
+    window.dispatchEvent(new Event('online'))
+    await expect(upload.promise).rejects.toBeInstanceOf(Error)
+    const canceled = uploadMeeting(
+      file,
+      form,
+      'two',
+      vi.fn(),
+      undefined,
+      options,
+    )
+    FakeXHR.instances[1].onerror?.()
+    canceled.abort()
+    window.dispatchEvent(new Event('online'))
+    await expect(canceled.promise).rejects.toMatchObject({
+      code: 'UPLOAD_CANCELLED',
+    })
+    expect(sameAccount).toHaveBeenCalledOnce()
+    expect(FakeXHR.instances).toHaveLength(2)
+  })
+
+  it('hết 30 giây ngoại tuyến thì ngừng chờ mạng', async () => {
+    vi.useFakeTimers()
+    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest
+      const sameAccount = vi.fn().mockResolvedValue(true)
+      const upload = uploadMeeting(file, form, 'key', vi.fn(), undefined, {
+        waiting: vi.fn(),
+        sameAccount,
+      })
+      FakeXHR.instances[0].onerror?.()
+      vi.advanceTimersByTime(30_000)
+      await expect(upload.promise).rejects.toBeInstanceOf(Error)
+      window.dispatchEvent(new Event('online'))
+      expect(sameAccount).not.toHaveBeenCalled()
+    } finally {
+      offline.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('sends multipart with consent and idempotency key; reports progress', async () => {
     globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest
     const onProgress = vi.fn()

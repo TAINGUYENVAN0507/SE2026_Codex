@@ -5,32 +5,69 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Biên bản</title>
     <style>
-      :root { color: #202226; background: #f6f7f9; font: 16px/1.5 -apple-system, system-ui, Roboto, sans-serif; }
+      :root {
+        --bg: #f6f7f9;
+        --surface: #fff;
+        --ink: #202226;
+        --line: #e3e5e9;
+        --muted: #636b78;
+        --error: #af262d;
+        color: #202226;
+        background: var(--bg);
+        font: 16px/1.5 -apple-system, system-ui, Roboto, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #101113;
+          --surface: #202226;
+          --ink: #f6f7f9;
+          --line: #34363b;
+          --muted: #abb1bb;
+          --error: #ff9696;
+          color: #f1f2ff;
+        }
+      }
       * { box-sizing: border-box; }
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-      main { width: 100%; max-width: 400px; }
-      svg { width: 52px; height: 52px; }
-      h1 { margin: 20px 0 8px; font-size: 26px; line-height: 1.25; }
-      p { margin: 0 0 24px; color: #636b78; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: calc(24px + env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+                 calc(24px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+      }
+      main { width: min(100%, 400px); min-width: 0; overflow-wrap: anywhere; }
+      .brand { display: flex; gap: 12px; align-items: center; font-size: 22px; font-weight: 700; letter-spacing: -.6px; }
+      .brand img { width: 32px; height: 32px; }
+      h1 { margin: 32px 0 8px; font-size: clamp(26px, 7.6vw, 32px); letter-spacing: -1px; line-height: 1.25; }
+      p { margin: 0 0 28px; color: var(--muted); }
       label { display: block; margin-bottom: 8px; font-weight: 600; }
-      input, button { width: 100%; min-height: 48px; border-radius: 8px; font: inherit; }
-      input { padding: 0 14px; border: 1px solid #c9cdd4; background: #fff; color: inherit; }
-      input:focus-visible, button:focus-visible { outline: 3px solid #f3a58f; outline-offset: 2px; }
-      button { margin-top: 14px; border: 0; background: #202226; color: #fff; font-weight: 600; }
+      input, button { width: 100%; min-height: 54px; border-radius: 15px; font: inherit; }
+      input { padding: 0 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; }
+      input:focus, button:focus-visible { outline: 2px solid #de461d; outline-offset: 2px; }
+      button { margin-top: 24px; border: 0; background: var(--ink); color: var(--bg); font-weight: 600; border-radius: 18px; }
       button:disabled { opacity: 0.55; }
-      #message { margin: 16px 0 0; color: #a12c10; }
-      small { display: block; margin-top: 8px; color: #636b78; }
+      #message { margin: 16px 0 0; color: var(--error); }
+      small { display: block; margin-top: 10px; color: var(--muted); }
+      @media (max-height: 520px) {
+        .brand { display: none; }
+        h1 { margin-top: 0; }
+      }
     </style>
   </head>
   <body>
     <main>
-      <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#202226" /><path d="M12 21v6m6-13v20m6-25v30m6-22v16m6-13v10" stroke="#fff" stroke-width="2.5" stroke-linecap="round" /></svg>
+      <div class="brand">
+        <img alt="" width="32" height="32" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIj48cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHJ4PSIxMCIgZmlsbD0iI0RFNDYxRCIvPjxyZWN0IHg9IjYuMCIgeT0iMTIuMCIgd2lkdGg9IjIuNiIgaGVpZ2h0PSI4IiByeD0iMS4zIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjEwLjQiIHk9IjguMCIgd2lkdGg9IjIuNiIgaGVpZ2h0PSIxNiIgcng9IjEuMyIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSIxNC44IiB5PSI1LjAiIHdpZHRoPSIyLjYiIGhlaWdodD0iMjIiIHJ4PSIxLjMiIGZpbGw9IndoaXRlIi8+PHJlY3QgeD0iMTkuMiIgeT0iMTAuMCIgd2lkdGg9IjIuNiIgaGVpZ2h0PSIxMiIgcng9IjEuMyIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSIyMy42IiB5PSIxMi41IiB3aWR0aD0iMi42IiBoZWlnaHQ9IjciIHJ4PSIxLjMiIGZpbGw9IndoaXRlIi8+PC9zdmc+" />
+        Biên bản
+      </div>
       <h1>Kết nối máy chủ</h1>
-      <p>Nhập địa chỉ máy chủ Biên bản của nhóm bạn. Ứng dụng sẽ nhớ cho lần sau.</p>
+      <p>Nhập địa chỉ nhóm bạn cung cấp. Ứng dụng sẽ nhớ địa chỉ này cho lần sau.</p>
       <form id="form" novalidate>
         <label for="address">Địa chỉ máy chủ</label>
-        <input id="address" type="url" inputmode="url" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="hint message" />
-        <small id="hint">Ví dụ: 192.168.1.20:5173 (cùng Wi-Fi) hoặc https://hop.example.vn</small>
+        <input id="address" type="url" inputmode="url" placeholder="https://hop.example.vn" enterkeyhint="go" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="hint message" />
+        <small id="hint">Nếu cùng Wi-Fi, bạn có thể nhập IP và cổng, ví dụ 192.168.1.20:5173.</small>
         <button id="submit" type="submit">Kết nối</button>
         <p id="message" role="alert" hidden></p>
       </form>
@@ -80,6 +117,11 @@
         submit.disabled = true
         submit.textContent = 'Đang kết nối…'
         try {
+          const host = new URL(server).hostname
+          if (window.Capacitor.getPlatform?.() === 'android' && PRIVATE_HOST.test(host) &&
+              host !== 'localhost' && !host.startsWith('127.')) {
+            await call('MeetingApp', 'ensureLocalNetwork')
+          }
           const reply = await call('CapacitorHttp', 'request', {
             url: `${server}/api/v1/config`,
             method: 'GET',
@@ -89,8 +131,10 @@
           })
           if (reply.status !== 200 || !reply.data?.max_upload_mb) throw new Error('không phải Biên bản')
           await call('MeetingApp', 'setServer', { url: server })
-        } catch {
-          say(
+        } catch (error) {
+          if (error?.code === 'LOCAL_NETWORK_DENIED') {
+            say('Cần quyền truy cập mạng nội bộ. Hãy bật quyền này trong Cài đặt của ứng dụng rồi thử lại.')
+          } else say(
             `Không kết nối được ${server}. Kiểm tra máy chủ đang chạy và điện thoại cùng mạng Wi-Fi. ` +
               'Nếu điện thoại hỏi quyền dùng mạng nội bộ, chọn Cho phép rồi thử lại.',
           )

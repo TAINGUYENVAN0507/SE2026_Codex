@@ -1,3 +1,5 @@
+import { usePhone } from '../../components/usePhone'
+import { SymbolIcon } from '../../components/PhoneUI'
 import { randomId } from '../native/randomId'
 import { useState } from 'react'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
@@ -28,6 +30,8 @@ export function NotesPanel({
   remote?: boolean
 }) {
   // Chỉ mở panel khi cần, rồi giữ state trong phiên khi chuyển tab.
+  const phone = usePhone()
+  const previewTasks = phone && tab === 'summary' && meeting.status === 'ready'
   const readOnly = meeting.access === 'viewer'
   const [opened, setOpened] = useState({
     summary: tab === 'summary',
@@ -77,10 +81,16 @@ export function NotesPanel({
         )}
       </div>
       <div className="notes-scroll">
+        {phone && tab === 'summary' && (
+          <h2 className="summary-title">
+            <SymbolIcon name="spark" size={24} />
+            Tóm tắt AI
+          </h2>
+        )}
         {remote ? (
           <>
             {opened.summary && (
-              <div hidden={tab !== 'summary'}>
+              <div className="summary-content" hidden={tab !== 'summary'}>
                 <RemoteSummary
                   meeting={meeting}
                   onSeek={onSeek}
@@ -88,8 +98,20 @@ export function NotesPanel({
                 />
               </div>
             )}
-            {opened.tasks && (
-              <div hidden={tab !== 'tasks'}>
+            {(opened.tasks || previewTasks) && (
+              <div
+                className="phone-task-area"
+                hidden={tab !== 'tasks' && !previewTasks}
+              >
+                {previewTasks && (
+                  <button
+                    className="tasks-heading"
+                    onClick={() => setTab('tasks')}
+                  >
+                    Việc cần làm
+                    <SymbolIcon name="forward" />
+                  </button>
+                )}
                 <RemoteTasks
                   meeting={meeting}
                   onSeek={onSeek}

@@ -173,7 +173,7 @@ export async function twoTabConflict(
     await second
       .getByRole('navigation', { name: 'Nội dung cuộc họp' })
       .getByRole('button', {
-        name: kind === 'task' ? 'Công việc' : 'Tóm tắt',
+        name: kind === 'task' ? 'Việc cần làm' : 'Tóm tắt',
         exact: true,
       })
       .click()
@@ -229,7 +229,7 @@ export async function twoTabConflict(
       await second
         .getByRole('navigation', { name: 'Nội dung cuộc họp' })
         .getByRole('button', {
-          name: kind === 'task' ? 'Công việc' : 'Tóm tắt',
+          name: kind === 'task' ? 'Việc cần làm' : 'Tóm tắt',
           exact: true,
         })
         .click()

@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { usePhonePreference } from './phonePreferences'
 import { Outlet, useLocation } from 'react-router-dom'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import { ConnectivityNotice } from './ConnectivityNotice'
@@ -5,6 +7,13 @@ import { usesMockApi } from '../api/mockMode'
 
 export function AppShell() {
   const location = useLocation()
+  const [dark] = usePhonePreference('dark')
+  useEffect(() => {
+    document.documentElement.dataset.phoneTheme = dark ? 'dark' : 'light'
+    return () => {
+      delete document.documentElement.dataset.phoneTheme
+    }
+  }, [dark])
   return (
     <>
       {/* Chỉ báo bản xem thử khi dữ liệu là dữ liệu mẫu; khi gọi API thật thì không có dải này. */}

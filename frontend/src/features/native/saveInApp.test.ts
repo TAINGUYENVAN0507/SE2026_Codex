@@ -29,7 +29,20 @@ describe('xuất biên bản trong app', () => {
     expect(calls[2][1]).toMatchObject({ files: ['file:///cache/xuat/a.pdf'] })
   })
 
-  it('đóng bảng chia sẻ không phải là lỗi; ghi file hỏng thì là lỗi', async () => {
+  it('báo lỗi khi không mở được bảng chia sẻ', async () => {
+    installFakeApp({
+      'Filesystem.rmdir': () => undefined,
+      'Filesystem.writeFile': () => ({ uri: 'file:///cache/xuat/a.pdf' }),
+      'Share.share': () => {
+        throw new Error('Plugin unavailable')
+      },
+    })
+    await expect(saveExport(file, 'a.pdf')).rejects.toThrow(
+      'Plugin unavailable',
+    )
+  })
+
+  it('cho phép đóng bảng chia sẻ và báo lỗi khi ghi file hỏng', async () => {
     installFakeApp({
       'Filesystem.rmdir': () => {
         throw new Error('chưa có thư mục')

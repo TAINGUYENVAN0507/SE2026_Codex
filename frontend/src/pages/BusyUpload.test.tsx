@@ -25,7 +25,9 @@ import user from '../../../contracts/fixtures/api/user_me.json'
 import config from '../../../contracts/fixtures/api/config.json'
 import created from '../../../contracts/fixtures/api/meeting_created.json'
 
-const server = setupServer()
+const server = setupServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json(user)),
+)
 const clients: QueryClient[] = []
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 beforeEach(() => {
@@ -88,6 +90,27 @@ function busy(retryAfter = '0') {
     { status: 503, headers: { 'Retry-After': retryAfter } },
   )
 }
+
+it('dừng trước khi gửi lại file nếu phiên trên máy chủ đã đổi tài khoản', async () => {
+  let requests = 0
+  server.use(
+    http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({
+        ...user,
+        user: { ...user.user, id: 'another-user' },
+      }),
+    ),
+    http.post('*/api/v1/meetings', () => {
+      requests++
+      return busy()
+    }),
+  )
+  setup()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Tài khoản đã thay đổi',
+  )
+  expect(requests).toBe(1)
+})
 
 it('AD-018: hai lần bận rồi tạo đúng một meeting, ba request cùng key', async () => {
   const keys: (string | null)[] = []

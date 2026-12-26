@@ -1,3 +1,4 @@
+import { formatDate } from './model'
 // API lưu UTC; giao diện hiển thị giờ Việt Nam theo structure/contracts.md.
 export const MEETING_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 export function meetingDay(value: string | Date): string {
@@ -17,4 +18,11 @@ export function meetingClock(value: string | Date): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(value))
+}
+
+export function dayLabel(day: string, now = new Date()) {
+  const today = meetingDay(now)
+  if (day === today) return 'Hôm nay'
+  if (day === meetingDay(new Date(now.getTime() - 86400000))) return 'Hôm qua'
+  return formatDate(day)
 }

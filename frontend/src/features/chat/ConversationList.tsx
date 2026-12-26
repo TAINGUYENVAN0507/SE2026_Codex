@@ -1,3 +1,5 @@
+import { usePhone } from '../../components/usePhone'
+import { initials } from '../meetings/model'
 import { UnreadBadge } from './UnreadBadge'
 import { NavLink } from 'react-router-dom'
 import type { ConversationData } from '../../api/client'
@@ -16,6 +18,7 @@ export function ConversationList({
   items: ConversationData[]
   meetingId?: string
 }) {
+  const phone = usePhone()
   return (
     <nav className="conversation-list" aria-label="Danh sách hội thoại">
       {items.map((c) => (
@@ -28,7 +31,9 @@ export function ConversationList({
           }
         >
           <span className="conversation-avatar" aria-hidden="true">
-            {c.title.trim().slice(0, 1).toLocaleUpperCase('vi')}
+            {phone
+              ? initials(c.title)
+              : c.title.trim().slice(0, 1).toLocaleUpperCase('vi')}
           </span>
           <span className="conversation-copy">
             <strong>{c.title}</strong>

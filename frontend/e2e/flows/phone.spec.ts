@@ -30,8 +30,8 @@ async function expectTidyTopbar(page: Page) {
     const brand = document
       .querySelector('.topbar .brand')
       ?.getBoundingClientRect()
-    const logout = document
-      .querySelector('.topbar .top-right button')
+    const profile = document
+      .querySelector('.topbar .top-right .settings-link')
       ?.getBoundingClientRect()
     const navItems = [
       ...document.querySelectorAll('.topbar nav .nav-item'),
@@ -47,12 +47,12 @@ async function expectTidyTopbar(page: Page) {
     })
     return {
       brand: brand ? { top: brand.top, right: brand.right } : null,
-      logout: logout
+      profile: profile
         ? {
-            top: logout.top,
-            left: logout.left,
-            right: logout.right,
-            height: logout.height,
+            top: profile.top,
+            left: profile.left,
+            right: profile.right,
+            height: profile.height,
           }
         : null,
       navItems,
@@ -60,23 +60,24 @@ async function expectTidyTopbar(page: Page) {
   })
 
   expect(layout.brand).not.toBeNull()
-  expect(layout.logout).not.toBeNull()
-  // Thương hiệu và nút đăng xuất nằm gọn cùng hàng đầu, không chồng lên nhau.
-  expect(Math.abs(layout.brand!.top - layout.logout!.top)).toBeLessThan(20)
-  expect(layout.logout!.left).toBeGreaterThan(layout.brand!.right)
-  expect(layout.logout!.right).toBeLessThanOrEqual(390.5)
-  expect(layout.logout!.height).toBeGreaterThanOrEqual(44)
+  expect(layout.profile).not.toBeNull()
+  // Thương hiệu và ảnh đại diện nằm gọn cùng hàng đầu, không chồng lên nhau.
+  expect(Math.abs(layout.brand!.top - layout.profile!.top)).toBeLessThan(20)
+  expect(layout.profile!.left).toBeGreaterThan(layout.brand!.right)
+  expect(layout.profile!.right).toBeLessThanOrEqual(390.5)
+  expect(layout.profile!.height).toBeGreaterThanOrEqual(44)
 
-  // Ba mục điều hướng nằm tách bạch, không dính sát nhau và đủ vùng bấm.
+  // Ba mục điều hướng nằm tách bạch, không chồng lên nhau và đủ vùng bấm.
   expect(layout.navItems).toHaveLength(3)
   for (let i = 0; i < layout.navItems.length; i++) {
     const item = layout.navItems[i]
+    expect(item.top).toBeGreaterThan(700)
     expect(item.height).toBeGreaterThanOrEqual(44)
     expect(item.right).toBeLessThanOrEqual(390.5)
     if (i > 0) {
       const prev = layout.navItems[i - 1]
       expect(Math.abs(item.top - prev.top)).toBeLessThan(4)
-      expect(item.left - prev.right).toBeGreaterThanOrEqual(4)
+      expect(item.left).toBeGreaterThanOrEqual(prev.right - 0.1)
     }
   }
 }
@@ -101,21 +102,19 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   await expectNoHorizontalScroll(page)
   await expectTidyTopbar(page)
   await expectTapReady(page.getByRole('link', { name: 'Cuộc họp mới' }))
-  await expectTapReady(
-    page.getByRole('button', { name: 'Được chia sẻ với tôi' }),
-  )
+  await expectTapReady(page.getByRole('button', { name: 'Được chia sẻ' }))
 
   // 3. Tạo cuộc họp mới và ghi âm.
   await page.getByRole('link', { name: 'Cuộc họp mới' }).click()
   await expect(
-    page.getByRole('heading', { name: 'Tạo cuộc họp mới' }),
+    page.locator('.phone-header').getByText('Cuộc họp mới'),
   ).toBeVisible()
   await expectNoHorizontalScroll(page)
-  await expectTidyTopbar(page)
-  const recordTab = page.getByRole('button', { name: 'Ghi âm' })
-  await expect(recordTab).toBeEnabled()
-  await expectTapReady(recordTab)
-  await recordTab.click()
+  await expectTapReady(page.locator('.phone-header a'))
+  await expectTapReady(page.getByRole('button', { name: 'Tải tệp lên' }))
+  await expect(
+    page.getByRole('button', { name: 'Bắt đầu ghi âm' }),
+  ).toBeDisabled()
   await page
     .getByRole('checkbox', { name: /Tôi xác nhận đã có sự đồng ý/ })
     .check()
@@ -140,7 +139,8 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   // 4. Chi tiết cuộc họp, transcript và công việc.
   const { items } = await (await page.request.get('/api/v1/meetings')).json()
   await page.goto(`/meetings/${items[0].id}`)
-  const backLink = page.locator('.detail-header .breadcrumbs a')
+  const backLink = page.locator('.phone-header a').first()
+  await page.getByRole('button', { name: 'Tùy chọn cuộc họp' }).click()
   const shareButton = page.getByRole('button', { name: 'Chia sẻ' })
   const exportButton = page.getByRole('button', { name: 'Xuất biên bản' })
   await expectTapReady(backLink)
@@ -172,6 +172,7 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   await exportButton.click()
 
   // Ô chọn người nói đủ rộng để không cắt "Chưa xác định" và giữ chữ >= 16px.
+  await page.getByRole('button', { name: 'Bản chép', exact: true }).click()
   const speakerSelect = page.locator('.segment-actions select').first()
   await expect(speakerSelect).toBeVisible()
   const selectMetrics = await speakerSelect.evaluate((el) => {
@@ -189,7 +190,7 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   expect(selectMetrics.right).toBeLessThanOrEqual(390.5)
 
   // Tab Công việc không tràn ngang và nút chính bấm được.
-  await page.getByRole('button', { name: 'Công việc' }).click()
+  await page.getByRole('button', { name: 'Việc cần làm', exact: true }).click()
   await expectTapReady(page.getByRole('button', { name: 'Thêm công việc' }), 40)
   await expectNoHorizontalScroll(page)
 
@@ -200,7 +201,12 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   ).toBeVisible()
   await expectNoHorizontalScroll(page)
   await expectTidyTopbar(page)
-  await expectTapReady(page.getByRole('button', { name: 'Tạo nhóm' }))
+  const createGroup = page.getByRole('button', { name: 'Tạo nhóm mới' })
+  await expectTapReady(createGroup)
+  await createGroup.click()
+  await expectTapReady(
+    page.getByRole('button', { name: 'Tạo nhóm', exact: true }),
+  )
   const firstGroup = page.locator('.group-directory a.resource-row').first()
   if (await firstGroup.count()) {
     await firstGroup.click()
@@ -246,6 +252,8 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
     page.getByRole('heading', { name: 'Cài đặt', exact: true }),
   ).toBeVisible()
   await expectNoHorizontalScroll(page)
-  await expectTidyTopbar(page)
+  await expectTapReady(page.getByRole('switch', { name: 'Chế độ tối' }))
+  await expectTapReady(page.getByRole('switch', { name: 'Thông báo' }))
+  await expectTapReady(page.getByRole('button', { name: 'Đăng xuất' }))
   await expectTapReady(page.getByRole('button', { name: 'Xóa tài khoản' }))
 })

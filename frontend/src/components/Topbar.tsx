@@ -7,9 +7,15 @@ import { useEndSession } from '../features/auth/useEndSession'
 import { logout } from '../api/client'
 import { isServiceBusy, serviceBusyMessage } from '../api/errors'
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
+import { SymbolIcon } from './PhoneUI'
+import { usePhone } from './usePhone'
+import { initials } from '../features/meetings/model'
 
-export function Topbar() {
+export function Topbar({
+  onRequestSignOut,
+}: { onRequestSignOut?: (proceed: () => void) => void } = {}) {
   const me = useMe()
+  const phone = usePhone()
   const endSession = useEndSession()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -36,9 +42,11 @@ export function Topbar() {
         <Brand />
         <nav aria-label="Điều hướng chính">
           <NavLink to="/meetings" className="nav-item">
+            {phone && <SymbolIcon name="wave" size={26} />}
             Cuộc họp
           </NavLink>
           <NavLink to="/groups" className="nav-item">
+            {phone && <SymbolIcon name="groups" size={26} />}
             Nhóm
           </NavLink>
           <MessagesNavItem />
@@ -48,10 +56,16 @@ export function Topbar() {
         <NavLink
           to="/settings"
           className="icon-button settings-link"
-          aria-label="Cài đặt tài khoản"
+          aria-label={
+            phone ? `Cài đặt tài khoản ${initials(name)}` : 'Cài đặt tài khoản'
+          }
           title="Cài đặt tài khoản"
         >
-          <GearSixIcon size={20} />
+          {phone ? (
+            <span className="phone-avatar">{initials(name)}</span>
+          ) : (
+            <GearSixIcon size={20} />
+          )}
         </NavLink>
         <span className="avatar dark">
           {name
@@ -63,8 +77,10 @@ export function Topbar() {
         </span>
         <span className="profile-name">{name}</span>
         <button
-          className="button quiet small"
-          onClick={() => void signOut()}
+          className="button quiet small sign-out"
+          onClick={() =>
+            onRequestSignOut ? onRequestSignOut(signOut) : void signOut()
+          }
           disabled={busy}
         >
           {busy ? 'Đang đăng xuất…' : 'Đăng xuất'}

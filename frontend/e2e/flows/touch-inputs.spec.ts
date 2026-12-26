@@ -44,7 +44,9 @@ test('FE-23: chạm vào ô nhập trên iPhone không làm trang bị phóng to
   await check('dang-nhap')
 
   await login(page)
-  await expect(page.getByPlaceholder(/^Tìm theo tiêu đề/)).toBeVisible()
+  await expect(
+    page.getByRole('textbox', { name: 'Tìm cuộc họp' }),
+  ).toBeVisible()
   await check('danh-sach')
 
   await page.goto('/meetings/new')
@@ -53,12 +55,14 @@ test('FE-23: chạm vào ô nhập trên iPhone không làm trang bị phóng to
 
   const { items } = await (await page.request.get('/api/v1/meetings')).json()
   await page.goto(`/meetings/${items[0].id}`)
+  await page.getByRole('button', { name: 'Tùy chọn cuộc họp' }).click()
+  await page.getByRole('button', { name: 'Bản chép', exact: true }).click()
   await page
     .getByRole('button', { name: /^Sửa đoạn / })
     .first()
     .click()
   await check('sua-transcript')
-  await page.getByRole('button', { name: 'Công việc' }).click()
+  await page.getByRole('button', { name: 'Việc cần làm', exact: true }).click()
   await check('cong-viec')
 
   expect(found).toEqual(

@@ -1,3 +1,6 @@
+import { Fragment } from 'react'
+import { dayLabel, meetingClock, meetingDay } from '../meetings/dateTime'
+import { usePhone } from '../../components/usePhone'
 import { useReadMarker } from './useReadMarker'
 import { SendMeetingButton } from './SendMeetingButton'
 import { useOlderMessages } from './useOlderMessages'
@@ -22,6 +25,7 @@ export function ChatThread({
   conversation?: ConversationData
   presetMeetingId?: string
 }) {
+  const phone = usePhone()
   const { lost, canUse } = useChatAccessLoss(id)
   const outbox = useChatOutbox(id, !lost, canUse),
     older = useOlderMessages(id, !lost, canUse)
@@ -153,14 +157,37 @@ export function ChatThread({
               Chưa có tin nhắn. Bắt đầu cuộc trò chuyện tại đây.
             </p>
           ) : (
-            <ol className="chat-message-list">
-              {items?.map((m) => (
-                <MessageBubble
-                  key={m.id}
-                  message={m}
-                  mine={m.sender.id === me.data?.user.id}
-                />
-              ))}
+            <ol
+              className="chat-message-list"
+              data-direct={conversation?.kind === 'direct'}
+            >
+              {items?.map((m, index) => {
+                const previous = items[index - 1]
+                const showTime =
+                  phone &&
+                  (!previous ||
+                    Date.parse(m.created_at) -
+                      Date.parse(previous.created_at) >=
+                      1800000 ||
+                    meetingDay(m.created_at) !==
+                      meetingDay(previous.created_at))
+                return (
+                  <Fragment key={m.id}>
+                    {showTime && (
+                      <li className="chat-time">
+                        <time dateTime={m.created_at}>
+                          {dayLabel(meetingDay(m.created_at))},{' '}
+                          {meetingClock(m.created_at)}
+                        </time>
+                      </li>
+                    )}
+                    <MessageBubble
+                      message={m}
+                      mine={m.sender.id === me.data?.user.id}
+                    />
+                  </Fragment>
+                )
+              })}
               {outbox.items.map((p) => (
                 <PendingBubble
                   key={p.payload.client_message_id}
