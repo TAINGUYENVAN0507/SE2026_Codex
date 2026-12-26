@@ -375,3 +375,47 @@ def test_wrong_configuration_stops_the_job_when_local_fallback_is_off(env):
     env(URL="https://a.example", FALLBACK_LOCAL="0")
     with pytest.raises(PermanentPipelineError):
         engines.asr_engine()
+
+
+def test_address_file_connects_and_disconnects_without_a_restart(env, tmp_path):
+    """Máy thuê có địa chỉ mới mỗi lần: worker đang chạy phải thấy thay đổi ở stage kế tiếp."""
+    path = tmp_path / "inference_url"
+    env(URL_FILE=str(path), TOKEN=TOKEN)
+    assert RemoteConfig.from_env() is None
+    path.write_text("https://a.example/\n", encoding="utf-8")
+    assert RemoteConfig.from_env().url == "https://a.example"
+    path.write_text("https://b.example", encoding="utf-8")
+    assert RemoteConfig.from_env().url == "https://b.example"
+    path.write_text("", encoding="utf-8")
+    assert RemoteConfig.from_env() is None
+
+
+def test_address_from_the_environment_wins_over_the_file(env, tmp_path):
+    path = tmp_path / "inference_url"
+    path.write_text("https://file.example", encoding="utf-8")
+    env(URL="https://env.example", URL_FILE=str(path), TOKEN=TOKEN)
+    assert RemoteConfig.from_env().url == "https://env.example"
+
+
+def test_stage_timeout_leaves_room_when_a_server_may_appear_later():
+    base = TimeoutPolicy.from_env({}).timeout_for(Stage.ASR, 60)
+    later = TimeoutPolicy.from_env({"INFERENCE_URL_FILE": "/không/có"}).timeout_for(Stage.ASR, 60)
+    assert later == base + 900
+
+
+class Loads:
+    def __init__(self):
+        self.loaded = 0
+
+    def warm_up(self):
+        self.loaded += 1
+
+
+@pytest.mark.parametrize("engine", [RemoteAsr, RemoteDiarizer])
+@pytest.mark.parametrize(("fallback", "loaded"), [(True, 1), (False, 0)])
+def test_warm_up_loads_the_local_model_kept_for_fallback(engine, fallback, loaded):
+    """Máy thuê tắt giữa buổi demo: cuộc họp đầu tiên không phải chờ laptop đọc model từ đĩa."""
+    local = Loads()
+    config = RemoteConfig("https://a.example", TOKEN, fallback_local=fallback)
+    engine(config, lambda: local).warm_up()
+    assert local.loaded == loaded
