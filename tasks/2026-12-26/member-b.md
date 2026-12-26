@@ -4,9 +4,10 @@ Theo yêu cầu cập nhật giao diện điện thoại, tiếp nối phần gh
 
 - [x] `975d33f` Cho phép tạm dừng và tiếp tục ghi trên iOS, gửi mức âm về giao diện, cập nhật màn hình kết nối và các ca kiểm tra trên iPhone.
 - [x] `17f5146` Áp dụng thiết kế Biên bản cho giao diện điện thoại, thêm chế độ tối và cập nhật các kiểm thử liên quan.
+- [x] `0c5199d` Giới hạn nguồn nghe thử ở URL blob, kiểm tra thu hồi khi thay tệp và bổ sung kiểm thử giao diện điện thoại theo phản hồi CI của PR #153.
 
 ## Kiểm tra
 
-- `frontend/` đạt `npm run lint`, `npm run format:check -- --end-of-line auto`, `npm run typecheck`, `npm run build` và `npm test` (663/663). Vite cảnh báo kích thước gói JavaScript chính.
+- `frontend/` đạt `npm run lint`, `npm run format:check -- --end-of-line auto`, `npm run typecheck`, `npm run build` và `npm run test:coverage -- --pool=threads` (669/669, 92,33% dòng và 85,38% nhánh). Vite cảnh báo kích thước gói JavaScript chính.
 - `mobile/` đạt `npm test` (11/11). Các test này kiểm tra trang kết nối máy chủ.
 - Đã mở giao diện trên Chromium với API mô phỏng, kiểm tra màn hình nhỏ, cỡ chữ lớn, chế độ tối và luồng ghi âm. Cần kiểm tra riêng bằng Xcode và micro iPhone theo [kịch bản iOS](../../mobile/e2e/ios-recording.md).
