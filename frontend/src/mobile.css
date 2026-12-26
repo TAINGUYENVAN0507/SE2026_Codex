@@ -1454,8 +1454,7 @@
   }
   @keyframes show-screen {
     from {
-      opacity: 0.35;
-      translate: 4px 0;
+      translate: 0 4px;
     }
   }
 }

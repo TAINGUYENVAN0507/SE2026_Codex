@@ -20,6 +20,7 @@ export function ChatComposer({
   const composing = useRef(false),
     count = Array.from(value).length,
     tooLong = count > MESSAGE_MAX_LENGTH
+  const sendLabel = busy ? 'Đang gửi…' : 'Gửi tin'
   return (
     <form
       className="chat-composer"
@@ -70,11 +71,12 @@ export function ChatComposer({
           {children}
           <button
             className="button primary"
+            aria-label={sendLabel}
             disabled={
               busy || disabled || retrySeconds > 0 || tooLong || !value.trim()
             }
           >
-            {busy ? 'Đang gửi…' : 'Gửi tin'}
+            {sendLabel}
           </button>
         </div>
       </div>

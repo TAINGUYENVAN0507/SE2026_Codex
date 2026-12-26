@@ -56,7 +56,9 @@ export function Topbar({
         <NavLink
           to="/settings"
           className="icon-button settings-link"
-          aria-label="Cài đặt tài khoản"
+          aria-label={
+            phone ? `Cài đặt tài khoản ${initials(name)}` : 'Cài đặt tài khoản'
+          }
           title="Cài đặt tài khoản"
         >
           {phone ? (
