@@ -69,6 +69,41 @@ name: online
     visible: 00:(0[6-9]|[1-5]\d)
     timeout: 20000
 - takeScreenshot: 05-quay-lai-van-ghi
+# Phần chỉ có trên Android: tắt màn hình vẫn ghi, tạm dừng rồi ghi tiếp, hỏi trước khi bỏ bản ghi.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Power
+      # Chờ 5 giây với màn hình tắt.
+      - extendedWaitUntil:
+          visible: không bao giờ hiện
+          timeout: 5000
+          optional: true
+      - pressKey: Power
+      - extendedWaitUntil:
+          visible: Đang ghi âm · tối đa 60 phút
+          timeout: 20000
+      - tapOn: Tạm dừng
+      - extendedWaitUntil:
+          visible: Đã tạm dừng ghi âm
+          timeout: 10000
+      - takeScreenshot: 05b-tam-dung
+      - tapOn: Tiếp tục ghi
+      - extendedWaitUntil:
+          visible: Đang ghi âm · tối đa 60 phút
+          timeout: 10000
+      - scrollUntilVisible:
+          element: Cuộc họp
+          direction: UP
+      - tapOn: Cuộc họp
+      - extendedWaitUntil:
+          visible: Rời trang và bỏ bản ghi\?
+          timeout: 10000
+      - takeScreenshot: 05c-hoi-truoc-khi-roi
+      - tapOn: Ở lại
+      - scrollUntilVisible:
+          element: Dừng ghi âm
 - tapOn: Dừng ghi âm
 # Nhận tên file hoặc tên cuộc họp (điền theo tên file): cây trợ năng của WebView trong máy ảo Android
 # có lần thiếu cả ô chứa file dù màn hình hiện đủ.
