@@ -2,7 +2,7 @@ import { PhoneRecording } from '../features/audio/PhoneRecording'
 import { PhoneHeader, SymbolIcon } from '../components/PhoneUI'
 import { usePhone } from '../components/usePhone'
 import { meetingDay } from '../features/meetings/dateTime'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
@@ -13,6 +13,7 @@ import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Topbar } from '../components/Topbar'
+import { useObjectUrl } from '../features/audio/useObjectUrl'
 import { useIdempotencyKey } from '../features/audio/useIdempotencyKey'
 import { useRecorder } from '../features/audio/useRecorder'
 import { useMe } from '../features/auth/useMe'
@@ -27,6 +28,15 @@ import { isAndroidApp, isNativeApp } from '../features/native/app'
 import { RecordingTopbar } from '../features/native/RecordingTopbar'
 import { formatTime } from '../features/meetings/model'
 import { useUnsavedDraft } from '../features/meetings/useUnsavedDraft'
+
+// Nguồn nghe thử chỉ nhận mã tệp tạm của chính trang đang mở.
+function localPreviewUrl(source: string | undefined) {
+  const prefix = `blob:${window.location.origin}/`
+  if (!source?.startsWith(prefix)) return undefined
+  const id = source.slice(prefix.length)
+  if (!id || id === '.' || id === '..') return undefined
+  return prefix + encodeURIComponent(id)
+}
 
 export function NewMeetingPage() {
   const ownerId = useMe().data?.user.id
@@ -70,20 +80,7 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
   const activeUpload = useRef<ReturnType<typeof uploadMeeting> | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const alive = useRef(true)
-  // Chỉ nghe thử qua URL tạm do trình duyệt tạo cho chính tệp đang chọn.
-  const attachPreview = useCallback(
-    (audio: HTMLAudioElement | null) => {
-      if (!audio || !file) return
-      const source = URL.createObjectURL(file)
-      if (!source.startsWith('blob:')) return
-      audio.src = source
-      return () => {
-        audio.removeAttribute('src')
-        URL.revokeObjectURL(source)
-      }
-    },
-    [file],
-  )
+  const previewUrl = localPreviewUrl(useObjectUrl(file))
   const idempotencyKey = useIdempotencyKey(
     file ?? null,
     JSON.stringify({
@@ -479,7 +476,8 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
                     </button>
                   </div>
                   <audio
-                    ref={attachPreview}
+                    key={previewUrl}
+                    src={previewUrl}
                     controls
                     preload="metadata"
                     onLoadedMetadata={(e) => {
