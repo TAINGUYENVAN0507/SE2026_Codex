@@ -5,19 +5,31 @@ import type { ComponentProps } from 'react'
 type Props = Omit<ComponentProps<'input'>, 'type'> & {
   visible: boolean
   onToggle: () => void
+  label?: string
 }
 
-export function PasswordInput({ visible, onToggle, ...input }: Props) {
+export function PasswordInput({
+  visible,
+  onToggle,
+  label = 'mật khẩu',
+  ...input
+}: Props) {
   return (
-    <span className="password-field">
-      <input {...input} type={visible ? 'text' : 'password'} />
+    <span className="bbauth-control">
+      <input
+        {...input}
+        className="bbauth-input bbauth-input--password"
+        type={visible ? 'text' : 'password'}
+      />
       <button
-        className="icon-button"
+        className="bbauth-reveal"
         type="button"
         onClick={onToggle}
-        aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        aria-label={(visible ? 'Ẩn ' : 'Hiện ') + label}
+        aria-controls={input.id}
+        disabled={input.disabled}
       >
-        {visible ? <EyeSlashIcon /> : <EyeIcon />}
+        {visible ? <EyeSlashIcon size={22} /> : <EyeIcon size={22} />}
       </button>
     </span>
   )

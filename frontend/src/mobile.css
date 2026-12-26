@@ -449,41 +449,6 @@
     min-height: 44px;
     color: var(--accent-text);
   }
-  .login-page,
-  .login-story,
-  .login-form-zone {
-    background: var(--bg);
-  }
-  .login-story {
-    padding: clamp(22px, 6vh, 47px) 20px 0;
-  }
-  .login-story .brand {
-    font-size: 22px;
-    gap: 10px;
-  }
-  .login-form-zone {
-    padding: 42px 20px 24px;
-    min-height: 0;
-    display: block;
-  }
-  .login-form {
-    margin: auto;
-    max-width: none;
-  }
-  .login-form h2 {
-    font-size: 2rem;
-    letter-spacing: -0.03em;
-    line-height: 1.32;
-  }
-  .login-form h2 + p {
-    margin: 10px 0 53px;
-    color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.32;
-  }
-  .login-form .field {
-    margin: 0 0 15px;
-  }
   .field > span:first-child {
     font-size: 0.875rem;
     font-weight: 600;
@@ -499,11 +464,6 @@
     border-radius: 16px;
     padding: 0 16px;
   }
-  .password-field button {
-    top: 4px;
-    right: 4px;
-  }
-  .login-form .login-submit,
   .create-footer .button.primary,
   .phone-main-action,
   .settings-page .sign-out,
@@ -516,21 +476,6 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-  }
-  .login-submit svg {
-    display: none;
-  }
-  .login-form .login-submit {
-    margin-top: clamp(32px, 14vh, 129px);
-  }
-  .login-form:has(input[autocomplete='new-password']) .login-submit {
-    margin-top: 32px;
-  }
-  .login-form .login-help,
-  .login-help a {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--accent-text);
   }
   .settings-page {
     padding: 0 20px 40px;
@@ -1448,7 +1393,6 @@
   .list-page,
   .collaboration-page,
   .phone-recording,
-  .login-form,
   .chat-thread {
     animation: show-screen 0.3s ease-out;
   }
@@ -1706,19 +1650,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .login-form h2 + p {
-    font-size: 1rem;
-    margin: 10px 0 50px;
-  }
-  .login-form label.field {
-    display: block;
-  }
-  .login-form label.field > span:first-child {
-    display: block;
-  }
-  .login-form .login-help {
-    margin-top: 24px;
-  }
   .group-create .inline-controls {
     flex-wrap: wrap;
   }
@@ -1735,9 +1666,6 @@
   }
   .chat-composer-actions > .button.secondary {
     padding-inline: 6px;
-  }
-  .login-form h2 {
-    font-size: 1.75rem;
   }
   .new-page,
   .detail-page,

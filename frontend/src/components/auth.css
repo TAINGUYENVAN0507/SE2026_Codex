@@ -1,0 +1,393 @@
+/* Mọi class đều bắt đầu bằng "bbauth" nên không ảnh hưởng trang khác. */
+
+.bbauth {
+  --bbauth-ink: var(--ink);
+  --bbauth-bg: var(--bg);
+  --bbauth-surface: var(--surface, #fff);
+  --bbauth-accent: var(--accent);
+  --bbauth-link: var(--accent-text);
+  --bbauth-muted: var(--muted);
+  --bbauth-border: var(--line);
+  /* Hai màu cột audio lấy theo ảnh mẫu */
+  --bbauth-bar: #e6eaf0;
+  --bbauth-bar-accent: #f7b498;
+
+  --bbauth-gap: 24px;
+  --bbauth-control-height: 54px;
+  /* 1 đơn vị = 1px ở màn 1440px, lớn dần trên màn rộng hơn */
+  --bbauth-unit: clamp(1px, calc(100vw / 1440), 1.4px);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(100dvh - var(--strip));
+  margin: 0;
+  padding: 32px 24px;
+  background: var(--bbauth-bg);
+  color: var(--bbauth-ink);
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: normal;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.bbauth *,
+.bbauth *::before,
+.bbauth *::after {
+  box-sizing: border-box;
+}
+
+.bbauth--compact {
+  --bbauth-gap: 18px;
+  --bbauth-control-height: 50px;
+}
+
+/* Cột audio trang trí */
+
+.bbauth-bars {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bbauth-bar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(88 * var(--bbauth-unit));
+  max-height: calc(100% - 48px);
+  border-radius: 999px;
+  background: var(--bbauth-bar);
+  transform: translate(
+    calc(-50% + var(--bbauth-side) * var(--bbauth-offset) * var(--bbauth-unit)),
+    -50%
+  );
+}
+
+.bbauth-bar--left {
+  --bbauth-side: -1;
+}
+
+.bbauth-bar--right {
+  --bbauth-side: 1;
+}
+
+.bbauth-bar--inner {
+  --bbauth-offset: 320;
+  height: calc(640 * var(--bbauth-unit));
+}
+
+.bbauth-bar--accent {
+  --bbauth-offset: 480;
+  height: calc(250 * var(--bbauth-unit));
+  background: var(--bbauth-bar-accent);
+}
+
+.bbauth-bar--outer {
+  --bbauth-offset: 640;
+  height: calc(440 * var(--bbauth-unit));
+}
+
+/* Khung trắng */
+
+.bbauth-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bbauth-gap);
+  width: 100%;
+  max-width: 460px;
+  padding: 40px 44px;
+  border: 1px solid var(--bbauth-border);
+  border-radius: 20px;
+  background: var(--bbauth-surface);
+}
+
+.bbauth--compact .bbauth-card {
+  padding-block: 32px;
+}
+
+.bbauth-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.bbauth-logo svg {
+  display: block;
+  flex: none;
+}
+
+.bbauth-logo__name {
+  color: var(--bbauth-ink);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.bbauth-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.bbauth-title {
+  margin: 0;
+  color: var(--bbauth-ink);
+  font-family: inherit;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
+.bbauth-description {
+  margin: 0;
+  color: var(--bbauth-muted);
+  font-size: 16px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* Form */
+
+.bbauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bbauth-gap);
+  margin: 0;
+}
+
+.bbauth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bbauth--compact .bbauth-field {
+  gap: 6px;
+}
+
+.bbauth-label {
+  margin: 0;
+  color: var(--bbauth-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.bbauth-control {
+  position: relative;
+}
+
+.bbauth-input {
+  display: block;
+  width: 100%;
+  height: var(--bbauth-control-height);
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--bbauth-border);
+  border-radius: 8px;
+  background: var(--bbauth-surface);
+  box-shadow: none;
+  color: var(--bbauth-ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: normal;
+}
+
+.bbauth-input--password {
+  padding-right: 60px;
+}
+
+/* Tránh hiện hai nút con mắt trên Edge */
+.bbauth-input--password::-ms-reveal {
+  display: none;
+}
+
+.bbauth-input::placeholder {
+  color: var(--bbauth-muted);
+  opacity: 1;
+}
+
+.bbauth-input:focus {
+  border-color: var(--bbauth-accent);
+  outline: 2px solid var(--bbauth-accent);
+  outline-offset: 1px;
+}
+
+.bbauth-input[aria-invalid='true'] {
+  border-color: var(--bbauth-link);
+}
+
+.bbauth-input:disabled {
+  background: var(--bbauth-bg);
+  color: var(--bbauth-muted);
+}
+
+.bbauth-reveal {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bbauth-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.bbauth-reveal:hover {
+  color: var(--bbauth-ink);
+}
+
+.bbauth-message,
+.bbauth .form-error {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--bbauth-border);
+  border-radius: 8px;
+  background: var(--bbauth-bg);
+  color: var(--bbauth-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.bbauth .form-error {
+  border-color: var(--bbauth-link);
+  background: var(--bbauth-surface);
+  color: var(--bbauth-link);
+}
+
+.bbauth-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--bbauth-control-height);
+  margin: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bbauth-ink);
+  color: var(--bbauth-surface);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.bbauth-submit:hover {
+  background: color-mix(in srgb, var(--bbauth-ink) 90%, var(--bbauth-surface));
+}
+
+.bbauth-submit:disabled {
+  background: var(--bbauth-muted);
+  cursor: progress;
+}
+
+.bbauth-submit:focus-visible,
+.bbauth-reveal:focus-visible,
+.bbauth-link:focus-visible {
+  outline: 2px solid var(--bbauth-accent);
+  outline-offset: 2px;
+}
+
+.bbauth-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: bbauth-spin 0.8s linear infinite;
+}
+
+@keyframes bbauth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bbauth-footer {
+  margin: 0;
+  color: var(--bbauth-muted);
+  font-size: 15px;
+  min-height: 1.25em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.bbauth-link {
+  border-radius: 2px;
+  color: var(--bbauth-link);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bbauth-link:hover {
+  color: var(--bbauth-ink);
+}
+
+.bbauth .login-server {
+  margin-top: 0;
+}
+
+/* Bớt dần các cột khi không đủ chỗ, để không cột nào bị cắt hoặc chen vào form */
+
+@media (max-width: 1390px) {
+  .bbauth-bar--outer {
+    display: none;
+  }
+}
+
+@media (max-width: 1070px) {
+  .bbauth-bar--accent {
+    display: none;
+  }
+}
+
+@media (max-width: 750px) {
+  .bbauth-bars {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .bbauth {
+    padding: 16px;
+  }
+
+  .bbauth-card,
+  .bbauth--compact .bbauth-card {
+    padding: 32px 24px;
+    border-radius: 16px;
+  }
+
+  .bbauth-title {
+    font-size: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bbauth-spinner {
+    animation: none;
+  }
+}

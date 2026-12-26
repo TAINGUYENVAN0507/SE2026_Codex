@@ -1802,97 +1802,6 @@ mark {
   font-size: 11px;
   margin-bottom: 17px;
 }
-.login-page {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: calc(100dvh - var(--strip));
-  background: #fff;
-}
-.login-story {
-  padding: 40px 50px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: #f5f6f8;
-  min-width: 0;
-  overflow: hidden;
-}
-.story-copy h1 {
-  font-size: clamp(32px, 3.5vw, 54px);
-  line-height: 1.25;
-  letter-spacing: -1.9px;
-}
-.story-copy > p {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 22px;
-}
-.story-wave {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  height: 125px;
-  margin: 60px -30px 0;
-}
-.story-wave i {
-  flex: 1;
-  background: #d8dde5;
-  border-radius: 3px;
-}
-.story-wave i.heard {
-  background: #ef693e;
-}
-.story-caption {
-  font-size: 10px;
-  color: var(--muted);
-}
-.login-form-zone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 55px;
-}
-.login-form {
-  width: 100%;
-  max-width: 380px;
-}
-.login-form h2 {
-  font-size: 28px;
-  letter-spacing: -1px;
-}
-.login-form > p:first-of-type {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 10px;
-  margin-bottom: 34px;
-}
-.password-field {
-  position: relative;
-}
-.password-field input {
-  padding-right: 45px;
-}
-.password-field button {
-  position: absolute;
-  right: 5px;
-  top: 6px;
-}
-.login-submit {
-  width: 100%;
-  margin-top: 28px;
-}
-.login-help {
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-  margin-top: 22px;
-  min-height: 1.5em;
-}
-.login-help a {
-  color: var(--accent-text);
-  font-weight: 500;
-  text-decoration: underline;
-}
 .inline-notice {
   color: #7c6658;
   background: #fff6ef;
@@ -2681,39 +2590,6 @@ mark {
   }
   .form-error {
     font-size: 12px;
-  }
-  .login-page {
-    display: block;
-    min-height: calc(100dvh - var(--strip));
-  }
-  .login-story {
-    padding: 24px;
-    background: #fff;
-  }
-  .story-copy,
-  .story-caption {
-    display: none;
-  }
-  .login-form-zone {
-    padding: 32px 24px;
-    align-items: flex-start;
-    min-height: 75dvh;
-  }
-  .login-form {
-    max-width: 380px;
-  }
-  .login-form h2 {
-    font-size: 27px;
-  }
-  .login-submit {
-    min-height: 44px;
-    font-size: 14px;
-  }
-  .password-field button {
-    min-width: 44px;
-    min-height: 44px;
-    top: 0;
-    right: 0;
   }
 }
 @media (max-width: 360px) {
