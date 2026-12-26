@@ -78,6 +78,10 @@ name: online
     element: Tạo biên bản
     centerElement: true
 - tapOn: Tạo biên bản
+# Chờ chuyển hẳn sang trang chi tiết cuộc họp: trang tạo mới cũng có mục "Tùy chọn cuộc họp".
+- extendedWaitUntil:
+    visible: Bản chép
+    timeout: 60000
 - extendedWaitUntil:
     visible: Tùy chọn cuộc họp
     timeout: 60000
