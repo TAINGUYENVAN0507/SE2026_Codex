@@ -14,6 +14,7 @@ import { login } from '../api/client'
 import { ApiError, isServiceBusy, serviceBusyMessage } from '../api/errors'
 import { ME_QUERY_KEY } from '../features/auth/useMe'
 import { useRegistration } from '../features/auth/useRegistration'
+import { AppSection } from '../features/native/AppSection'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -129,6 +130,7 @@ export function LoginPage() {
             </>
           )}
         </p>
+        <AppSection compact disabled={submitting} />
       </form>
     </AuthLayout>
   )

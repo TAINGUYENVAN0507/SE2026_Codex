@@ -8,19 +8,20 @@ const page = read('www/index.html')
 const script = page.split('<script>')[1].split('</script>')[0]
 
 /** Chạy mã của trang với DOM và app giả, trả về các phần tử và lời gọi đã nhận. */
-async function open({ info = { server_url: null }, request, setServer } = {}) {
+async function open({ info = { server_url: null }, request, setServer, platform = 'ios', ensureLocalNetwork } = {}) {
   const element = () => ({ value: '', textContent: '', hidden: true, disabled: false, listeners: {},
     addEventListener(name, listener) { this.listeners[name] = listener }, focus() {} })
   const nodes = { address: element(), form: element(), message: element(), submit: element() }
   const calls = []
   const handlers = {
     'MeetingApp.info': () => info,
+    'MeetingApp.ensureLocalNetwork': ensureLocalNetwork ?? (() => undefined),
     'MeetingApp.setServer': setServer ?? (() => undefined),
     'CapacitorHttp.request': request ?? (() => ({ status: 200, data: { max_upload_mb: 200 } })),
   }
   const scope = {
     document: { getElementById: (id) => nodes[id] },
-    Capacitor: { nativePromise: async (plugin, method, options) => {
+    Capacitor: { getPlatform: () => platform, nativePromise: async (plugin, method, options) => {
       calls.push([`${plugin}.${method}`, options])
       return handlers[`${plugin}.${method}`](options)
     } },
@@ -37,7 +38,7 @@ async function open({ info = { server_url: null }, request, setServer } = {}) {
 
 test('địa chỉ máy chủ: nhận https, chỉ nhận http trong mạng nội bộ', async () => {
   const { normalize } = await open()
-  const lines = read('server-address-cases.tsv').split('\n').filter((l) => l && !l.startsWith('#'))
+  const lines = read('server-address-cases.tsv').split(/\r?\n/).filter((l) => l && !l.startsWith('#'))
   assert.ok(lines.length > 20)
   for (const line of lines) {
     const [typed, expected] = line.split('\t')
@@ -52,6 +53,32 @@ test('kiểm tra máy chủ rồi mới lưu', async () => {
     ['CapacitorHttp.request', 'http://192.168.1.20:5173/api/v1/config'],
     ['MeetingApp.setServer', 'http://192.168.1.20:5173'],
   ])
+})
+
+test('Android kiểm tra quyền mạng nội bộ trước khi kết nối máy chủ Wi-Fi', async () => {
+  const page = await open({ platform: 'android' })
+  await page.connect('192.168.1.20:5173')
+  assert.deepEqual(page.calls.slice(1).map(([name]) => name), [
+    'MeetingApp.ensureLocalNetwork', 'CapacitorHttp.request', 'MeetingApp.setServer',
+  ])
+})
+
+test('Android không hỏi quyền mạng nội bộ cho máy chủ công khai hoặc chính thiết bị', async () => {
+  for (const server of ['https://hop.example.vn', 'localhost:5173', '127.0.0.1']) {
+    const page = await open({ platform: 'android' })
+    await page.connect(server)
+    assert.deepEqual(page.calls.slice(1).map(([name]) => name), ['CapacitorHttp.request', 'MeetingApp.setServer'])
+  }
+})
+
+test('Android từ chối quyền mạng nội bộ thì không gửi yêu cầu và cho thử lại', async () => {
+  const page = await open({ platform: 'android', ensureLocalNetwork() {
+    throw Object.assign(new Error(), { code: 'LOCAL_NETWORK_DENIED' })
+  } })
+  await page.connect('may-chu.local')
+  assert.equal(page.calls.at(-1)[0], 'MeetingApp.ensureLocalNetwork')
+  assert.match(page.nodes.message.textContent, /Cài đặt/)
+  assert.equal(page.nodes.submit.disabled, false)
 })
 
 test('địa chỉ sai thì giải thích, không gọi mạng', async () => {

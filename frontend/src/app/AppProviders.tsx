@@ -1,6 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type PropsWithChildren } from 'react'
-import { BrowserRouter } from 'react-router-dom'
+import {
+  BrowserRouter,
+  RouterProvider,
+  type createBrowserRouter,
+} from 'react-router-dom'
 import { ApiError } from '../api/errors'
 
 function createQueryClient() {
@@ -23,12 +27,19 @@ function createQueryClient() {
   })
 }
 
-export function AppProviders({ children }: PropsWithChildren) {
+export function AppProviders({
+  children,
+  router,
+}: PropsWithChildren<{ router?: ReturnType<typeof createBrowserRouter> }>) {
   const [queryClient] = useState(createQueryClient)
 
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>{children}</BrowserRouter>
+      {router ? (
+        <RouterProvider router={router} />
+      ) : (
+        <BrowserRouter>{children}</BrowserRouter>
+      )}
     </QueryClientProvider>
   )
 }

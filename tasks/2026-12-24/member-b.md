@@ -27,3 +27,15 @@
 - **Việc:** xem `mobile/server-address-cases.tsv`, `ServerAddress.java`, `ServerAddress.swift` và mục 2 của `docs/privacy/data-policy.md`. Tìm địa chỉ nào ngoài mạng nội bộ mà vẫn được nhận qua `http`, hoặc dữ liệu cuộc họp nào còn lại trên điện thoại mà chính sách chưa ghi.
 - **Xong khi:** mỗi chỗ thiếu là một dòng mới trong bảng ca test hoặc trong chính sách. Không thấy gì thì ghi "không có" vào file này.
 - **Message:** `test(mobile): cover more server addresses (FE-23)`
+
+## 4. Bổ sung ngày 25/12 theo yêu cầu mở rộng ghi âm cho cả Android và iOS (FE-23)
+
+- [x] `7873045` Bảo vệ bản ghi chưa gửi trên giao diện chung, cho thử đọc lại và dùng giới hạn từ máy chủ.
+- [x] `5693651` Cập nhật bộ ghi iOS để xử lý gián đoạn và chuyển việc đọc file sang hàng đợi nền.
+- [x] `af016f4` Cập nhật dịch vụ ghi âm Android, nút dừng trên thông báo và quyền mạng nội bộ. Đã build APK và xác minh chữ ký bản debug.
+- [x] `2a4912b` Giới hạn dung lượng, hỗ trợ tạm dừng, tiếp tục và hiển thị thời gian thực ghi. Chỉ khôi phục bản chưa nhận trong cùng tác vụ Android, tài khoản và máy chủ.
+- [x] `f7ab7ea` Đọc file theo khối, giữ bản tạm khi trang từ chối file và thử gửi lại một lần sau khi mất mạng nếu tài khoản vẫn khớp.
+- [x] `b6cf8aa` Xác minh tài khoản trước mỗi lần tự gửi lại sau lỗi 503 hoặc mất mạng. Dừng nếu tài khoản đổi hoặc không xác minh được.
+- [x] `5f5cd6b` Bỏ qua phản hồi cũ từ phiên trước và cho phép ghi mới khi bản tạm hết hạn. Đã chạy 654 test frontend và kiểm tra lại ba lỗi trên Chromium với API và cầu nối Android giả lập.
+
+Chưa chạy Xcode hoặc thử trên điện thoại thật. Các kiểm tra tự động không thay thế việc thử ba mạng ở mục 1.

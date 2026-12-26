@@ -8,7 +8,9 @@ import { logout } from '../api/client'
 import { isServiceBusy, serviceBusyMessage } from '../api/errors'
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
 
-export function Topbar() {
+export function Topbar({
+  onRequestSignOut,
+}: { onRequestSignOut?: (proceed: () => void) => void } = {}) {
   const me = useMe()
   const endSession = useEndSession()
   const [busy, setBusy] = useState(false)
@@ -64,7 +66,9 @@ export function Topbar() {
         <span className="profile-name">{name}</span>
         <button
           className="button quiet small"
-          onClick={() => void signOut()}
+          onClick={() =>
+            onRequestSignOut ? onRequestSignOut(signOut) : void signOut()
+          }
           disabled={busy}
         >
           {busy ? 'Đang đăng xuất…' : 'Đăng xuất'}
