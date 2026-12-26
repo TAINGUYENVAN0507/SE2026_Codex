@@ -186,7 +186,7 @@ Khoảng 2 phút, đặt trước phần chính: ghi âm bằng điện thoại,
 
 | Sự cố | Dấu hiệu | Xử lý |
 |---|---|---|
-| App không nối được máy chủ | Trang "Không mở được máy chủ" | Wi-Fi chặn máy trong mạng gọi nhau: bật điểm phát sóng trên điện thoại, cho laptop vào mạng đó, chạy lại `scripts/demo_local.sh start --lan` để lấy địa chỉ mới. |
+| App không nối được máy chủ | Trang "Không mở được máy chủ" | Wi-Fi chặn máy trong mạng gọi nhau: bật điểm phát sóng trên điện thoại, cho laptop vào mạng đó, chạy lại `scripts/demo_local.sh start --lan` để lấy địa chỉ mới. Hoặc `start --public` để có địa chỉ `https` dùng được ở mọi mạng. |
 | Gemini hết hạn mức hoặc mất mạng | Bước tóm tắt lỗi, cuộc họp "Một phần" | Transcript vẫn dùng được. Mở bản chuẩn bị. Chạy lại tóm tắt sau. |
 | Lượt đầu quá chậm | Cuộc họp đứng ở bước đầu vài phút | Model chưa nạp xong vì vừa bật lại hệ thống. Chờ `scripts/demo_local.sh status` báo "model: sẵn sàng"; các lượt sau nhanh lại. Trong lúc chờ, mở cuộc họp chuẩn bị sẵn. |
 | Không có key | Tab Tóm tắt báo tính năng chưa bật | Kiểm `.env`, `scripts/demo_local.sh check`, rồi `stop` và `start` lại worker. |

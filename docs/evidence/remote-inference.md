@@ -63,10 +63,29 @@ Gọi thật bằng key free tier, transcript của cuộc họp 04:
 Lần 504 cho thấy model quá tải có thể treo rất lâu. Vì vậy model còn dự phòng phía sau chỉ được gọi một
 lần với nửa `LLM_TIMEOUT_SEC`, để kịp chuyển model trong hạn 300 giây của bước tóm tắt.
 
-## 4. Chưa kiểm
+## 4. Máy thuê thật trên vast.ai
 
-- Chạy trên máy thuê thật ở vast.ai (cần tài khoản).
-- Image suy luận trên GPU trong Docker: laptop này không có NVIDIA Container Toolkit.
+Đo ngày 2026-12-26: RTX 4060 Ti 16 GB ở Việt Nam, 0,10 USD/giờ, image `sha-b412009` từ GHCR. Audio: 62
+giây FLEURS (CC BY 4.0), tải lên qua địa chỉ công khai của hệ thống demo, tóm tắt bằng Gemini.
+
+| Việc | Kết quả |
+|---|---|
+| Từ lúc thuê tới lúc máy chạy | 9 phút, gần hết là tải image |
+| Nạp model sau khi máy chạy | dưới 1 phút |
+| ASR (Whisper + Gipformer) | 2,8 giây |
+| Diarization | 2,3–3,1 giây |
+| Cả cuộc họp, từ lúc gửi tới lúc có tóm tắt | 12,1 giây; cùng file trên laptop 18,8–19,4 giây |
+| Gọi server không có token | 401 |
+
+Thử tự nối bằng cách khởi động lại máy thuê khi hệ thống đang chạy, không sửa `.env` và không bật lại gì:
+
+| Lúc | Sự kiện |
+|---|---|
+| 10:25:41 | Máy thuê mất kết nối. Gửi ngay một cuộc họp: xong bằng laptop sau 25,0 giây, log `HTTP_530` ở cả hai bước |
+| 10:26:06 | Hệ thống ghi nhận không còn máy thuê |
+| 10:26:42 | Máy thuê sống lại với địa chỉ khác, hệ thống tự nối |
+
+Chưa thử: thuê bằng template (lần này tạo máy bằng CLI), và bản ghi dài trên máy thuê thật.
 
 ## 5. Review độc lập
 

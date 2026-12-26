@@ -5,6 +5,7 @@
 | Biến | Mặc định |
 |---|---|
 | `INFERENCE_URL` | rỗng: chạy model tại chỗ |
+| `INFERENCE_URL_FILE` | file chứa địa chỉ, đọc lại ở mỗi stage; dùng khi `INFERENCE_URL` rỗng |
 | `INFERENCE_TOKEN` | bắt buộc khi có URL |
 | `INFERENCE_TIMEOUT_SEC` | `900`, tính cho cả request (gửi audio, chờ, nhận kết quả) |
 | `INFERENCE_FALLBACK_LOCAL` | `1`; `0` thì server lỗi là stage lỗi transient, job được retry |
@@ -29,6 +30,7 @@ import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import IO, Any, TypeVar
 from urllib.parse import urlsplit
 
@@ -78,6 +80,17 @@ def inference_timeout_sec(env: Mapping[str, str]) -> float:
     return value
 
 
+def server_url(env: Mapping[str, str]) -> str:
+    """Địa chỉ server, rỗng khi chạy tại chỗ. Máy thuê đổi địa chỉ mỗi lần nên có thể nằm trong
+    file do `scripts/vast_watch.py` ghi: worker đang chạy thấy ngay, không phải bật lại."""
+    url = env.get("INFERENCE_URL", "").strip()
+    path = env.get("INFERENCE_URL_FILE", "").strip()
+    if not url and path:
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            url = Path(path).read_text(encoding="utf-8").strip()
+    return url.rstrip("/")
+
+
 def _fallback_enabled() -> bool:
     return os.environ.get("INFERENCE_FALLBACK_LOCAL", "1").strip() != "0"
 
@@ -91,7 +104,7 @@ class RemoteConfig:
 
     @classmethod
     def from_env(cls) -> RemoteConfig | None:
-        url = os.environ.get("INFERENCE_URL", "").strip().rstrip("/")
+        url = server_url(os.environ)
         if not url:
             return None
         parts = urlsplit(url)
@@ -253,11 +266,21 @@ def config_or_local() -> RemoteConfig | None:
         return None
 
 
+def _warm_up_local(config: RemoteConfig, local: Callable[[], Any]) -> None:
+    """Nạp sẵn model dự phòng: server tắt giữa chừng thì không phải chờ đọc model từ đĩa."""
+    load = getattr(local(), "warm_up", None) if config.fallback_local else None
+    if load is not None:
+        load()
+
+
 class RemoteAsr:
     def __init__(self, config: RemoteConfig, local: Callable[[], AsrEngine]) -> None:
         self.config = config
         self.name = "remote"
         self._local = local
+
+    def warm_up(self) -> None:
+        _warm_up_local(self.config, self._local)
 
     def transcribe(self, audio: WavAudio, progress: ProgressFn) -> list[RawSegment]:
         highest = 0.0
@@ -290,6 +313,9 @@ class RemoteDiarizer:
         self.config = config
         self.name = "remote"
         self._local = local
+
+    def warm_up(self) -> None:
+        _warm_up_local(self.config, self._local)
 
     def turns(
         self, audio: WavAudio, num_speakers: int | None = None

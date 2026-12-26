@@ -76,7 +76,18 @@ Script tạo template riêng tư với các giá trị dưới đây. Tạo bằ
 | Bộ lọc máy | 1 GPU từ 8 GB, `cuda_vers>=12.6`, bỏ RTX 50xx, chỉ trung tâm dữ liệu (`VAST_DATACENTER_ONLY=0` để bỏ điều kiện này) |
 | Hiển thị | riêng tư |
 
+**Tự nối.** Đặt `INFERENCE_TOKEN` vào `.env` ở máy nhà, cùng giá trị với trên vast. Máy nhà đã chạy
+`vastai set api-key` thì `scripts/demo_local.sh start` mở thêm một tiến trình nền
+([`scripts/vast_watch.py`](../../scripts/vast_watch.py)) tìm máy đang thuê, nên không phải chép địa
+chỉ mỗi lần.
+
 ## 2. Mỗi lần cần GPU
+
+Đã bật tự nối thì chỉ cần thuê máy từ template (bước 1). Khi model trên máy thuê nạp xong, hệ thống
+đang chạy tự chuyển sang trong khoảng 30 giây, không phải bật lại. `scripts/demo_local.sh status` cho
+biết AI đang chạy ở đâu. Dùng xong thì **Destroy** instance (bước 5): hệ thống tự về máy nhà.
+
+Bước 2 đến 4 chỉ dành cho máy không cài `vastai`, hoặc bản Docker production.
 
 1. Chọn template, bấm *Create & Use*, chọn máy rồi bấm *Rent*. Điều kiện của máy:
    - 1 GPU NVIDIA từ 8 GB VRAM, CUDA 12.6 trở lên.
@@ -94,7 +105,8 @@ Script tạo template riêng tư với các giá trị dưới đây. Tạo bằ
    Bản Docker production: `scripts/deploy.sh up <tag>`.
 5. Dùng xong thì **Destroy** instance. *Stop* vẫn bị tính tiền ổ đĩa.
 
-URL đổi mỗi lần thuê máy hoặc khởi động lại instance. Trả máy rồi mà quên xóa `INFERENCE_URL` thì hệ
+Tự nối chỉ nhận máy chạy image `se2026_codex-inference` hoặc `meeting-inference`; địa chỉ đặt tay
+trong `INFERENCE_URL` được ưu tiên. URL đổi mỗi lần thuê máy hoặc khởi động lại instance. Trả máy rồi mà quên xóa `INFERENCE_URL` thì hệ
 thống vẫn chạy: worker không gọi được server sẽ tự dùng model trên máy nhà.
 
 ## 3. Biết model chạy ở đâu

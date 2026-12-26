@@ -122,6 +122,17 @@ scripts/deploy.sh tunnel        # in ra https://<ngẫu nhiên>.trycloudflare.co
 scripts/deploy.sh tunnel-stop   # đóng
 ```
 
+Hệ thống demo chạy bằng `scripts/demo_local.sh` (dùng GPU, không cần image) có lệnh riêng:
+
+```bash
+scripts/demo_local.sh start --public   # bật hệ thống và in ra địa chỉ https
+scripts/demo_local.sh tunnel-stop      # đóng địa chỉ, hệ thống vẫn chạy
+```
+
+Lệnh này dùng bản build của giao diện và khóa ký phiên đăng nhập sinh riêng cho máy
+(`.demo/jwt_secret`), không dùng khóa mẫu trong repo. Đo ngày 2026-12-26 trên laptop của C: file 62
+giây tải lên qua địa chỉ công khai có biên bản sau 19 giây.
+
 - Cloudflare quick tunnel: miễn phí, không cần tài khoản, không mở cổng router. Kết nối từ máy đi
   ra ngoài; web chỉ nghe ở `127.0.0.1`, Postgres và API không mở cổng ra host.
 - Lệnh chờ tới khi URL trả lời được (đo trên máy demo: 39–111 giây, có lúc lâu hơn do DNS).

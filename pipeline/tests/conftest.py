@@ -38,6 +38,7 @@ def _clean_pipeline_env(monkeypatch):
         "PIPELINE_PYTHON",
         "PIPELINE_RESIDENT",
         "INFERENCE_URL",
+        "INFERENCE_URL_FILE",
         "INFERENCE_TOKEN",
         "INFERENCE_TIMEOUT_SEC",
         "INFERENCE_FALLBACK_LOCAL",
