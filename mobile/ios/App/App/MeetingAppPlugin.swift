@@ -16,6 +16,7 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "clearServer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recordingStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setRecordingPaused", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "readRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discardRecording", returnType: CAPPluginReturnPromise)
@@ -60,7 +61,7 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 do {
                     try self.recorder.start(maxDurationSec: maxDurationSec)
-                    call.resolve()
+                    self.resolveStatus(call)
                 } catch {
                     self.recorder.discard()
                     call.reject("Không bắt đầu ghi âm được", nil, error)
@@ -70,11 +71,31 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func recordingStatus(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { self.resolveStatus(call) }
+    }
+
+    private func resolveStatus(_ call: CAPPluginCall) {
+        call.resolve([
+            "state": recorder.state.rawValue,
+            "elapsed_ms": Int(recorder.elapsed * 1000),
+            "can_pause": true,
+            "paused": recorder.paused,
+            "levels": recorder.levels
+        ])
+    }
+
+    @objc func setRecordingPaused(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            call.resolve([
-                "state": self.recorder.state.rawValue,
-                "elapsed_ms": Int(self.recorder.elapsed * 1000)
-            ])
+            guard let paused = call.getBool("paused") else {
+                call.reject("Thiếu trạng thái tạm dừng")
+                return
+            }
+            do {
+                try self.recorder.setPaused(paused)
+                self.resolveStatus(call)
+            } catch {
+                call.reject("Không đổi được trạng thái ghi âm", nil, error)
+            }
         }
     }
 

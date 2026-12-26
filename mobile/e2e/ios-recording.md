@@ -4,6 +4,8 @@ Dùng bản iOS và giao diện web đã cập nhật. Chỉ thu giọng của m
 
 | Tình huống | Thao tác | Kết quả cần kiểm tra |
 |---|---|---|
+| Tạm dừng và tiếp tục | Ghi một câu, bấm **Tạm dừng**, chờ vài giây rồi bấm **Tiếp tục** và ghi câu thứ hai. Chọn **Kết thúc** để nghe lại. | Mức âm thay đổi khi nói, đồng hồ dừng trong lúc nghỉ. File nghe được cả hai câu và không có khoảng nghỉ đã loại bỏ. |
+| Hủy trong lúc ghi | Bấm **Hủy**, sau đó **Giữ bản ghi**. Bấm **Hủy** lần nữa và chọn **Xóa bản ghi**. | Lần đầu vẫn giữ phiên ghi. Lần sau micro dừng và bản đang ghi bị bỏ, không tải lên máy chủ. |
 | Cuộc gọi đến | Đang ghi thì nhận cuộc gọi. Kết thúc cuộc gọi, đọc thêm một câu rồi dừng ghi. | Nếu thu tiếp được, nghe thấy câu vừa đọc. Nếu thu tiếp thất bại, đồng hồ ngừng chạy và app cảnh báo gián đoạn. Phần trước cuộc gọi còn nghe được nếu file hợp lệ. |
 | Lỗi khởi tạo bộ ghi | Trong bản Debug cục bộ, dùng URL thuộc thư mục không tồn tại khi tạo `AVAudioRecorder` để gây lỗi sau khi kích hoạt phiên âm thanh. | App báo lỗi, chạy qua `close()` và không giữ phiên âm thanh. Khôi phục URL bình thường rồi kiểm tra ghi mới. |
 | Lỗi đọc bản ghi | Trong bản Debug, mô phỏng lỗi đọc một lần ở `readRecording` sau khi dừng ghi. Chọn **Thử lấy lại bản ghi**. | Nghe lại được file mà không phải thu lại. Chưa có yêu cầu tải lên. |

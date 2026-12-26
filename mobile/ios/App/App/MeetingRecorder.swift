@@ -19,6 +19,9 @@ final class MeetingRecorder: NSObject, AVAudioRecorderDelegate {
     private(set) var interruptedEarly = false
     private let file = FileManager.default.temporaryDirectory.appendingPathComponent("recording.m4a")
     private var recorder: AVAudioRecorder?
+    private(set) var paused = false
+    private(set) var levels: [Double] = []
+    private var meterTimer: Timer?
     private var duration: TimeInterval = 0
 
     override private init() {
@@ -51,9 +54,33 @@ final class MeetingRecorder: NSObject, AVAudioRecorderDelegate {
             AVEncoderBitRateKey: 64_000
         ])
         next.delegate = self
+        next.isMeteringEnabled = true
         guard next.record(forDuration: maxDuration) else { throw Failure.cannotStart }
         recorder = next
         state = .recording
+        // Chỉ giữ 8 giây mức âm gần nhất trong bộ nhớ, không ghi mẫu âm ra nhật ký.
+        meterTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self, let recorder = self.recorder, recorder.isRecording else { return }
+            recorder.updateMeters()
+            let db = Double(recorder.peakPower(forChannel: 0))
+            self.levels.append(min(1, max(0, (db + 55) / 55)))
+            if self.levels.count > 79 { self.levels.removeFirst() }
+        }
+    }
+
+    func setPaused(_ value: Bool) throws {
+        guard state == .recording, let recorder else { throw Failure.noRecording }
+        guard value != paused else { return }
+        if value {
+            recorder.pause()
+            paused = true
+        } else {
+            let remaining = maxDuration - recorder.currentTime
+            guard remaining > 0 else { finish(); return }
+            try AVAudioSession.sharedInstance().setActive(true)
+            guard recorder.record(forDuration: remaining) else { throw Failure.cannotStart }
+            paused = false
+        }
     }
 
     /// Dừng ghi và giữ bản ghi để trang đọc. Gọi lại khi đã dừng thì không làm gì.
@@ -123,6 +150,10 @@ final class MeetingRecorder: NSObject, AVAudioRecorderDelegate {
     }
 
     private func close() {
+        meterTimer?.invalidate()
+        meterTimer = nil
+        levels.removeAll()
+        paused = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -131,7 +162,7 @@ final class MeetingRecorder: NSObject, AVAudioRecorderDelegate {
         guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
         DispatchQueue.main.async {
-            guard let recorder = self.recorder, !recorder.isRecording else { return }
+            guard !self.paused, let recorder = self.recorder, !recorder.isRecording else { return }
             let remaining = self.maxDuration - recorder.currentTime
             guard remaining > 0 else {
                 self.finish()
