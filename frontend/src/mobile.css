@@ -1649,17 +1649,19 @@
     color: var(--accent-text);
   }
   .detail-page[data-tools='false']
-    .notes-scroll
+    .summary-content
     .note-section:first-of-type
     > h2 {
     display: none;
   }
-  .detail-page[data-tools='false'] .notes-scroll .note-section:first-of-type {
+  .detail-page[data-tools='false']
+    .summary-content
+    .note-section:first-of-type {
     border: none;
     padding: 20px 0;
   }
   .detail-page[data-tools='false']
-    .notes-scroll
+    .summary-content
     .note-section:not(:first-of-type) {
     padding: 12px 0;
   }

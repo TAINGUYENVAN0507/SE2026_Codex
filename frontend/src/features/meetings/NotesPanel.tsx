@@ -90,7 +90,7 @@ export function NotesPanel({
         {remote ? (
           <>
             {opened.summary && (
-              <div hidden={tab !== 'summary'}>
+              <div className="summary-content" hidden={tab !== 'summary'}>
                 <RemoteSummary
                   meeting={meeting}
                   onSeek={onSeek}
