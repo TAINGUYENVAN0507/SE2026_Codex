@@ -4,9 +4,11 @@
 #   scripts/demo_local.sh check    # kiểm điều kiện: GPU, ffmpeg, venv pipeline, model, key LLM
 #   scripts/demo_local.sh start    # Postgres (Docker), API, worker, giao diện
 #   scripts/demo_local.sh start --lan   # như trên, thêm: điện thoại cùng Wi-Fi mở được (app, docs/mobile.md)
+#   scripts/demo_local.sh start --public   # mở thêm địa chỉ https ra Internet, dùng được ở mọi mạng
 #   scripts/demo_local.sh user EMAIL "TÊN"   # tạo tài khoản, mật khẩu nhập từ bàn phím
 #   scripts/demo_local.sh status   # tiến trình nào đang chạy, dòng log cuối
-#   scripts/demo_local.sh stop     # dừng API, worker, giao diện (giữ Postgres và dữ liệu)
+#   scripts/demo_local.sh stop     # dừng API, worker, giao diện, địa chỉ công khai (giữ dữ liệu)
+#   scripts/demo_local.sh tunnel-stop   # chỉ đóng địa chỉ công khai, hệ thống vẫn chạy
 #   scripts/demo_local.sh down     # dừng cả Postgres (dữ liệu vẫn trong volume pgdata)
 #
 # Đọc .env ở gốc repo (LLM_PROVIDER, GEMINI_API_KEY, HF_TOKEN, POSTGRES_PORT, ...). Postgres
@@ -163,17 +165,66 @@ check() {
     [ "$ok" = 1 ] && echo "== Đủ điều kiện" || { echo "== Còn thiếu, xem các dòng trên"; return 1; }
 }
 
+# JWT_SECRET mặc định và trong .env.example nằm ở repo công khai: ai cũng tự ký được phiên đăng nhập
+# của người khác. Mỗi máy sinh khóa riêng một lần, giữ lại để không phải đăng nhập lại sau mỗi lần bật.
+use_private_jwt_secret() {
+    local file="$STATE/jwt_secret"
+    [ -s "$file" ] || (umask 077 && openssl rand -hex 32 >"$file")
+    JWT_SECRET=$(cat "$file")
+    export JWT_SECRET
+    # API bật từ trước khi có khóa thì vẫn dùng khóa mặc định: bật lại.
+    [ "$file" -ot "$STATE/api.pid" ] || stop_one api
+}
+
+TUNNEL=bien-ban-tunnel
+TUNNEL_IMAGE=cloudflare/cloudflared:2026.12.0  # cùng bản với docker-compose.prod.yml
+
+tunnel_url() {
+    docker logs "$TUNNEL" 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1 || true
+}
+
+# Cloudflare quick tunnel (docs/deploy/README.md). Đang mở thì dùng tiếp, địa chỉ không đổi. Không đặt
+# --restart: bật lại máy thì địa chỉ đóng hẳn, không âm thầm mở lại.
+open_tunnel() {
+    local i url=""
+    if [ -z "$(docker ps -q --filter "name=^$TUNNEL\$")" ]; then
+        # Vite từ chối tên miền lạ, nên gửi cho nó tên localhost.
+        docker run -d --rm --name "$TUNNEL" --network host "$TUNNEL_IMAGE" tunnel --no-autoupdate \
+            --url "http://127.0.0.1:$WEB_PORT" --http-host-header localhost >/dev/null
+        for ((i = 0; i < 60; i++)); do
+            url=$(tunnel_url)
+            [ -n "$url" ] && break
+            sleep 1
+        done
+        # Hỏi quá sớm thì máy có thể nhớ kết quả "không có tên miền" một lúc.
+        sleep "${TUNNEL_DNS_WAIT:-10}"
+    fi
+    url=$(tunnel_url)
+    [ -n "$url" ] || { echo "Chưa lấy được địa chỉ công khai, xem: docker logs $TUNNEL" >&2; return 1; }
+    wait_http "$url/" "Địa chỉ công khai" 90 || echo "   Thường do DNS chậm, thử mở lại sau vài phút."
+    echo "== Địa chỉ công khai (web và app, mọi mạng): $url"
+    echo "   Máy này phải bật và có mạng. Ai có địa chỉ đều đăng ký được: chỉ gửi trong nhóm, dùng xong"
+    echo "   thì đóng bằng '$0 tunnel-stop'."
+}
+
+close_tunnel() {
+    if docker stop "$TUNNEL" >/dev/null 2>&1; then echo "Đã đóng địa chỉ công khai"; fi
+}
+
 lan_ip() {  # IP của máy này trên mạng đang dùng để ra ngoài
     ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
 }
 
 start() {
-    local lan=0
-    case "${1:-}" in
-        --lan) lan=1 ;;
-        "") ;;
-        *) echo "Tùy chọn không hợp lệ: $1 (chỉ có --lan)" >&2; exit 2 ;;
-    esac
+    local lan=0 public=0 host=127.0.0.1
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --lan) lan=1 host=0.0.0.0 ;;
+            --public) public=1 ;;
+            *) echo "Tùy chọn không hợp lệ: $1 (có --lan, --public)" >&2; exit 2 ;;
+        esac
+        shift
+    done
     ensure_node
     echo "== Postgres (docker compose, cổng $POSTGRES_PORT)"
     (cd "$ROOT" && POSTGRES_PORT=$POSTGRES_PORT docker compose up -d db)
@@ -187,17 +238,19 @@ start() {
     uv --directory "$ROOT/backend" run alembic upgrade head
     echo "== API, giao diện, worker"
     "${GUARD[@]}" true 2>/dev/null || GUARD=()
+    use_private_jwt_secret
     launch api uv --directory "$ROOT/backend" run uvicorn app.main:create_app --factory \
         --host 127.0.0.1 --port "$API_PORT"
     export VITE_API_MOCK=0 VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT"
-    if [ "$lan" = 1 ]; then
+    if [ "$lan" = 1 ] || [ "$public" = 1 ]; then
         # Bản build, không phải dev server: dev server cho đọc mã nguồn trên máy. API vẫn chỉ nghe ở
-        # 127.0.0.1, điện thoại đi qua cổng giao diện.
+        # 127.0.0.1, máy khác đi qua cổng giao diện.
         stop_one web
         npm --prefix "$ROOT/frontend" run build >"$STATE/build.log" 2>&1 \
             || { tail -n 20 "$STATE/build.log" >&2; exit 1; }
-        launch web npm --prefix "$ROOT/frontend" run preview -- --host 0.0.0.0 --port "$WEB_PORT" --strictPort
+        launch web npm --prefix "$ROOT/frontend" run preview -- --host "$host" --port "$WEB_PORT" --strictPort
     else
+        close_tunnel  # Địa chỉ công khai còn mở thì sẽ trỏ vào dev server.
         launch web npm --prefix "$ROOT/frontend" run dev -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
     fi
     wait_http "http://127.0.0.1:$API_PORT/ready" API 60
@@ -209,6 +262,7 @@ start() {
         echo "== Trong app điện thoại (cùng Wi-Fi), nhập máy chủ: $(lan_ip):$WEB_PORT"
         echo "   Điện thoại không mở được: tường lửa của máy này phải cho cổng $WEB_PORT, và Wi-Fi không chặn máy trong mạng gọi nhau."
     fi
+    if [ "$public" = 1 ]; then open_tunnel; fi
     if [ "$PIPELINE_WARM_UP" = 1 ]; then
         echo "== Model đang được nạp ở nền, lần đầu sau khi bật máy có thể mất vài phút."
         echo "   Chờ '$0 status' báo \"model: sẵn sàng\" rồi hãy demo."
@@ -224,8 +278,14 @@ model_state() {  # Worker đã nạp xong model chưa, theo dòng model_warm_up 
 }
 
 stop_one() {
+    local i
     if running "$1"; then
         kill -- "-$(cat "$STATE/$1.pid")" 2>/dev/null || kill "$(cat "$STATE/$1.pid")"
+        # Chờ nhả cổng, để bật lại ngay không bị "cổng đã dùng".
+        for ((i = 0; i < 50; i++)); do
+            running "$1" || break
+            sleep 0.2
+        done
         echo "Đã dừng $1"
     fi
     rm -f "$STATE/$1.pid"
@@ -238,13 +298,21 @@ status() {
         [ -f "$STATE/$name.log" ] && tail -n 3 "$STATE/$name.log" | sed 's/^/    /'
     done
     if running worker; then model_state; fi
+    if [ -n "$(docker ps -q --filter "name=^$TUNNEL\$" 2>/dev/null)" ]; then
+        echo "địa chỉ công khai: $(tunnel_url)"
+    fi
 }
 
 case "${1:-}" in
     check) check ;;
-    start) start "${2:-}" ;;
-    stop) for n in web worker api; do stop_one "$n"; done ;;
+    start) start "${@:2}" ;;
+    stop)
+        close_tunnel
+        for n in web worker api; do stop_one "$n"; done
+        ;;
+    tunnel-stop) close_tunnel ;;
     down)
+        close_tunnel
         for n in web worker api; do stop_one "$n"; done
         (cd "$ROOT" && docker compose stop db)
         ;;
@@ -254,7 +322,7 @@ case "${1:-}" in
         uv --directory "$ROOT/backend" run python -m app.scripts.create_user --email "$2" --name "$3"
         ;;
     *)
-        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
         exit 2
         ;;
 esac
