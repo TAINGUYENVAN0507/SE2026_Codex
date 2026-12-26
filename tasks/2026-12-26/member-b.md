@@ -5,6 +5,7 @@ Theo yêu cầu cập nhật giao diện điện thoại, tiếp nối phần gh
 - [x] `975d33f` Cho phép tạm dừng và tiếp tục ghi trên iOS, gửi mức âm về giao diện, cập nhật màn hình kết nối và các ca kiểm tra trên iPhone.
 - [x] `17f5146` Áp dụng thiết kế Biên bản cho giao diện điện thoại, thêm chế độ tối và cập nhật các kiểm thử liên quan.
 - [x] `0c5199d` Giới hạn nguồn nghe thử ở URL blob, kiểm tra thu hồi khi thay tệp và bổ sung kiểm thử giao diện điện thoại theo phản hồi CI của PR #153.
+- [x] `fdb75ba` Chặn URL blob khác nguồn khi nghe thử, mã hóa định danh tệp và kiểm tra phát lại bằng micro ảo trên Chromium. Đạt 33 kiểm thử tạo cuộc họp và tải tệp sau thay đổi này.
 
 ## Kiểm tra
 
