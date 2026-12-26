@@ -7,6 +7,7 @@ import App from './App'
 import { usesMockApi } from './api/mockMode'
 import { AppProviders } from './app/AppProviders'
 import './index.css'
+import './mobile.css'
 
 async function startApp() {
   // `import.meta.env.DEV` phải đứng trực tiếp ở đây: Vite thay nó bằng `false` khi build

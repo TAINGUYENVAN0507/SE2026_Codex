@@ -56,6 +56,7 @@ export function useNativeRecorder(
   const [error, setError] = useState('')
   const [canPause, setCanPause] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [levels, setLevels] = useState<number[]>([])
   const [changingPause, setChangingPause] = useState(false)
   const [oversizeBytes, setOversizeBytes] = useState(0)
   const overLimit =
@@ -175,6 +176,7 @@ export function useNativeRecorder(
         recording.current = true
         setCanPause(!!now.can_pause)
         setPaused(!!now.paused)
+        if (now.levels) setLevels(now.levels)
         setStatus('recording')
         setElapsed(Math.floor(now.elapsed_ms / 1000))
       } else if (now.state === 'finished') {
@@ -277,6 +279,7 @@ export function useNativeRecorder(
       recording.current = true
       setCanPause(!!started?.can_pause)
       setPaused(false)
+      setLevels([])
       setElapsed(0)
       setStatus('recording')
     } catch (cause) {
@@ -325,6 +328,7 @@ export function useNativeRecorder(
       canPause && status === 'recording'
         ? { paused, changingPause, togglePause }
         : undefined,
+    levels,
     status,
     elapsed,
     overLimit,

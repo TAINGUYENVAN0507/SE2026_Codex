@@ -1,3 +1,5 @@
+import { usePhone } from '../components/usePhone'
+import { PhoneHeader } from '../components/PhoneUI'
 import { OpenGroupConversation } from '../features/chat/OpenGroupConversation'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -16,6 +18,7 @@ import { Topbar } from '../components/Topbar'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 
 export function GroupDetailPage() {
+  const phone = usePhone()
   const { groupId = '' } = useParams(),
     navigate = useNavigate(),
     client = useQueryClient(),
@@ -64,9 +67,13 @@ export function GroupDetailPage() {
     <>
       <Topbar />
       <main className="collaboration-page">
-        <Link className="back-link" to="/groups">
-          ← Tất cả nhóm
-        </Link>
+        {phone ? (
+          <PhoneHeader title="Nhóm" to="/groups" back="Tất cả nhóm" />
+        ) : (
+          <Link className="back-link" to="/groups">
+            ← Tất cả nhóm
+          </Link>
+        )}
         {query.isPending ? (
           <LoadingSkeleton kind="list" label="Đang tải thành viên…" />
         ) : query.isError ? (

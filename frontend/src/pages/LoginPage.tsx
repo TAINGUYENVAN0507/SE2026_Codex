@@ -1,3 +1,4 @@
+import { usePhone } from '../components/usePhone'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { useState } from 'react'
 import {
@@ -17,6 +18,7 @@ import { useRegistration } from '../features/auth/useRegistration'
 import { AppSection } from '../features/native/AppSection'
 
 export function LoginPage() {
+  const phone = usePhone()
   const navigate = useNavigate()
   const location = useLocation()
   const sessionExpired =
@@ -69,7 +71,11 @@ export function LoginPage() {
         }}
       >
         <h2>Chào mừng trở lại</h2>
-        <p>Đăng nhập vào không gian cuộc họp của bạn.</p>
+        <p>
+          {phone
+            ? 'Đăng nhập để mở thư viện cuộc họp.'
+            : 'Đăng nhập vào không gian cuộc họp của bạn.'}
+        </p>
         {sessionExpired && (
           <p className="form-error" role="alert">
             Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.
@@ -125,7 +131,7 @@ export function LoginPage() {
                   search: searchParams.toString(),
                 }}
               >
-                Tạo tài khoản
+                {phone ? 'Đăng ký' : 'Tạo tài khoản'}
               </Link>
             </>
           )}

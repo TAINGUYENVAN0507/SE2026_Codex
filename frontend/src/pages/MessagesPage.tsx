@@ -21,6 +21,7 @@ export function MessagesPage() {
             {conversationId ? <h2>Tin nhắn</h2> : <h1>Tin nhắn</h1>}
             <NewConversationButton />
           </div>
+          <h2 className="phone-only recent-heading">Gần đây</h2>
           {query.isPending ? (
             <p className="chat-state" role="status">
               Đang tải hội thoại…

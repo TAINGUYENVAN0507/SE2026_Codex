@@ -38,14 +38,12 @@ name: online
     timeout: 60000
 - takeScreenshot: 03-danh-sach
 - tapOn: Cuộc họp mới
-- tapOn: Ghi âm.*
 - scrollUntilVisible:
     element: Tôi xác nhận đã có sự đồng ý.*
     centerElement: true
 - tapOn: Tôi xác nhận đã có sự đồng ý.*
 - scrollUntilVisible:
     element: Bắt đầu ghi âm
-    direction: UP
     centerElement: true
 - tapOn: Bắt đầu ghi âm
 # launchApp đã cấp sẵn quyền, nhưng máy ảo iPhone có lần vẫn hỏi như máy thật.
@@ -56,7 +54,7 @@ name: online
     commands:
       - tapOn: Allow
 - extendedWaitUntil:
-    visible: Đang ghi âm · tối đa 60 phút
+    visible: Đang ghi âm
     timeout: 20000
 - takeScreenshot: 04-dang-ghi
 # Sang ứng dụng khác một lúc: micro vẫn phải chạy.
@@ -66,7 +64,7 @@ name: online
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: 00:(0[6-9]|[1-5]\d)
+    visible: 00:00:(0[6-9]|[1-5]\d)
     timeout: 20000
 - takeScreenshot: 05-quay-lai-van-ghi
 - tapOn: Dừng ghi âm
@@ -80,6 +78,10 @@ name: online
     element: Tạo biên bản
     centerElement: true
 - tapOn: Tạo biên bản
+- extendedWaitUntil:
+    visible: Tùy chọn cuộc họp
+    timeout: 60000
+- tapOn: Tùy chọn cuộc họp
 - extendedWaitUntil:
     visible: .*Hoàn tất xử lý.*
     timeout: 120000

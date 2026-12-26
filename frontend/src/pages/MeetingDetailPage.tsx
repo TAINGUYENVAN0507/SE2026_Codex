@@ -1,3 +1,7 @@
+import { PhoneHeader, SymbolIcon } from '../components/PhoneUI'
+import { usePhone } from '../components/usePhone'
+import { dayLabel } from '../features/meetings/dateTime'
+import { formatTime as durationText } from '../features/meetings/model'
 import { useMeetingAccessLoss } from '../features/sharing/useMeetingAccessLoss'
 import { ShareMeetingButton } from '../features/sharing/ShareMeetingButton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -263,7 +267,11 @@ function Detail({
     remote ? 0 : Math.max(0, Math.min(255, meeting.duration)),
   )
   const [side, setSide] = useState<NotesTab>('summary')
-  const [mobile, setMobile] = useState<'transcript' | NotesTab>('transcript')
+  const phone = usePhone()
+  const [mobile, setMobile] = useState<'transcript' | NotesTab>(
+    phone && meeting.status === 'ready' ? 'summary' : 'transcript',
+  )
+  const [tools, setTools] = useState(false)
   const [message, setMessage] = useState('')
   const [rename, setRename] = useState(false)
   const [renameError, setRenameError] = useState('')
@@ -320,7 +328,25 @@ function Detail({
     }
   }
   return (
-    <main className="detail-page">
+    <main className="detail-page" data-tools={tools}>
+      {phone && (
+        <PhoneHeader
+          title="Biên bản"
+          action={
+            <Link
+              to="/messages"
+              state={
+                remote && !readOnly ? { meetingId: meeting.id } : undefined
+              }
+              aria-label="Tin nhắn"
+              className="round-action"
+            >
+              <SymbolIcon name="forum" />
+            </Link>
+          }
+        />
+      )}
+
       <header className="detail-header">
         <div className="breadcrumbs">
           <Link to="/meetings">
@@ -407,26 +433,56 @@ function Detail({
               }
             </span>
           </div>
-          <div className="meeting-meta">
-            <span>
-              <ClockIcon />
-              {formatDate(meeting.date)} · {meeting.time}
-            </span>
-            <span>
-              {meeting.duration > 0
-                ? meeting.duration < 60
-                  ? `${Math.round(meeting.duration)} giây`
-                  : `${Math.floor(meeting.duration / 60)} phút`
-                : 'Chưa rõ thời lượng'}
-            </span>
-            <span>
-              <UsersIcon />
-              {meeting.speakers.length || 'Chưa xác định'} người nói
-            </span>
-            <span>Tiếng Việt</span>
-          </div>
+          {phone ? (
+            <div className="phone-meta">
+              {dayLabel(meeting.date)} · {meeting.time} ·{' '}
+              {durationText(meeting.duration)}
+              {meeting.speakers.length > 0 &&
+                ' · ' + meeting.speakers.length + ' người'}
+            </div>
+          ) : (
+            <div className="meeting-meta">
+              <span>
+                <ClockIcon />
+                {formatDate(meeting.date)} · {meeting.time}
+              </span>
+              <span>
+                {meeting.duration > 0
+                  ? meeting.duration < 60
+                    ? `${Math.round(meeting.duration)} giây`
+                    : `${Math.floor(meeting.duration / 60)} phút`
+                  : 'Chưa rõ thời lượng'}
+              </span>
+              <span>
+                <UsersIcon />
+                {meeting.speakers.length || 'Chưa xác định'} người nói
+              </span>
+              <span>Tiếng Việt</span>
+            </div>
+          )}
+          {phone && (
+            <button
+              className="meeting-tools"
+              aria-expanded={tools}
+              aria-label="Tùy chọn cuộc họp"
+              onClick={() => setTools(!tools)}
+            >
+              <SymbolIcon name="more" />
+            </button>
+          )}
         </div>
         <div className="detail-actions">
+          {phone && !readOnly && (
+            <button
+              className="button secondary"
+              onClick={() => {
+                setMobile('history')
+                setSide('history')
+              }}
+            >
+              Lịch sử
+            </button>
+          )}
           {remote && !readOnly && <ShareMeetingButton meetingId={meeting.id} />}
           {remote && !readOnly && (
             <DeleteMeetingButton meetingId={meeting.id} jobId={jobId} />
@@ -510,7 +566,10 @@ function Detail({
         </div>
       )}
       <nav className="mobile-detail-tabs" aria-label="Nội dung cuộc họp">
-        {(['transcript', 'summary', 'tasks', 'history'] as const)
+        {(phone
+          ? (['summary', 'transcript', 'tasks'] as const)
+          : (['transcript', 'summary', 'tasks', 'history'] as const)
+        )
           .filter((t) => !readOnly || t !== 'history')
           .map((t) => (
             <button
@@ -524,9 +583,9 @@ function Detail({
             >
               {
                 {
-                  transcript: 'Transcript',
+                  transcript: phone ? 'Bản chép' : 'Transcript',
                   summary: 'Tóm tắt',
-                  tasks: 'Công việc',
+                  tasks: phone ? 'Việc cần làm' : 'Công việc',
                   history: 'Lịch sử',
                 }[t]
               }
@@ -551,7 +610,10 @@ function Detail({
           key={`notes-${meeting.access}`}
           meeting={meeting}
           tab={side}
-          setTab={setSide}
+          setTab={(t) => {
+            setSide(t)
+            if (phone) setMobile(t)
+          }}
           onSeek={seek}
           onUpdate={onUpdate}
           remote={remote}

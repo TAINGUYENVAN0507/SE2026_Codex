@@ -1,12 +1,17 @@
+import { usePhone } from '../components/usePhone'
+import { SymbolIcon, Wave } from '../components/PhoneUI'
+import { dayLabel } from '../features/meetings/dateTime'
+import { formatTime } from '../features/meetings/model'
 import { meetingDay, meetingClock } from '../features/meetings/dateTime'
 import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
 import { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Topbar } from '../components/Topbar'
 import { ApiError } from '../api/errors'
@@ -28,9 +33,15 @@ const filters: { id: Status | 'all'; label: string }[] = [
 ]
 
 export function MeetingListPage() {
+  const compact = usePhone()
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [params, setParams] = useSearchParams()
-  const scope = params.get('scope') === 'shared' ? 'shared' : 'owned'
+  const scope =
+    params.get('scope') === 'shared'
+      ? 'shared'
+      : compact && params.get('scope') !== 'owned'
+        ? 'all'
+        : 'owned'
   const [paging, setPaging] = useState({ scope, page: 1 })
   const page = paging.scope === scope ? paging.page : 1
   const setPage = useCallback(
@@ -38,6 +49,10 @@ export function MeetingListPage() {
     [scope],
   )
   const [query, setQuery] = useState('')
+  function changeFilter(value: Status | 'all') {
+    setFilter(value)
+    setPage(1)
+  }
   const [search, setSearch] = useState('')
   useEffect(() => {
     const text = query.trim()
@@ -105,15 +120,26 @@ export function MeetingListPage() {
               </span>
             )}
           </div>
-          {scope === 'owned' && (
+          {(compact || scope === 'owned') && (
             <Link className="button primary" to="/meetings/new">
-              <PlusIcon />
-              Cuộc họp mới
+              {compact ? (
+                <>
+                  <SymbolIcon name="add" size={28} />
+                  <span className="sr-only">Cuộc họp mới</span>
+                </>
+              ) : (
+                <>
+                  <PlusIcon /> Cuộc họp mới
+                </>
+              )}
             </Link>
           )}
         </div>
         <div className="scope-tabs" role="group" aria-label="Nguồn cuộc họp">
-          {(['owned', 'shared'] as const).map((value) => (
+          {(compact
+            ? (['all', 'owned', 'shared'] as const)
+            : (['owned', 'shared'] as const)
+          ).map((value) => (
             <button
               key={value}
               aria-pressed={scope === value}
@@ -126,41 +152,79 @@ export function MeetingListPage() {
                 setPaging({ scope: value, page: 1 })
               }}
             >
-              {value === 'owned' ? 'Của tôi' : 'Được chia sẻ với tôi'}
+              {value === 'all'
+                ? 'Tất cả'
+                : value === 'owned'
+                  ? 'Của tôi'
+                  : compact
+                    ? 'Được chia sẻ'
+                    : 'Được chia sẻ với tôi'}
             </button>
           ))}
         </div>
         <div className="list-toolbar">
-          <div className="filter-tabs" role="group" aria-label="Lọc trạng thái">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                className={filter === f.id ? 'selected' : ''}
-                aria-pressed={filter === f.id}
-                onClick={() => {
-                  setFilter(f.id)
-                  setPage(1)
-                }}
-              >
-                {f.label}
-                <span>
-                  {f.id === filter && meetingsQuery.isSuccess
-                    ? meetingsQuery.data.total
-                    : ''}
-                </span>
-              </button>
-            ))}
-          </div>
+          {!compact && (
+            <div
+              className="filter-tabs"
+              role="group"
+              aria-label="Lọc trạng thái"
+            >
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  className={filter === f.id ? 'selected' : ''}
+                  aria-pressed={filter === f.id}
+                  onClick={() => changeFilter(f.id)}
+                >
+                  {f.label}
+                  <span>
+                    {f.id === filter && meetingsQuery.isSuccess
+                      ? meetingsQuery.data.total
+                      : ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <label className="search-input">
-            <MagnifyingGlassIcon />
+            {compact ? <SymbolIcon name="search" /> : <MagnifyingGlassIcon />}
             <input
               value={query}
               maxLength={MEETING_SEARCH_MAX_LENGTH}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo tiêu đề cuộc họp…"
+              placeholder={
+                compact ? 'Tìm cuộc họp…' : 'Tìm theo tiêu đề cuộc họp…'
+              }
               aria-label="Tìm cuộc họp"
             />
           </label>
+          {compact && query && (
+            <button
+              className="clear-search"
+              aria-label="Xóa tìm kiếm"
+              onClick={() => setQuery('')}
+            >
+              <SymbolIcon name="cancel" size={20} />
+            </button>
+          )}
+          {compact && (
+            <label className="status-picker" data-filter={filter}>
+              <SlidersHorizontalIcon size={19} aria-hidden="true" />
+              <select
+                aria-label="Lọc trạng thái"
+                value={filter}
+                onChange={(event) =>
+                  changeFilter(event.target.value as Status | 'all')
+                }
+              >
+                {filters.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div
           className="meeting-table"
@@ -197,11 +261,41 @@ export function MeetingListPage() {
               </button>
             </div>
           )}
-          {meetings.map((m) => {
+          {meetings.map((m, index) => {
+            // Giữ thứ tự phân trang của API, gom theo ngày tạo ở múi giờ Việt Nam.
+            const day = meetingDay(m.created_at)
+            const startsDay =
+              compact &&
+              (!index || meetingDay(meetings[index - 1].created_at) !== day)
             const rerunning =
               (m.status === 'ready' || m.status === 'partial') &&
               isActiveJob(m.latest_job_status)
-            const content = (
+            const content = compact ? (
+              <>
+                <span className="library-copy">
+                  <strong>{m.title}</strong>
+                  <small>
+                    {meetingClock(m.created_at)} ·{' '}
+                    {rerunning
+                      ? 'Đang xử lý lại'
+                      : m.status === 'ready'
+                        ? m.owner_name && m.access === 'viewer'
+                          ? m.owner_name
+                          : m.source === 'recording'
+                            ? 'Ghi âm'
+                            : 'Tệp tải lên'
+                        : filters.find((f) => f.id === m.status)?.label}
+                  </small>
+                </span>
+                <span className="library-wave">
+                  <Wave phase={index + 1} />
+                  <small>
+                    {m.duration_sec == null ? '—' : formatTime(m.duration_sec)}
+                  </small>
+                </span>
+                <SymbolIcon name="next" size={19} />
+              </>
+            ) : (
               <>
                 <span className="meeting-name">
                   {m.status === 'failed' ? (
@@ -221,7 +315,8 @@ export function MeetingListPage() {
                   </span>
                 </span>
                 <span className="meeting-date">
-                  {formatDate(m.meeting_date || meetingDay(m.created_at))}
+                  {(!compact || (m.meeting_date && m.meeting_date !== day)) &&
+                    formatDate(m.meeting_date || day)}
                   <small>{meetingClock(m.created_at)}</small>
                 </span>
                 <span className="meeting-duration mono">
@@ -261,14 +356,30 @@ export function MeetingListPage() {
                 <ArrowUpRightIcon className="row-arrow" />
               </>
             )
-            return meetingsQuery.isPlaceholderData ? (
-              <div key={m.id} className="meeting-row" aria-disabled="true">
-                {content}
-              </div>
-            ) : (
-              <Link key={m.id} className="meeting-row" to={`/meetings/${m.id}`}>
-                {content}
-              </Link>
+            return (
+              <Fragment key={m.id}>
+                {compact && search && index === 0 ? (
+                  <h2 className="day-heading">
+                    {meetingsQuery.data?.total} kết quả
+                  </h2>
+                ) : (
+                  !search &&
+                  startsDay && (
+                    <h2 className="day-heading">
+                      <time dateTime={day}>{dayLabel(day)}</time>
+                    </h2>
+                  )
+                )}
+                {meetingsQuery.isPlaceholderData ? (
+                  <div className="meeting-row" aria-disabled="true">
+                    {content}
+                  </div>
+                ) : (
+                  <Link className="meeting-row" to={`/meetings/${m.id}`}>
+                    {content}
+                  </Link>
+                )}
+              </Fragment>
             )
           })}
           {meetingsQuery.isSuccess && !meetings.length && (

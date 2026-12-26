@@ -186,6 +186,7 @@ function useBrowserRecorder(
 
   return {
     pauseControl: undefined,
+    levels: undefined,
     overLimit: false,
     status,
     elapsed,

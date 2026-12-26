@@ -27,6 +27,7 @@ afterEach(async () => {
     client.clear()
   }
   server.resetHandlers()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 afterAll(() => server.close())
@@ -51,6 +52,66 @@ const item = { ...fixture.items[0], status: 'ready' as const }
 function list(items: (typeof item)[], total = items.length) {
   return { items, total, page: 1, page_size: 10 }
 }
+
+it('FE-23: nhóm theo ngày tạo ở Việt Nam và giữ bộ lọc khi đổi kích thước màn hình', async () => {
+  const media = Object.assign(new EventTarget(), { matches: true })
+  vi.stubGlobal('matchMedia', () => media)
+  vi.setSystemTime(new Date('2026-12-26T08:00:00Z'))
+  const times = ['17:30', '17:00', '16:59']
+  const requests: URL[] = []
+  server.use(
+    http.get('*/api/v1/meetings', ({ request }) => {
+      requests.push(new URL(request.url))
+      return HttpResponse.json(
+        list(
+          times
+            .map((time, index) => ({
+              ...item,
+              id: String(index),
+              title: 'Họp ' + index,
+              created_at: `2026-10-15T${time}:00Z`,
+            }))
+            .filter(
+              (_, i) =>
+                (i === 1) ===
+                (new URL(request.url).searchParams.get('scope') === 'shared'),
+            ),
+        ),
+      )
+    }),
+  )
+  renderPage()
+  await screen.findByText('Họp 0')
+  expect(requests.map((url) => url.searchParams.get('scope')).sort()).toEqual([
+    'owned',
+    'shared',
+  ])
+  expect(screen.getAllByText(/^Họp \d$/).map((el) => el.textContent)).toEqual([
+    'Họp 0',
+    'Họp 1',
+    'Họp 2',
+  ])
+  expect(
+    screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+  ).toEqual(['16/10/2026', '15/10/2026'])
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Lọc trạng thái' }),
+    'ready',
+  )
+  await waitFor(() =>
+    expect(requests.at(-1)?.searchParams.get('status')).toBe('ready'),
+  )
+  act(() => {
+    media.matches = false
+    media.dispatchEvent(new Event('change'))
+  })
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Hoàn thành/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+})
 
 it.each(['500', 'network'] as const)(
   'FE-04: lỗi %s giữ từ khóa, báo lỗi và tìm lại bằng nút thử lại',

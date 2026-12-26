@@ -18,6 +18,7 @@ export interface AppInfo {
 export interface RecordingStatus {
   state: 'idle' | 'recording' | 'finished' | 'failed'
   elapsed_ms: number
+  levels?: number[]
   recoverable?: boolean
   can_pause?: boolean
   paused?: boolean

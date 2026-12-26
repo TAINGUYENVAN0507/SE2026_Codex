@@ -1,3 +1,6 @@
+import { PhoneRecording } from '../features/audio/PhoneRecording'
+import { PhoneHeader, SymbolIcon } from '../components/PhoneUI'
+import { usePhone } from '../components/usePhone'
 import { meetingDay } from '../features/meetings/dateTime'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
@@ -33,6 +36,7 @@ export function NewMeetingPage() {
 
 function MeetingForm({ ownerId }: { ownerId?: string }) {
   const saved = useRef(false)
+  const phone = usePhone()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const configuration = useQuery({
@@ -280,382 +284,457 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
       ) : (
         <Topbar />
       )}
-      <main className="new-page">
-        <Link to="/meetings" className="back-link">
-          <ArrowLeftIcon />
-          Cuộc họp
-        </Link>
-        <h1>Tạo cuộc họp mới</h1>
-        <p className="page-description">
-          Tải audio hoặc ghi âm để bắt đầu biên bản.
-        </p>
-        <form
-          className="create-card"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void submit()
+      {phone && recording ? (
+        <PhoneRecording
+          title={title}
+          record={record}
+          onDiscard={() => {
+            record.cancel()
+            if (!file) {
+              saved.current = true
+              navigate('/meetings')
+            }
           }}
+        />
+      ) : (
+        <main
+          className="new-page"
+          data-file={Boolean(file)}
+          data-pending={recordingPending}
         >
-          <div className="create-source">
-            <div className="source-tabs" role="group" aria-label="Nguồn audio">
-              <button
-                type="button"
-                aria-pressed={shownMode === 'upload'}
-                className={shownMode === 'upload' ? 'selected' : ''}
-                onClick={() => setMode('upload')}
-                disabled={sourceLocked}
+          {phone ? (
+            <PhoneHeader title={file ? 'Bản ghi' : 'Cuộc họp mới'} />
+          ) : (
+            <>
+              <Link to="/meetings" className="back-link">
+                <ArrowLeftIcon />
+                Cuộc họp
+              </Link>
+              <h1>Tạo cuộc họp mới</h1>
+              <p className="page-description">
+                Tải audio hoặc ghi âm để bắt đầu biên bản.
+              </p>
+            </>
+          )}
+          <form
+            className="create-card"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submit()
+            }}
+          >
+            <div className="create-source">
+              <div
+                className="source-tabs"
+                role="group"
+                aria-label="Nguồn audio"
               >
-                <UploadSimpleIcon />
-                Tải file audio
-              </button>
-              <button
-                type="button"
-                aria-pressed={shownMode === 'record'}
-                className={shownMode === 'record' ? 'selected' : ''}
-                onClick={() => setMode('record')}
-                disabled={sourceLocked}
-              >
-                <MicrophoneIcon />
-                Ghi âm
-              </button>
-            </div>
-            <input
-              type="file"
-              hidden
-              ref={picker}
-              disabled={uploading || !uploadConfig}
-              accept={(uploadConfig?.allowed_extensions ?? [])
-                .map((extension) => `.${extension.replace(/^\./, '')}`)
-                .join(',')}
-              aria-label="Chọn file audio"
-              onChange={(e) => {
-                const selected = e.target.files?.[0]
-                if (selected) choose(selected)
-                e.target.value = ''
-              }}
-            />
-            {shownMode === 'record' && (
-              <section
-                className={`recorder-panel ${recording && !record.pauseControl?.paused ? 'recording' : ''}`}
-                aria-label="Ghi âm"
-              >
-                <span className="record-symbol">
-                  <MicrophoneIcon size={27} />
-                </span>
-                <p className="recorder-time mono" aria-live="off">
-                  {formatTime(record.elapsed)}
-                </p>
-                <p className="recorder-status" role="status">
-                  {recorderMessage()}
-                </p>
-                {readFailed ? (
-                  <div className="recorder-actions">
-                    <button
-                      className="button primary"
-                      type="button"
-                      disabled={record.overLimit && configuration.isFetching}
-                      onClick={
-                        record.overLimit
-                          ? () => void configuration.refetch()
-                          : record.stop
-                      }
-                    >
-                      {record.overLimit
-                        ? 'Cập nhật giới hạn'
-                        : 'Thử lấy lại bản ghi'}
-                    </button>
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={() => {
-                        setError('')
-                        record.cancel()
-                      }}
-                    >
-                      Hủy bản ghi
-                    </button>
-                  </div>
-                ) : reading ? null : recording ? (
-                  <div className="recorder-actions">
-                    {record.pauseControl && (
+                <button
+                  type="button"
+                  aria-pressed={shownMode === 'upload'}
+                  className={shownMode === 'upload' ? 'selected' : ''}
+                  onClick={() => setMode('upload')}
+                  disabled={sourceLocked}
+                >
+                  <UploadSimpleIcon />
+                  Tải file audio
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={shownMode === 'record'}
+                  className={shownMode === 'record' ? 'selected' : ''}
+                  onClick={() => setMode('record')}
+                  disabled={sourceLocked}
+                >
+                  <MicrophoneIcon />
+                  Ghi âm
+                </button>
+              </div>
+              <input
+                type="file"
+                hidden
+                ref={picker}
+                disabled={uploading || !uploadConfig}
+                accept={(uploadConfig?.allowed_extensions ?? [])
+                  .map((extension) => `.${extension.replace(/^\./, '')}`)
+                  .join(',')}
+                aria-label="Chọn file audio"
+                onChange={(e) => {
+                  const selected = e.target.files?.[0]
+                  if (selected) choose(selected)
+                  e.target.value = ''
+                }}
+              />
+              {shownMode === 'record' && (!phone || recordingPending) && (
+                <section
+                  className={`recorder-panel ${recording && !record.pauseControl?.paused ? 'recording' : ''}`}
+                  aria-label="Ghi âm"
+                >
+                  <span className="record-symbol">
+                    <MicrophoneIcon size={27} />
+                  </span>
+                  <p className="recorder-time mono" aria-live="off">
+                    {formatTime(record.elapsed)}
+                  </p>
+                  <p className="recorder-status" role="status">
+                    {recorderMessage()}
+                  </p>
+                  {readFailed ? (
+                    <div className="recorder-actions">
+                      <button
+                        className="button primary"
+                        type="button"
+                        disabled={record.overLimit && configuration.isFetching}
+                        onClick={
+                          record.overLimit
+                            ? () => void configuration.refetch()
+                            : record.stop
+                        }
+                      >
+                        {record.overLimit
+                          ? 'Cập nhật giới hạn'
+                          : 'Thử lấy lại bản ghi'}
+                      </button>
                       <button
                         className="button secondary"
                         type="button"
-                        disabled={record.pauseControl.changingPause}
-                        onClick={record.pauseControl.togglePause}
+                        onClick={() => {
+                          setError('')
+                          record.cancel()
+                        }}
                       >
-                        {record.pauseControl.paused
-                          ? 'Tiếp tục ghi'
-                          : 'Tạm dừng'}
+                        Hủy bản ghi
                       </button>
-                    )}
+                    </div>
+                  ) : reading ? null : recording ? (
+                    <div className="recorder-actions">
+                      {record.pauseControl && (
+                        <button
+                          className="button secondary"
+                          type="button"
+                          disabled={record.pauseControl.changingPause}
+                          onClick={record.pauseControl.togglePause}
+                        >
+                          {record.pauseControl.paused
+                            ? 'Tiếp tục ghi'
+                            : 'Tạm dừng'}
+                        </button>
+                      )}
+                      <button
+                        className="button primary record-toggle"
+                        type="button"
+                        onClick={record.stop}
+                      >
+                        <StopIcon weight="fill" />
+                        Dừng ghi âm
+                      </button>
+                    </div>
+                  ) : (
                     <button
-                      className="button primary"
+                      className="button primary record-toggle"
                       type="button"
-                      onClick={record.stop}
+                      onClick={() => void record.start(consent)}
+                      disabled={
+                        !consent || requesting || uploading || !uploadConfig
+                      }
                     >
-                      <StopIcon weight="fill" />
-                      Dừng ghi âm
+                      <MicrophoneIcon />
+                      {file ? 'Ghi lại' : 'Bắt đầu ghi âm'}
+                    </button>
+                  )}
+                </section>
+              )}
+              {file && !recordingPending ? (
+                <div className="selected-audio">
+                  <div className="selected-file-heading">
+                    <span className="file-audio-icon">
+                      <FileAudioIcon size={26} />
+                    </span>
+                    <div>
+                      <strong>{file.name}</strong>
+                      <p>
+                        {(file.size / 1024 / 1024).toFixed(1)} MB{' '}
+                        {duration > 0 && `· ${formatTime(duration)}`}
+                      </p>
+                    </div>
+                    <button
+                      className="button secondary small"
+                      type="button"
+                      onClick={() => picker.current?.click()}
+                      disabled={requesting || uploading}
+                    >
+                      Đổi file
+                    </button>
+                  </div>
+                  <audio
+                    key={url}
+                    src={url}
+                    controls
+                    preload="metadata"
+                    onLoadedMetadata={(e) => {
+                      if (Number.isFinite(e.currentTarget.duration))
+                        setDuration(e.currentTarget.duration)
+                    }}
+                    onError={() =>
+                      setError(
+                        'Không thể nghe thử file này trên trình duyệt. Hãy thử MP3 hoặc WAV.',
+                      )
+                    }
+                  />
+                  <p className="local-audio-note">
+                    Nghe thử trên máy · chưa tải lên
+                  </p>
+                </div>
+              ) : (
+                !phone &&
+                shownMode === 'upload' && (
+                  <div
+                    className={`dropzone ${dragging ? 'dragging' : ''}`}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setDragging(true)
+                    }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      setDragging(false)
+                      const selected = e.dataTransfer.files[0]
+                      if (selected) choose(selected)
+                    }}
+                  >
+                    <span className="upload-symbol">
+                      <UploadSimpleIcon size={27} />
+                    </span>
+                    <h2>Kéo file audio vào đây</h2>
+                    <p>
+                      {uploadConfig
+                        ? `${uploadConfig.allowed_extensions.map((extension) => extension.replace(/^\./, '').toUpperCase()).join(', ')} · tối đa ${uploadConfig.max_upload_mb} MB`
+                        : 'Đang tải định dạng và giới hạn…'}
+                    </p>
+                    <button
+                      className="button secondary"
+                      type="button"
+                      disabled={uploading || !uploadConfig}
+                      onClick={() => picker.current?.click()}
+                    >
+                      Chọn file trên máy
+                    </button>
+                  </div>
+                )
+              )}
+            </div>
+            <div className="create-settings">
+              {!uploadConfig &&
+                (configuration.isError ? (
+                  <div>
+                    <p className="form-error" role="alert">
+                      Không tải được giới hạn upload. Hãy kiểm tra kết nối rồi
+                      thử lại.
+                    </p>
+                    <button
+                      className="button secondary small"
+                      type="button"
+                      onClick={() => void configuration.refetch()}
+                      disabled={configuration.isFetching}
+                    >
+                      Thử tải lại cấu hình
                     </button>
                   </div>
                 ) : (
-                  <button
-                    className="button primary"
-                    type="button"
-                    onClick={() => void record.start(consent)}
-                    disabled={
-                      !consent || requesting || uploading || !uploadConfig
-                    }
-                  >
-                    <MicrophoneIcon />
-                    {file ? 'Ghi lại' : 'Bắt đầu ghi âm'}
-                  </button>
-                )}
-              </section>
-            )}
-            {file && !recordingPending ? (
-              <div className="selected-audio">
-                <div className="selected-file-heading">
-                  <span className="file-audio-icon">
-                    <FileAudioIcon size={26} />
-                  </span>
-                  <div>
-                    <strong>{file.name}</strong>
-                    <p>
-                      {(file.size / 1024 / 1024).toFixed(1)} MB{' '}
-                      {duration > 0 && `· ${formatTime(duration)}`}
-                    </p>
-                  </div>
-                  <button
-                    className="button secondary small"
-                    type="button"
-                    onClick={() => picker.current?.click()}
-                    disabled={requesting || uploading}
-                  >
-                    Đổi file
-                  </button>
-                </div>
-                <audio
-                  key={url}
-                  src={url}
-                  controls
-                  preload="metadata"
-                  onLoadedMetadata={(e) => {
-                    if (Number.isFinite(e.currentTarget.duration))
-                      setDuration(e.currentTarget.duration)
-                  }}
-                  onError={() =>
-                    setError(
-                      'Không thể nghe thử file này trên trình duyệt. Hãy thử MP3 hoặc WAV.',
+                  <p role="status">Đang tải cấu hình upload…</p>
+                ))}
+              <label className="field">
+                <span>Tên cuộc họp</span>
+                <input
+                  disabled={uploading}
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setDateError((current) =>
+                      current?.invalid ? current : null,
                     )
-                  }
+                  }}
+                  placeholder="Ví dụ: Họp kế hoạch sprint 42"
+                  required
+                  maxLength={200}
                 />
-                <p className="local-audio-note">
-                  Nghe thử trên máy · chưa tải lên
-                </p>
-              </div>
-            ) : (
-              shownMode === 'upload' && (
-                <div
-                  className={`dropzone ${dragging ? 'dragging' : ''}`}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setDragging(true)
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    setDragging(false)
-                    const selected = e.dataTransfer.files[0]
-                    if (selected) choose(selected)
-                  }}
-                >
-                  <span className="upload-symbol">
-                    <UploadSimpleIcon size={27} />
-                  </span>
-                  <h2>Kéo file audio vào đây</h2>
-                  <p>
-                    {uploadConfig
-                      ? `${uploadConfig.allowed_extensions.map((extension) => extension.replace(/^\./, '').toUpperCase()).join(', ')} · tối đa ${uploadConfig.max_upload_mb} MB`
-                      : 'Đang tải định dạng và giới hạn…'}
-                  </p>
-                  <button
-                    className="button secondary"
-                    type="button"
-                    disabled={uploading || !uploadConfig}
-                    onClick={() => picker.current?.click()}
-                  >
-                    Chọn file trên máy
-                  </button>
+              </label>
+              {phone && (
+                <div className="phone-language">
+                  <strong>Ngôn ngữ</strong>
+                  <div>
+                    <SymbolIcon name="language" size={23} />
+                    Tiếng Việt
+                  </div>
                 </div>
-              )
-            )}
-          </div>
-          <div className="create-settings">
-            {!uploadConfig &&
-              (configuration.isError ? (
-                <div>
-                  <p className="form-error" role="alert">
-                    Không tải được giới hạn upload. Hãy kiểm tra kết nối rồi thử
-                    lại.
-                  </p>
-                  <button
-                    className="button secondary small"
-                    type="button"
-                    onClick={() => void configuration.refetch()}
-                    disabled={configuration.isFetching}
-                  >
-                    Thử tải lại cấu hình
-                  </button>
-                </div>
-              ) : (
-                <p role="status">Đang tải cấu hình upload…</p>
-              ))}
-            <label className="field">
-              <span>Tên cuộc họp</span>
-              <input
-                disabled={uploading}
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value)
-                  setDateError((current) => (current?.invalid ? current : null))
-                }}
-                placeholder="Ví dụ: Họp kế hoạch sprint 42"
-                required
-                maxLength={200}
-              />
-            </label>
-            <details className="advanced-options" ref={advancedOptions}>
-              <summary>
-                Tùy chọn cuộc họp
-                <CaretDownIcon size={16} />
-              </summary>
-              <div className="advanced-fields">
-                <label className="field">
-                  <span id="meeting-date-label">Ngày họp</span>
-                  <input
-                    type="date"
-                    aria-labelledby="meeting-date-label"
-                    aria-invalid={dateError?.invalid ?? false}
-                    aria-describedby={
-                      dateError ? 'meeting-date-error' : undefined
-                    }
-                    disabled={uploading}
-                    value={date}
-                    onChange={(e) => {
-                      setDate(e.target.value)
-                      setDateError(null)
-                    }}
-                    required
-                  />
-                  {dateError && (
-                    <span
-                      id="meeting-date-error"
-                      className="form-error"
-                      role="alert"
+              )}
+              <details className="advanced-options" ref={advancedOptions}>
+                <summary>
+                  Tùy chọn cuộc họp
+                  <CaretDownIcon size={16} />
+                </summary>
+                <div className="advanced-fields">
+                  <label className="field">
+                    <span id="meeting-date-label">Ngày họp</span>
+                    <input
+                      type="date"
+                      aria-labelledby="meeting-date-label"
+                      aria-invalid={dateError?.invalid ?? false}
+                      aria-describedby={
+                        dateError ? 'meeting-date-error' : undefined
+                      }
+                      disabled={uploading}
+                      value={date}
+                      onChange={(e) => {
+                        setDate(e.target.value)
+                        setDateError(null)
+                      }}
+                      required
+                    />
+                    {dateError && (
+                      <span
+                        id="meeting-date-error"
+                        className="form-error"
+                        role="alert"
+                      >
+                        {dateError.message}
+                      </span>
+                    )}
+                  </label>
+                  <div className="field">
+                    <span>Số người nói dự kiến</span>
+                    <select
+                      aria-label="Số người nói dự kiến"
+                      disabled={uploading}
+                      value={numSpeakers}
+                      onChange={(e) => setNumSpeakers(e.target.value)}
                     >
-                      {dateError.message}
-                    </span>
-                  )}
-                </label>
-                <div className="field">
-                  <span>Số người nói dự kiến</span>
-                  <select
-                    aria-label="Số người nói dự kiến"
-                    disabled={uploading}
-                    value={numSpeakers}
-                    onChange={(e) => setNumSpeakers(e.target.value)}
-                  >
-                    <option value="">Tự động</option>
-                    {Array.from({ length: 10 }, (_, index) => (
-                      <option key={index} value={index + 1}>
-                        {index + 1} người
-                      </option>
-                    ))}
-                  </select>
+                      <option value="">Tự động</option>
+                      {Array.from({ length: 10 }, (_, index) => (
+                        <option key={index} value={index + 1}>
+                          {index + 1} người
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
-            </details>
-            <label className="consent-check">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-                required
-                disabled={sourceLocked}
-              />
-              <span>
-                Tôi xác nhận đã có sự đồng ý cần thiết của người tham gia để tải
-                bản ghi lên, kể cả khi chia sẻ cuộc họp cho người khác.
-              </span>
-            </label>
-            <p className="privacy-description">
-              Khi tạo cuộc họp, file audio được gửi lên máy chủ để xử lý.
-            </p>
-            {(error || durationError || record.error) && (
-              <p className="form-error" role="alert">
-                {error || durationError || record.error}
+              </details>
+              <label className="consent-check">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  required
+                  disabled={sourceLocked}
+                />
+                <span>
+                  Tôi xác nhận đã có sự đồng ý cần thiết của người tham gia để
+                  tải bản ghi lên, kể cả khi chia sẻ cuộc họp cho người khác.
+                </span>
+              </label>
+              <p className="privacy-description">
+                Khi tạo cuộc họp, file audio được gửi lên máy chủ để xử lý.
               </p>
-            )}
-            <p
-              role="status"
-              aria-label="Trạng thái tải lên"
-              className={
-                waitingForServer ? 'upload-busy-notice' : 'local-audio-note'
-              }
-            >
-              {uploadStatus}
-            </p>
-            {uploading && (
-              <div
-                role="progressbar"
-                aria-label="Tiến độ tải lên"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={progress}
-                aria-valuetext={
-                  waitingForServer ? 'Đang chờ máy chủ' : `${progress}%`
+              {(error || durationError || record.error) && (
+                <p className="form-error" role="alert">
+                  {error || durationError || record.error}
+                </p>
+              )}
+              <p
+                role="status"
+                aria-label="Trạng thái tải lên"
+                className={
+                  waitingForServer ? 'upload-busy-notice' : 'local-audio-note'
                 }
               >
-                {waitingForServer
-                  ? 'Đang chờ máy chủ…'
-                  : `Đang tải lên: ${progress}%`}
+                {uploadStatus}
+              </p>
+              {uploading && (
+                <div
+                  role="progressbar"
+                  aria-label="Tiến độ tải lên"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                  aria-valuetext={
+                    waitingForServer ? 'Đang chờ máy chủ' : `${progress}%`
+                  }
+                >
+                  {waitingForServer
+                    ? 'Đang chờ máy chủ…'
+                    : `Đang tải lên: ${progress}%`}
+                </div>
+              )}
+            </div>
+            {phone && !recordingPending && (
+              <div className="phone-sources">
+                <button
+                  className={
+                    file
+                      ? 'button secondary phone-main-action'
+                      : 'button primary phone-main-action'
+                  }
+                  type="button"
+                  disabled={!consent || sourceLocked}
+                  onClick={() => {
+                    setMode('record')
+                    void record.start(consent)
+                  }}
+                >
+                  <SymbolIcon name="mic" />
+                  {requesting
+                    ? 'Đang chờ quyền micro…'
+                    : file
+                      ? 'Ghi lại'
+                      : 'Bắt đầu ghi âm'}
+                </button>
+                {!file && (
+                  <button
+                    className="button secondary phone-main-action"
+                    type="button"
+                    disabled={sourceLocked}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <SymbolIcon name="upload" />
+                    Tải tệp lên
+                  </button>
+                )}
               </div>
             )}
-          </div>
-          <footer className="create-footer">
-            <Link className="button secondary" to="/meetings">
-              Hủy
-            </Link>
-            <button
-              className="button primary"
-              type="submit"
-              disabled={
-                !file ||
-                !uploadConfig ||
-                !consent ||
-                !title.trim() ||
-                Boolean(durationError) ||
-                recordingPending ||
-                requesting ||
-                uploading
-              }
-            >
-              {retryUpload ? 'Thử tải lại' : 'Tạo biên bản'}
-              <ArrowRightIcon />
-            </button>
-            {uploading && (
+            <footer className="create-footer">
+              <Link className="button secondary" to="/meetings">
+                Hủy
+              </Link>
               <button
-                className="button secondary"
-                type="button"
-                onClick={() => activeUpload.current?.abort()}
+                className="button primary"
+                type="submit"
+                disabled={
+                  !file ||
+                  !uploadConfig ||
+                  !consent ||
+                  !title.trim() ||
+                  Boolean(durationError) ||
+                  recordingPending ||
+                  requesting ||
+                  uploading
+                }
               >
-                Hủy tải lên
+                {retryUpload ? 'Thử tải lại' : 'Tạo biên bản'}
+                <ArrowRightIcon />
               </button>
-            )}
-          </footer>
-        </form>
-      </main>
+              {uploading && (
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => activeUpload.current?.abort()}
+                >
+                  Hủy tải lên
+                </button>
+              )}
+            </footer>
+          </form>
+        </main>
+      )}
     </>
   )
 }

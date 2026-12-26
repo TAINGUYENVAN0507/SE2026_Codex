@@ -30,6 +30,7 @@ export function MeetingProcessingPage() {
         <ArrowLeftIcon size={18} /> Về nội dung cuộc họp
       </Link>
       <header className="processing-intro">
+        <span className="processing-logo phone-only" />
         <h1>Tiến độ xử lý</h1>
         {meeting.data && <p>{meeting.data.title}</p>}
       </header>
@@ -42,6 +43,9 @@ export function MeetingProcessingPage() {
       ) : (
         <p role="status">Cuộc họp chưa có yêu cầu xử lý.</p>
       )}
+      <Link className="phone-only to-library" to="/meetings">
+        Về thư viện
+      </Link>
       <p className="processing-help">
         {meeting.data?.access === 'viewer'
           ? 'Bạn có thể rời trang này. Hệ thống tiếp tục xử lý; transcript đã có vẫn đọc được.'
