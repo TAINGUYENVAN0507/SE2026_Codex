@@ -16,17 +16,16 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth)
 }
 
+// Dung sai subpixel float32 của Chromium khi tính boundingBox/getBoundingClientRect (ví dụ 44 - 2^-18 ≈ 43.999996).
+const SUBPIXEL_EPSILON = 0.05
+
 async function expectTapReady(locator: Locator, minHeight = 44) {
   await expect(locator).toBeVisible()
-  // Đo bằng DOMRect để phép trừ tọa độ khi thanh đầu trang dịch chuyển
-  // không làm chiều cao 44 px bị báo hụt do làm tròn số.
-  const box = await locator.evaluate((element) => {
-    const { height, left, right } = element.getBoundingClientRect()
-    return { height, left, right }
-  })
-  expect(box.height).toBeGreaterThanOrEqual(minHeight)
-  expect(box.left).toBeGreaterThanOrEqual(0)
-  expect(box.right).toBeLessThanOrEqual(390.5)
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.height).toBeGreaterThanOrEqual(minHeight - SUBPIXEL_EPSILON)
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390.5)
 }
 
 async function expectTidyTopbar(page: Page) {
@@ -69,14 +68,14 @@ async function expectTidyTopbar(page: Page) {
   expect(Math.abs(layout.brand!.top - layout.profile!.top)).toBeLessThan(20)
   expect(layout.profile!.left).toBeGreaterThan(layout.brand!.right)
   expect(layout.profile!.right).toBeLessThanOrEqual(390.5)
-  expect(layout.profile!.height).toBeGreaterThanOrEqual(44)
+  expect(layout.profile!.height).toBeGreaterThanOrEqual(44 - SUBPIXEL_EPSILON)
 
   // Ba mục điều hướng nằm tách bạch, không chồng lên nhau và đủ vùng bấm.
   expect(layout.navItems).toHaveLength(3)
   for (let i = 0; i < layout.navItems.length; i++) {
     const item = layout.navItems[i]
     expect(item.top).toBeGreaterThan(700)
-    expect(item.height).toBeGreaterThanOrEqual(44)
+    expect(item.height).toBeGreaterThanOrEqual(44 - SUBPIXEL_EPSILON)
     expect(item.right).toBeLessThanOrEqual(390.5)
     if (i > 0) {
       const prev = layout.navItems[i - 1]
@@ -190,7 +189,7 @@ test('FE-23: các trang hoạt động ổn định ở cỡ điện thoại 390
   })
   expect(selectMetrics.fontSize).toBeGreaterThanOrEqual(16)
   expect(selectMetrics.width).toBeGreaterThanOrEqual(150)
-  expect(selectMetrics.height).toBeGreaterThanOrEqual(44)
+  expect(selectMetrics.height).toBeGreaterThanOrEqual(44 - SUBPIXEL_EPSILON)
   expect(selectMetrics.right).toBeLessThanOrEqual(390.5)
 
   // Tab Công việc không tràn ngang và nút chính bấm được.
