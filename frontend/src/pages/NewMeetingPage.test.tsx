@@ -336,6 +336,126 @@ describe('FE-16: lỗi hồi quy upload từ bug bash', () => {
   })
 })
 
+describe('FE-23: giao diện ghi âm trên điện thoại', () => {
+  beforeEach(() => {
+    const media = Object.assign(new EventTarget(), { matches: true })
+    vi.stubGlobal('matchMedia', () => media)
+  })
+
+  it('chỉ nghe thử URL blob của tệp đã chọn và thu hồi khi đổi tệp', async () => {
+    const user = userEvent.setup()
+    const { container, unmount } = renderPage()
+    const picker = screen.getByLabelText('Chọn file audio')
+    const openPicker = vi.spyOn(picker, 'click')
+    await user.click(screen.getByRole('button', { name: 'Tải tệp lên' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    const choose = (name: string) => {
+      const file = new File(['test'], name, { type: 'audio/wav' })
+      fireEvent.change(picker, { target: { files: [file] } })
+      expect(URL.createObjectURL).toHaveBeenLastCalledWith(file)
+    }
+    vi.mocked(URL.createObjectURL)
+      .mockReturnValueOnce('blob:first')
+      .mockReturnValueOnce('https://example.invalid/remote.wav')
+      .mockReturnValueOnce('blob:last')
+    choose('Bản <b>mới</b>.wav')
+    expect(screen.getByText('Bản <b>mới</b>.wav')).toBeVisible()
+    const preview = () => container.querySelector('audio')
+    expect(preview()).toHaveAttribute('src', 'blob:first')
+    choose('khác.wav')
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:first')
+    expect(preview()).not.toHaveAttribute('src')
+    choose('cuối.wav')
+    expect(preview()).toHaveAttribute('src', 'blob:last')
+    unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:last')
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+
+  it('dùng thời gian và mức âm của iOS, giữ phiên sau khi đóng xác nhận rồi xóa khi người dùng đồng ý', async () => {
+    const user = userEvent.setup()
+    const status = (paused: boolean) => ({
+      state: 'recording',
+      can_pause: true,
+      paused,
+      elapsed_ms: 3723000,
+      levels: [0.25, 0.8],
+    })
+    const calls = installFakeApp(
+      {
+        'MeetingApp.recordingStatus': () => status(false),
+        'MeetingApp.setRecordingPaused': ({ paused }) =>
+          status(Boolean(paused)),
+        'MeetingApp.discardRecording': () => undefined,
+      },
+      'ios',
+    )
+    const { container } = renderPage()
+    const press = async (name: string) =>
+      user.click(await screen.findByRole('button', { name }))
+    expect(await screen.findByText('01:02:03')).toBeVisible()
+    const bars = container.querySelectorAll('.meter .sound-wave i')
+    expect(bars).toHaveLength(79)
+    expect(bars[78]).toHaveStyle({ height: '80%' })
+    await press('Tạm dừng')
+    expect(screen.getByText('Đã tạm dừng')).toBeVisible()
+    await press('Hủy')
+    await press('Giữ bản ghi')
+    expect(screen.getByText('Đã tạm dừng')).toBeVisible()
+    expect(calls.map(([method]) => method)).not.toContain(
+      'MeetingApp.discardRecording',
+    )
+    await press('Tiếp tục')
+    expect(screen.getByText('Đang ghi âm')).toBeVisible()
+    await press('Hủy')
+    await press('Xóa bản ghi')
+    expect(await screen.findByText('Danh sách')).toBeVisible()
+    expect(
+      calls.filter(([method]) => method === 'MeetingApp.discardRecording'),
+    ).toHaveLength(1)
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+
+  it('giữ tên đã nhập và cho nghe lại trước khi gửi trên bản iOS chưa có mức âm', async () => {
+    const user = userEvent.setup()
+    installFakeApp(
+      {
+        'MeetingApp.recordingStatus': () => ({ state: 'idle', elapsed_ms: 0 }),
+        'MeetingApp.startRecording': () => undefined,
+        'MeetingApp.stopRecording': () => ({
+          size: 4,
+          duration_ms: 12000,
+          mime_type: 'audio/mp4',
+        }),
+        'MeetingApp.readRecording': () => ({ data: btoa('fake') }),
+        'MeetingApp.discardRecording': () => undefined,
+      },
+      'ios',
+    )
+    renderPage()
+    const start = screen.getByRole('button', { name: 'Bắt đầu ghi âm' })
+    expect(start).toBeDisabled()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Tên cuộc họp' }),
+      'Kế hoạch',
+    )
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(start)
+    expect(
+      await screen.findByRole('heading', { name: 'Kế hoạch' }),
+    ).toBeVisible()
+    expect(screen.getByText('00:00:00')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Tạm dừng' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Dừng ghi âm' }))
+    expect(await screen.findByText(/Nghe thử trên máy/)).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Tên cuộc họp' })).toHaveValue(
+      'Kế hoạch',
+    )
+    expect(screen.getByRole('button', { name: 'Ghi lại' })).toBeEnabled()
+    expect(FakeXHR.instances).toHaveLength(0)
+  })
+})
+
 describe('trong app điện thoại', () => {
   afterEach(() => vi.unstubAllGlobals())
 

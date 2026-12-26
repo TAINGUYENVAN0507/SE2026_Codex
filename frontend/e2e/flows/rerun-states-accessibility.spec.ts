@@ -294,7 +294,7 @@ test('FE-16: Chromium axe checks the following-job, refused-edit and replaced-tr
     await page.setViewportSize({ width: 375, height: 812 })
     await page
       .getByRole('navigation', { name: 'Nội dung cuộc họp' })
-      .getByRole('button', { name: 'Công việc', exact: true })
+      .getByRole('button', { name: 'Việc cần làm', exact: true })
       .click()
     await expect(
       page.getByRole('textbox', { name: 'Bản nháp công việc cũ' }),

@@ -118,7 +118,7 @@ test('FE-13/16: resolving a stale task description preserves the speaker assignm
       if (width === 375)
         await second
           .getByRole('navigation', { name: 'Nội dung cuộc họp' })
-          .getByRole('button', { name: 'Công việc', exact: true })
+          .getByRole('button', { name: 'Việc cần làm', exact: true })
           .click()
       await comparison
         .getByRole('heading', { name: 'Đối chiếu trước khi tiếp tục' })
@@ -168,7 +168,7 @@ test('FE-13/16: resolving a stale task description preserves the speaker assignm
     await second.reload()
     await second
       .getByRole('navigation', { name: 'Nội dung cuộc họp' })
-      .getByRole('button', { name: 'Công việc', exact: true })
+      .getByRole('button', { name: 'Việc cần làm', exact: true })
       .click()
     const row = second.locator('.task').filter({
       has: second.getByText('Nội dung nháp vẫn giữ người phụ trách mới', {

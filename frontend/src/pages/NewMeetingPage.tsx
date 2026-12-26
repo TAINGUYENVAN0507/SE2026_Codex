@@ -2,7 +2,7 @@ import { PhoneRecording } from '../features/audio/PhoneRecording'
 import { PhoneHeader, SymbolIcon } from '../components/PhoneUI'
 import { usePhone } from '../components/usePhone'
 import { meetingDay } from '../features/meetings/dateTime'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown'
@@ -13,7 +13,6 @@ import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Topbar } from '../components/Topbar'
-import { useObjectUrl } from '../features/audio/useObjectUrl'
 import { useIdempotencyKey } from '../features/audio/useIdempotencyKey'
 import { useRecorder } from '../features/audio/useRecorder'
 import { useMe } from '../features/auth/useMe'
@@ -71,7 +70,20 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
   const activeUpload = useRef<ReturnType<typeof uploadMeeting> | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const alive = useRef(true)
-  const url = useObjectUrl(file)
+  // Chỉ nghe thử qua URL tạm do trình duyệt tạo cho chính tệp đang chọn.
+  const attachPreview = useCallback(
+    (audio: HTMLAudioElement | null) => {
+      if (!audio || !file) return
+      const source = URL.createObjectURL(file)
+      if (!source.startsWith('blob:')) return
+      audio.src = source
+      return () => {
+        audio.removeAttribute('src')
+        URL.revokeObjectURL(source)
+      }
+    },
+    [file],
+  )
   const idempotencyKey = useIdempotencyKey(
     file ?? null,
     JSON.stringify({
@@ -467,8 +479,7 @@ function MeetingForm({ ownerId }: { ownerId?: string }) {
                     </button>
                   </div>
                   <audio
-                    key={url}
-                    src={url}
+                    ref={attachPreview}
                     controls
                     preload="metadata"
                     onLoadedMetadata={(e) => {

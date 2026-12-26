@@ -113,6 +113,51 @@ it('FE-23: nhóm theo ngày tạo ở Việt Nam và giữ bộ lọc khi đổi
   expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
 })
 
+it('FE-23: phân trang theo thời gian sau khi gộp và quay về trang đầu khi chọn nguồn', async () => {
+  const media = Object.assign(new EventTarget(), { matches: true })
+  vi.stubGlobal('matchMedia', () => media)
+  vi.setSystemTime(new Date('2026-12-26T08:00:00Z'))
+  const rows = [26, 25, 24, 23].map((day, index) => ({
+    ...item,
+    id: String(day),
+    title: 'Cuộc họp ' + day,
+    created_at: `2026-12-${day}T08:00:00Z`,
+    access: index === 1 ? 'viewer' : 'owner',
+    owner_name: index === 1 ? 'Người chia sẻ' : null,
+    source: index === 2 ? 'upload' : 'recording',
+    duration_sec: index === 3 ? null : 90,
+  }))
+  server.use(
+    http.get('*/api/v1/meetings', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const page = Number(params.get('page'))
+      const access = params.get('scope') === 'shared' ? 'viewer' : 'owner'
+      const source = rows.filter((m) => m.access === access)
+      return HttpResponse.json({
+        page,
+        page_size: 2,
+        total: source.length,
+        items: source.slice(2 * page - 2, 2 * page),
+      })
+    }),
+  )
+  renderPage()
+  expect(await screen.findByText('Hôm nay')).toBeVisible()
+  expect(screen.getByText('Hôm qua')).toBeVisible()
+  expect(screen.getByText(/Người chia sẻ/)).toBeVisible()
+  expect(screen.queryByText('Cuộc họp 24')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+  expect(await screen.findByText('Cuộc họp 23')).toBeVisible()
+  expect(screen.getByText('Cuộc họp 24')).toBeVisible()
+  expect(screen.getByText(/Tệp tải lên/)).toBeVisible()
+  expect(screen.getByText('—')).toBeVisible()
+  expect(screen.queryByText('Cuộc họp 25')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Được chia sẻ' }))
+  expect(await screen.findByText('Cuộc họp 25')).toBeVisible()
+  expect(screen.queryByText('Cuộc họp 26')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
+})
+
 it.each(['500', 'network'] as const)(
   'FE-04: lỗi %s giữ từ khóa, báo lỗi và tìm lại bằng nút thử lại',
   async (failure) => {
