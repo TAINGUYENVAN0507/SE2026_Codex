@@ -50,6 +50,8 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func startRecording(_ call: CAPPluginCall) {
+        // Giao diện web cũ chưa gửi giới hạn nên giữ mặc định trước đây.
+        let maxDurationSec = call.getInt("max_duration_sec") ?? 3_600
         AVAudioSession.sharedInstance().requestRecordPermission { granted in
             DispatchQueue.main.async {
                 guard granted else {
@@ -57,7 +59,7 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
                     return
                 }
                 do {
-                    try self.recorder.start()
+                    try self.recorder.start(maxDurationSec: maxDurationSec)
                     call.resolve()
                 } catch {
                     self.recorder.discard()
@@ -86,6 +88,7 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve([
                 "size": self.recorder.size,
                 "duration_ms": Int(self.recorder.elapsed * 1000),
+                "interrupted": self.recorder.interruptedEarly,
                 "mime_type": MeetingRecorder.mimeType
             ])
         }
@@ -97,11 +100,13 @@ final class MeetingAppPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         DispatchQueue.main.async {
-            do {
-                let part = try self.recorder.read(offset: offset, length: length)
-                call.resolve(["data": part.base64EncodedString()])
-            } catch {
-                call.reject("Không đọc được bản ghi", nil, error)
+            self.recorder.read(offset: offset, length: length) { result in
+                switch result {
+                case .success(let data):
+                    call.resolve(["data": data])
+                case .failure(let error):
+                    call.reject("Không đọc được bản ghi", nil, error)
+                }
             }
         }
     }

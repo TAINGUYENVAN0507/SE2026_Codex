@@ -64,6 +64,22 @@ afterEach(() => {
 })
 
 describe('FE-06 useRecorder privacy and states', () => {
+  it('dừng bộ ghi trên web theo giới hạn thời lượng của máy chủ', async () => {
+    vi.useFakeTimers()
+    try {
+      const recorded = vi.fn()
+      const { result } = renderHook(() => useRecorder(recorded, true, 12))
+      await act(() => result.current.start(true))
+      act(() => vi.advanceTimersByTime(11_000))
+      expect(result.current.status).toBe('recording')
+      act(() => vi.advanceTimersByTime(1_000))
+      expect(recorded).toHaveBeenCalledWith(expect.any(File), 12)
+      expect(result.current.status).toBe('stopped')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('PRIV-02: never requests the microphone before consent', async () => {
     const onRecorded = vi.fn()
     const { result } = renderHook(() => useRecorder(onRecorded))

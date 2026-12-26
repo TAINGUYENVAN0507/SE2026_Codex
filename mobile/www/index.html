@@ -80,6 +80,11 @@
         submit.disabled = true
         submit.textContent = 'Đang kết nối…'
         try {
+          const host = new URL(server).hostname
+          if (window.Capacitor.getPlatform?.() === 'android' && PRIVATE_HOST.test(host) &&
+              host !== 'localhost' && !host.startsWith('127.')) {
+            await call('MeetingApp', 'ensureLocalNetwork')
+          }
           const reply = await call('CapacitorHttp', 'request', {
             url: `${server}/api/v1/config`,
             method: 'GET',
@@ -89,8 +94,10 @@
           })
           if (reply.status !== 200 || !reply.data?.max_upload_mb) throw new Error('không phải Biên bản')
           await call('MeetingApp', 'setServer', { url: server })
-        } catch {
-          say(
+        } catch (error) {
+          if (error?.code === 'LOCAL_NETWORK_DENIED') {
+            say('Cần quyền truy cập mạng nội bộ. Hãy bật quyền này trong Cài đặt của ứng dụng rồi thử lại.')
+          } else say(
             `Không kết nối được ${server}. Kiểm tra máy chủ đang chạy và điện thoại cùng mạng Wi-Fi. ` +
               'Nếu điện thoại hỏi quyền dùng mạng nội bộ, chọn Cho phép rồi thử lại.',
           )

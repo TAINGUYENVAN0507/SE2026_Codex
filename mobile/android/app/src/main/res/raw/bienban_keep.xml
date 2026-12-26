@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Giữ các tài nguyên mà cầu nối Capacitor và Cordova có thể tìm theo tên lúc chạy. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/config,@string/package_name,@string/custom_url_scheme" />
