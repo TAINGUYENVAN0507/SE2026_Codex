@@ -11,6 +11,13 @@ import com.getcapacitor.CapConfig;
 public class MainActivity extends BridgeActivity {
 
     @Override
+    public void onDestroy() {
+        // Xóa cả bản đã dừng nhưng trang chưa nhận khi người dùng đóng hẳn tác vụ.
+        if (isFinishing()) MeetingRecorder.get().discard(this);
+        super.onDestroy();
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Giao diện web chỉ có nền sáng: giữ biểu tượng trên thanh trạng thái màu tối.
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);

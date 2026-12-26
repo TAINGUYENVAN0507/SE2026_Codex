@@ -15,6 +15,7 @@ import {
 } from 'vitest'
 import { authHandlers, resetMockAuth } from '../mocks/auth'
 import { LoginPage } from './LoginPage'
+import { installFakeApp } from '../test/fakeApp'
 import configFixture from '../../../contracts/fixtures/api/config.json'
 import userMe from '../../../contracts/fixtures/api/user_me.json'
 
@@ -26,6 +27,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   resetMockAuth()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 afterAll(() => server.close())
@@ -61,6 +63,28 @@ async function fill(password = 'demo-password') {
 }
 
 describe('FE-03 API login', () => {
+  it('cho đổi máy chủ trước khi đăng nhập trong app', async () => {
+    const calls = installFakeApp({
+      'MeetingApp.info': () => ({
+        platform: 'ios',
+        version: '1',
+        server_url: 'https://hop.example.vn',
+      }),
+      'MeetingApp.clearServer': () => undefined,
+    })
+    renderLogin()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Đổi máy chủ' }),
+    )
+    expect(calls.at(-1)?.[0]).toBe('MeetingApp.clearServer')
+  })
+
+  it('ẩn nút đổi máy chủ trên trình duyệt', () => {
+    renderLogin()
+    expect(
+      screen.queryByRole('button', { name: 'Đổi máy chủ' }),
+    ).not.toBeInTheDocument()
+  })
   it('navigates to safe next and never stores credentials', async () => {
     const storage = vi.spyOn(Storage.prototype, 'setItem')
     renderLogin()

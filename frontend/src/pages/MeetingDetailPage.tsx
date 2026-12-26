@@ -170,11 +170,9 @@ function RemoteMeetingContent({
     segments: edited.segments,
     speakers: edited.speakers,
   }
-  const { files } = useMeetings()
   return (
     <Detail
       meeting={meeting}
-      file={files[meeting.id]}
       pending={pending}
       transcriptReady={ready}
       onUpdate={(transform) =>
@@ -213,7 +211,7 @@ function RemoteMeetingContent({
 }
 
 function DemoMeetingDetail({ meetingId }: { meetingId?: string }) {
-  const { meetings, files, update } = useMeetings()
+  const { meetings, update } = useMeetings()
   const meeting = meetings.find((m) => m.id === meetingId)
   if (!meeting)
     return (
@@ -229,7 +227,6 @@ function DemoMeetingDetail({ meetingId }: { meetingId?: string }) {
     <Detail
       key={meeting.id}
       meeting={meeting}
-      file={files[meeting.id]}
       onUpdate={(f) => update(meeting.id, f)}
     />
   )
@@ -237,7 +234,6 @@ function DemoMeetingDetail({ meetingId }: { meetingId?: string }) {
 
 function Detail({
   meeting,
-  file,
   onUpdate,
   onRename,
   onEditsSaved,
@@ -252,7 +248,6 @@ function Detail({
   meeting: Meeting
   onReloadTranscript?: () => Promise<void>
   onJobActive?: () => void
-  file?: File
   onRename?: (title: string, version?: number) => Promise<string>
   onEditsSaved?: () => void
   onUpdate: (f: (m: Meeting) => Meeting) => void
@@ -263,11 +258,9 @@ function Detail({
   audioInfo?: MeetingDetail['audio']
 }) {
   const readOnly = meeting.access === 'viewer'
-  const [localFile, setLocalFile] = useState<File | undefined>(
-    remote ? undefined : file,
-  )
+  const [localFile, setLocalFile] = useState<File>()
   const [position, setPosition] = useState(
-    file ? 0 : Math.max(0, Math.min(255, meeting.duration)),
+    remote ? 0 : Math.max(0, Math.min(255, meeting.duration)),
   )
   const [side, setSide] = useState<NotesTab>('summary')
   const [mobile, setMobile] = useState<'transcript' | NotesTab>('transcript')
