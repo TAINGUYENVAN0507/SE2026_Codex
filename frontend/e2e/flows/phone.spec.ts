@@ -18,11 +18,15 @@ async function expectNoHorizontalScroll(page: Page) {
 
 async function expectTapReady(locator: Locator, minHeight = 44) {
   await expect(locator).toBeVisible()
-  const box = await locator.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.height).toBeGreaterThanOrEqual(minHeight)
-  expect(box!.x).toBeGreaterThanOrEqual(0)
-  expect(box!.x + box!.width).toBeLessThanOrEqual(390.5)
+  // Đo bằng DOMRect để phép trừ tọa độ khi thanh đầu trang dịch chuyển
+  // không làm chiều cao 44 px bị báo hụt do làm tròn số.
+  const box = await locator.evaluate((element) => {
+    const { height, left, right } = element.getBoundingClientRect()
+    return { height, left, right }
+  })
+  expect(box.height).toBeGreaterThanOrEqual(minHeight)
+  expect(box.left).toBeGreaterThanOrEqual(0)
+  expect(box.right).toBeLessThanOrEqual(390.5)
 }
 
 async function expectTidyTopbar(page: Page) {
