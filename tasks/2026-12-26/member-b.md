@@ -6,6 +6,7 @@ Theo yêu cầu cập nhật giao diện điện thoại, tiếp nối phần gh
 - [x] `17f5146` Áp dụng thiết kế Biên bản cho giao diện điện thoại, thêm chế độ tối và cập nhật các kiểm thử liên quan.
 - [x] `0c5199d` Giới hạn nguồn nghe thử ở URL blob, kiểm tra thu hồi khi thay tệp và bổ sung kiểm thử giao diện điện thoại theo phản hồi CI của PR #153.
 - [x] `fdb75ba` Chặn URL blob khác nguồn khi nghe thử, mã hóa định danh tệp và kiểm tra phát lại bằng micro ảo trên Chromium. Đạt 33 kiểm thử tạo cuộc họp và tải tệp sau thay đổi này.
+- [x] `c645221` Giữ độ tương phản khi chuyển giao diện, sửa tên trợ năng của ảnh đại diện và nút gửi tin. Đạt 45 kiểm thử thành phần và chat. Kiểm tra lại bằng Chromium với hiệu ứng bật khi đổi chiều rộng từ 1280 xuống 375 px.
 
 ## Kiểm tra
 
