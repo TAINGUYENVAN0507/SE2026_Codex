@@ -160,7 +160,8 @@ class TimeoutPolicy:
         - `asr`: `ASR_DEVICE` (mặc định `cuda`; `cuda` là GPU, giá trị khác là CPU).
         - `diarize`: `DIARIZATION_DEVICE`; `auto` theo `ASR_DEVICE`, vì runner (venv của
           backend) không import được torch để hỏi GPU. Image worker đặt hai biến này cùng bản.
-        - `INFERENCE_URL`: `asr` và `diarize` được cộng thêm `INFERENCE_TIMEOUT_SEC`.
+        - `INFERENCE_URL`, `INFERENCE_URL_FILE`: `asr` và `diarize` được cộng thêm
+          `INFERENCE_TIMEOUT_SEC`.
         - `PIPELINE_TIMEOUT_SCALE` (1 đến 10): máy chậm hơn máy đã đo thì nhân thêm.
         """
         env = os.environ if env is None else env
@@ -182,7 +183,8 @@ class TimeoutPolicy:
             stages[Stage.ASR] = GPU_TIMEOUTS[Stage.ASR]
         if diarize_gpu:
             stages[Stage.DIARIZE] = GPU_TIMEOUTS[Stage.DIARIZE]
-        if env.get("INFERENCE_URL", "").strip():
+        # File địa chỉ có thể đang rỗng và có server ngay sau đó, nên cũng được cộng.
+        if any(env.get(name, "").strip() for name in ("INFERENCE_URL", "INFERENCE_URL_FILE")):
             # Server treo hết hạn của nó thì engine local vẫn còn đủ thời gian chạy (remote.py).
             try:
                 wait = inference_timeout_sec(env)

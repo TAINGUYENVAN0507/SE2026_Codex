@@ -90,6 +90,10 @@ wait_http() {  # wait_http URL TÊN GIÂY
 # Server suy luận từ xa (docs/deploy/vast.md). Không dùng được cũng không chặn demo: worker tự
 # chạy model tại chỗ. Trả lời có token sai hay đúng bằng cách gọi một endpoint cần token.
 check_inference() {
+    if can_watch_vast; then
+        echo "Suy luận: tự nối GPU thuê trên vast.ai khi có, không thì chạy trên máy này"
+        return 0
+    fi
     [ -n "${INFERENCE_URL:-}" ] || { echo "Suy luận: model chạy trên máy này"; return 0; }
     local url=${INFERENCE_URL%/} health state code problem
     # Cùng luật cấu hình với worker (thiếu token, http ra Internet, URL sai dạng).
@@ -211,6 +215,22 @@ close_tunnel() {
     if docker stop "$TUNNEL" >/dev/null 2>&1; then echo "Đã đóng địa chỉ công khai"; fi
 }
 
+# Máy GPU thuê trên vast.ai (docs/deploy/vast.md): vastai đã đăng nhập và có INFERENCE_TOKEN thì một
+# tiến trình nền tự tìm máy đang thuê và nối, máy tắt thì về lại máy này. Địa chỉ đặt tay trong
+# INFERENCE_URL được ưu tiên.
+GPU_URL_FILE="$STATE/inference_url"
+
+can_watch_vast() {
+    [ -z "${INFERENCE_URL:-}" ] && [ -n "${INFERENCE_TOKEN:-}" ] \
+        && command -v vastai >/dev/null && [ -s "$HOME/.config/vastai/vast_api_key" ]
+}
+
+gpu_state() {
+    if ! running gpu; then return 0; fi
+    if [ -s "$GPU_URL_FILE" ]; then echo "GPU thuê: đã nối, AI chạy trên máy thuê"
+    else echo "GPU thuê: chưa có máy nào sẵn sàng, AI chạy trên máy này (tự nối khi có)"; fi
+}
+
 lan_ip() {  # IP của máy này trên mạng đang dùng để ra ngoài
     ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
 }
@@ -255,6 +275,10 @@ start() {
     fi
     wait_http "http://127.0.0.1:$API_PORT/ready" API 60
     wait_http "http://127.0.0.1:$WEB_PORT/" "Giao diện" 60
+    if can_watch_vast; then
+        export INFERENCE_URL_FILE="$GPU_URL_FILE"
+        launch gpu python3 "$ROOT/scripts/vast_watch.py" "$GPU_URL_FILE"
+    fi
     # Sau cùng: nạp model đọc vài GB từ đĩa, chạy chồng lên lúc build giao diện là máy nghẽn bộ nhớ.
     launch worker uv --directory "$ROOT/backend" run python -m app.worker.runner
     echo "== Mở http://localhost:$WEB_PORT (LLM_PROVIDER=$LLM_PROVIDER, ASR trên $ASR_DEVICE)"
@@ -293,11 +317,14 @@ stop_one() {
 
 status() {
     local name
-    for name in api worker web; do
+    for name in api worker web gpu; do
+        # gpu chỉ chạy trên máy có dùng vast.ai.
+        if [ "$name" = gpu ] && ! running gpu; then continue; fi
         if running "$name"; then echo "$name: chạy (pid $(cat "$STATE/$name.pid"))"; else echo "$name: dừng"; fi
         [ -f "$STATE/$name.log" ] && tail -n 3 "$STATE/$name.log" | sed 's/^/    /'
     done
     if running worker; then model_state; fi
+    gpu_state
     if [ -n "$(docker ps -q --filter "name=^$TUNNEL\$" 2>/dev/null)" ]; then
         echo "địa chỉ công khai: $(tunnel_url)"
     fi
@@ -308,12 +335,12 @@ case "${1:-}" in
     start) start "${@:2}" ;;
     stop)
         close_tunnel
-        for n in web worker api; do stop_one "$n"; done
+        for n in web gpu worker api; do stop_one "$n"; done
         ;;
     tunnel-stop) close_tunnel ;;
     down)
         close_tunnel
-        for n in web worker api; do stop_one "$n"; done
+        for n in web gpu worker api; do stop_one "$n"; done
         (cd "$ROOT" && docker compose stop db)
         ;;
     status) status ;;
