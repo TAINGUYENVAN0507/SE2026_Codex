@@ -35,11 +35,15 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [visible, setVisible] = useState(false)
+  const [confirmationVisible, setConfirmationVisible] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const confirmationRef = useRef<HTMLInputElement>(null)
   const loginLink = (
-    <Link to={{ pathname: '/login', search: searchParams.toString() }}>
+    <Link
+      className="bbauth-link"
+      to={{ pathname: '/login', search: searchParams.toString() }}
+    >
       Đăng nhập
     </Link>
   )
@@ -67,35 +71,40 @@ export function RegisterPage() {
 
   if (registration === 'closed')
     return (
-      <AuthLayout>
-        <div className="login-form">
-          <h2>Tạo tài khoản</h2>
-          <p>
-            Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên để được
-            cấp tài khoản.
-          </p>
-          <p className="login-help">{loginLink}</p>
-        </div>
+      <AuthLayout
+        compact
+        title="Tạo tài khoản"
+        description="Máy chủ này không mở tự đăng ký. Hãy liên hệ quản trị viên để được cấp tài khoản."
+      >
+        <p className="bbauth-footer">{loginLink}</p>
       </AuthLayout>
     )
 
   return (
-    <AuthLayout>
+    <AuthLayout
+      compact
+      title="Tạo tài khoản"
+      description="Tạo không gian cuộc họp của bạn."
+    >
       <form
-        className="login-form"
+        className="bbauth-form"
+        method="post"
+        aria-busy={submitting}
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
       >
-        <h2>Tạo tài khoản</h2>
-        <p>Đăng ký xong là dùng được ngay.</p>
-        <label className="field">
-          <span>Tên hiển thị</span>
+        <div className="bbauth-field">
+          <label className="bbauth-label" htmlFor="register-name">
+            Tên hiển thị
+          </label>
           <input
+            id="register-name"
+            className="bbauth-input"
             type="text"
             name="name"
-            placeholder="Nguyễn Văn An"
+            placeholder="Tên mọi người sẽ thấy"
             autoComplete="name"
             required
             maxLength={100}
@@ -103,28 +112,35 @@ export function RegisterPage() {
             onChange={(e) => setDisplayName(e.target.value)}
             disabled={submitting}
           />
-        </label>
-        <label className="field">
-          <span>Email</span>
+        </div>
+        <div className="bbauth-field">
+          <label className="bbauth-label" htmlFor="register-email">
+            Email
+          </label>
           <input
+            id="register-email"
+            className="bbauth-input"
             type="email"
             name="email"
-            placeholder="ban@example.com"
-            autoComplete="email"
+            placeholder="ten@congty.vn"
+            autoComplete="username"
             required
             maxLength={255}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={submitting}
           />
-        </label>
-        <label className="field">
-          <span>Mật khẩu</span>
+        </div>
+        <div className="bbauth-field">
+          <label className="bbauth-label" htmlFor="register-password">
+            Mật khẩu
+          </label>
           <PasswordInput
+            id="register-password"
             visible={visible}
             onToggle={() => setVisible((v) => !v)}
             name="new-password"
-            placeholder="Ít nhất 8 ký tự"
+            placeholder="Nhập mật khẩu"
             autoComplete="new-password"
             required
             minLength={8}
@@ -133,13 +149,19 @@ export function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
             disabled={submitting}
           />
-        </label>
-        <label className="field">
-          <span>Nhập lại mật khẩu</span>
-          <input
+        </div>
+        <div className="bbauth-field">
+          <label className="bbauth-label" htmlFor="register-confirmation">
+            Nhập lại mật khẩu
+          </label>
+          <PasswordInput
             ref={confirmationRef}
-            type={visible ? 'text' : 'password'}
+            id="register-confirmation"
+            label="mật khẩu nhập lại"
+            visible={confirmationVisible}
+            onToggle={() => setConfirmationVisible((v) => !v)}
             name="confirm-password"
+            placeholder="Nhập lại mật khẩu"
             autoComplete="new-password"
             required
             maxLength={128}
@@ -147,22 +169,22 @@ export function RegisterPage() {
             onChange={(e) => setConfirmation(e.target.value)}
             disabled={submitting}
           />
-        </label>
+        </div>
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
-        <button
-          className="button primary login-submit"
-          type="submit"
-          disabled={submitting}
-        >
-          {submitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}{' '}
-          <ArrowRightIcon />
+        <button className="bbauth-submit" type="submit" disabled={submitting}>
+          {submitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+          {submitting ? (
+            <span className="bbauth-spinner" aria-hidden="true" />
+          ) : (
+            <ArrowRightIcon size={20} aria-hidden="true" />
+          )}
         </button>
-        <p className="login-help">Đã có tài khoản? {loginLink}</p>
       </form>
+      <p className="bbauth-footer">Đã có tài khoản? {loginLink}</p>
     </AuthLayout>
   )
 }

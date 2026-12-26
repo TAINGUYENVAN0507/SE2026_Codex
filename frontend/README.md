@@ -15,7 +15,7 @@ Chạy `npm run e2e` sau khi cấu hình database E2E và mật khẩu demo theo
 
 Giao diện graphite/cam được triển khai từ bộ ảnh đã duyệt, gồm:
 
-- `/login`
+- `/login` và `/register` dùng khung xác thực chung, có cột sóng trang trí trên desktop và form gọn trên điện thoại.
 - `/meetings`
 - `/meetings/new`
 - `/meetings/sprint-42`: cuộc họp mẫu đầy đủ để thử player và chỉnh sửa.

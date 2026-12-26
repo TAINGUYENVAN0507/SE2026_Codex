@@ -1,36 +1,39 @@
 import type { ReactNode } from 'react'
-import { Brand } from './Brand'
+import { AuthLogo } from './AuthLogo'
+import './auth.css'
+
+type Props = {
+  title: string
+  description: string
+  compact?: boolean
+  children: ReactNode
+}
 
 /** Khung chung của trang đăng nhập và trang đăng ký. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({
+  title,
+  description,
+  compact = false,
+  children,
+}: Props) {
   return (
-    <main className="login-page">
-      <section className="login-story">
-        <Brand />
-        <div className="story-copy">
-          <h1>
-            Từ cuộc họp
-            <br />
-            đến việc cần làm.
-          </h1>
-          <p>Nghe lại, chỉnh sửa và lưu những điều quan trọng.</p>
-          <div className="story-wave" aria-hidden="true">
-            {Array.from({ length: 63 }, (_, i) => (
-              <i
-                key={i}
-                className={i > 22 && i < 33 ? 'heard' : ''}
-                style={{
-                  height: `${16 + Math.abs(Math.sin(i * 1.71) * Math.cos(i * 0.23)) * 94}px`,
-                }}
-              />
-            ))}
-          </div>
+    <main className={compact ? 'bbauth bbauth--compact' : 'bbauth'}>
+      <div className="bbauth-bars" aria-hidden="true">
+        <span className="bbauth-bar bbauth-bar--outer bbauth-bar--left" />
+        <span className="bbauth-bar bbauth-bar--accent bbauth-bar--left" />
+        <span className="bbauth-bar bbauth-bar--inner bbauth-bar--left" />
+        <span className="bbauth-bar bbauth-bar--inner bbauth-bar--right" />
+        <span className="bbauth-bar bbauth-bar--accent bbauth-bar--right" />
+        <span className="bbauth-bar bbauth-bar--outer bbauth-bar--right" />
+      </div>
+      <div className="bbauth-card">
+        <AuthLogo />
+        <div className="bbauth-heading">
+          <h1 className="bbauth-title">{title}</h1>
+          <p className="bbauth-description">{description}</p>
         </div>
-        <span className="story-caption">
-          Vietnamese Meeting Minutes Assistant
-        </span>
-      </section>
-      <section className="login-form-zone">{children}</section>
+        {children}
+      </div>
     </main>
   )
 }

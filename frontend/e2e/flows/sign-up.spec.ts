@@ -46,7 +46,7 @@ test('Đăng ký trên web, vào thẳng danh sách, đăng nhập lại bằng 
   // Không còn trừ hao cho dải "Bản xem thử", vốn chỉ có khi chạy với dữ liệu mẫu.
   expect(
     await page
-      .locator('.login-page')
+      .getByRole('main')
       .evaluate((e) => e.getBoundingClientRect().bottom >= innerHeight),
   ).toBe(true)
   await expectAccessible(page, info, 'login')
