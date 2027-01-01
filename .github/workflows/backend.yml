@@ -39,8 +39,8 @@ jobs:
       # Test ffprobe thật không được skip trên CI (tests/integration/test_ffprobe_real.py).
       REQUIRE_FFPROBE: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Install ffmpeg (ffprobe thật, như trong image API)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg && ffprobe -version | head -1
       - name: Install dependencies
@@ -59,9 +59,9 @@ jobs:
       LOAD_API_IMAGE: release-api:local
       LOAD_WEB_IMAGE: release-web:local
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Build API and web from this checkout
