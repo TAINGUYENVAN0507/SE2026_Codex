@@ -14,9 +14,9 @@
 # - Biến lúc chạy: INFERENCE_TOKEN (bắt buộc, từ 32 ký tự), HF_TOKEN, INFERENCE_STAGES,
 #   ASR_SECOND, TUNNEL (1: mở Cloudflare quick tunnel và in URL https ra log), ASR_DEVICE, ASR_COMPUTE_TYPE.
 
-FROM cloudflare/cloudflared:2026.12.0 AS cloudflared
+FROM cloudflare/cloudflared:2026.12.2 AS cloudflared
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

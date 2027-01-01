@@ -22,7 +22,7 @@
 # Model không nằm trong image: tải vào volume `/models` (HF_HOME) bằng
 # `python -m meeting_pipeline download-models`, hoặc tự tải ở lần chạy đầu.
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 ARG VARIANT=cpu
 
